@@ -15,11 +15,12 @@ set(KF6_MIN_VERSION "6.8.0") # KLocalizedQmlContext
 # Plasma versions on its own series, not Frameworks': a distro can ship Plasma
 # 6.4.2 next to KF6 6.16. Requiring the Frameworks floor from a Plasma package
 # rejects that pairing for a version number that never meant anything about it.
-# The floor is the oldest libplasma the pre-6.7.90 bridge is built and tested against.
-# Below 6.7.90 libplasma has int screen ids, no Containment::setScreen and SharedQmlEngine
-# instead of PlasmaQuick::globalEngine(); app/libplasmaapi.h picks the API and its
+# The floor is the oldest libplasma the tree is built and tested against: 6.4.2, which is
+# what openSUSE Leap 16.0 ships (Mageia 10 ships 6.5.5). Before 6.7.90 libplasma has int
+# screen ids, no Containment::setScreen and SharedQmlEngine instead of
+# PlasmaQuick::globalEngine(); app/libplasmaapi.h picks the API and its
 # LATTE_LIBPLASMA_6_8_API users bridge the difference.
-set(PLASMA_MIN_VERSION "6.7.5")
+set(PLASMA_MIN_VERSION "6.4.2")
 set(KDE_COMPILERSETTINGS_LEVEL "6.5.0")
 
 set(KF6_LOCALE_PREFIX "")
@@ -78,7 +79,9 @@ find_package(LayerShellQt REQUIRED)
 
 # LayerShellQt::Window::setScreen() pins the surface to an output. It does not exist in the
 # LayerShellQt that ships with Plasma 6.4/6.5 (openSUSE Leap, Mageia 10), so detect it instead
-# of keying off a version: the compositor picks the output on its own where it is missing.
+# of keying off a version. Where it is missing the layer surface goes to whatever
+# QWindow::screen() was when the surface was created, so the window's screen has to be right
+# before it is first shown.
 include(CheckCXXSourceCompiles)
 set(CMAKE_REQUIRED_LIBRARIES LayerShellQt::Interface)
 check_cxx_source_compiles("
