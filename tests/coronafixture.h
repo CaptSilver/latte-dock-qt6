@@ -9,9 +9,11 @@
 // UniversalSettings, which open and write their rc files under the config
 // location. Without a redirect that is the developer's own ~/.config.
 //
-// This moves the *writable* config dir only. The rest of the search path --
-// ~/.config/kdedefaults and /etc/xdg -- is untouched, so reads still see host
-// settings. It is not host isolation.
+// This moves the *writable* config and data dirs only. The rest of the search
+// paths -- ~/.config/kdedefaults, /etc/xdg and XDG_DATA_DIRS -- are untouched,
+// so reads still see host settings. It is not host isolation. The data dir moves
+// because Latte resolves packages through it: a shell package installed under
+// ~/.local/share would otherwise shadow the staged one.
 //
 // QStandardPaths::setTestModeEnabled() is deliberately not used: it overrides
 // XDG_CONFIG_HOME, so it would silently redirect the seven tests that already
@@ -21,6 +23,7 @@
 #include "../app/lattecorona.h"
 
 #include <QByteArray>
+#include <QDir>
 #include <QString>
 #include <QTemporaryDir>
 
@@ -31,7 +34,10 @@ struct CoronaSandbox
     //! Returns false rather than asserting so the caller can QVERIFY it.
     bool arm()
     {
-        return dir.isValid() && qputenv("XDG_CONFIG_HOME", dir.path().toUtf8());
+        return dir.isValid()
+               && QDir().mkpath(dir.path() + QStringLiteral("/data"))
+               && qputenv("XDG_CONFIG_HOME", dir.path().toUtf8())
+               && qputenv("XDG_DATA_HOME", (dir.path() + QStringLiteral("/data")).toUtf8());
     }
 };
 

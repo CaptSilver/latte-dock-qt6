@@ -1168,7 +1168,10 @@ void SourceGuardTest::configRedirectingTestsRedirectDataToo()
     // ~/.local/share/plasma/shells shadows the staged one and the test fails for reasons that
     // have nothing to do with the code under test -- which is exactly what happened while a
     // fix was staged there by hand. Redirect both, or the sandbox has a hole in it.
-    const QStringList sources = sourcesUnder({QStringLiteral("tests")}, QStringLiteral("*.cpp"));
+    //
+    // Fixture headers count too: a redirect done there reaches every test that includes it.
+    QStringList sources = sourcesUnder({QStringLiteral("tests")}, QStringLiteral("*.cpp"));
+    sources << sourcesUnder({QStringLiteral("tests")}, QStringLiteral("*.h"));
     QVERIFY2(!sources.isEmpty(), "no test sources found");
 
     QStringList offenders;
