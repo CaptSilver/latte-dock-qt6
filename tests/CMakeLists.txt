@@ -373,11 +373,10 @@ ecm_add_test(viewmodelstest.cpp
     ${CMAKE_SOURCE_DIR}/app/view/indicator/indicatorinfo.cpp
     TEST_NAME viewmodelstest
     LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick
-        Plasma::Plasma Plasma::PlasmaQuick KF6::Svg
+        Plasma::Plasma Plasma::PlasmaQuick KF6::Svg KF6::Package
 )
 target_include_directories(viewmodelstest PRIVATE
     ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/app/view ${CMAKE_BINARY_DIR}/app)
-set_tests_properties(viewmodelstest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 set_source_files_properties(
     ${CMAKE_BINARY_DIR}/app/qwayland-kde-primary-output-v1.cpp
@@ -1038,6 +1037,11 @@ foreach(_offscreen_test
         configcontrolstest contextmenudefaulttest editmodehandleactiontest tasksbackendtest)
     set_tests_properties(${_offscreen_test} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endforeach()
+
+# viewmodelstest builds real Plasma::Applet objects, with the same KActivities side effect. Its
+# environment is set here because LATTE_NO_SESSION_BUS is not defined where the test is added.
+set_tests_properties(viewmodelstest PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_NO_SESSION_BUS}")
 
 # Headless QML compile gate: compiles every shell/containment/plasmoid QML in the
 # real engine (offscreen) so removed-type / removed-property errors in lazy,

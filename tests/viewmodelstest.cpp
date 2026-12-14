@@ -4,9 +4,12 @@
 
 #include "../app/view/tasksmodel.h"
 #include "../app/view/indicator/indicatorinfo.h"
+#include "appletitemfixture.h"
 
+#include <QGuiApplication>
 #include <QObject>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTest>
 #include <QVariant>
 
@@ -14,6 +17,9 @@
 
 using Latte::ViewPart::TasksModel;
 using Info = Latte::ViewPart::IndicatorPart::Info;
+
+//! Armed in main() before the application object exists.
+static AppletItemSandbox s_sandbox;
 
 class ViewModelsTest : public QObject
 {
@@ -35,6 +41,9 @@ private Q_SLOTS:
     void tasksModel_addWhileWaitingDoesNotDuplicate();
     void tasksModel_removeWhileWaitingClearsIt();
     void tasksModel_rowCountOfAValidParentIsZero();
+    void tasksModel_itemHasALiveApplet();
+    void tasksModel_deletedAppletLeavesTheModel();
+    void sandbox_redirectLandedInTheTempDir();
 
     // IndicatorPart::Info
     void info_defaults();
@@ -66,7 +75,9 @@ void ViewModelsTest::tasksModel_addEmitsInsertAndCount()
     QSignalSpy insertSpy(&model, &QAbstractItemModel::rowsInserted);
     QSignalSpy countSpy(&model, &TasksModel::countChanged);
 
-    PlasmaQuick::AppletQuickItem item;
+    HostedAppletItem itemHost(s_sandbox);
+    QVERIFY(itemHost.item());
+    PlasmaQuick::AppletQuickItem &item = *itemHost.item();
     model.addTask(&item);
 
     QCOMPARE(model.count(), 1);
@@ -99,7 +110,9 @@ void ViewModelsTest::tasksModel_addNullIsNoOp()
 void ViewModelsTest::tasksModel_addWhileWaitingDoesNotDuplicate()
 {
     TasksModel model;
-    PlasmaQuick::AppletQuickItem item;
+    HostedAppletItem itemHost(s_sandbox);
+    QVERIFY(itemHost.item());
+    PlasmaQuick::AppletQuickItem &item = *itemHost.item();
 
     model.addTask(&item);
     QCOMPARE(model.count(), 1);
@@ -121,7 +134,9 @@ void ViewModelsTest::tasksModel_addWhileWaitingDoesNotDuplicate()
 void ViewModelsTest::tasksModel_removeWhileWaitingClearsIt()
 {
     TasksModel model;
-    PlasmaQuick::AppletQuickItem item;
+    HostedAppletItem itemHost(s_sandbox);
+    QVERIFY(itemHost.item());
+    PlasmaQuick::AppletQuickItem &item = *itemHost.item();
 
     model.addTask(&item);
     QVERIFY(QMetaObject::invokeMethod(&model, "moveIntoWaitingTasks",
@@ -137,7 +152,9 @@ void ViewModelsTest::tasksModel_removeWhileWaitingClearsIt()
 void ViewModelsTest::tasksModel_rowCountOfAValidParentIsZero()
 {
     TasksModel model;
-    PlasmaQuick::AppletQuickItem item;
+    HostedAppletItem itemHost(s_sandbox);
+    QVERIFY(itemHost.item());
+    PlasmaQuick::AppletQuickItem &item = *itemHost.item();
     model.addTask(&item);
 
     QCOMPARE(model.rowCount(QModelIndex()), 1);
@@ -147,7 +164,9 @@ void ViewModelsTest::tasksModel_rowCountOfAValidParentIsZero()
 void ViewModelsTest::tasksModel_addDedupesSamePlasmoid()
 {
     TasksModel model;
-    PlasmaQuick::AppletQuickItem item;
+    HostedAppletItem itemHost(s_sandbox);
+    QVERIFY(itemHost.item());
+    PlasmaQuick::AppletQuickItem &item = *itemHost.item();
 
     model.addTask(&item);
     QCOMPARE(model.count(), 1);
@@ -162,8 +181,12 @@ void ViewModelsTest::tasksModel_addDedupesSamePlasmoid()
 void ViewModelsTest::tasksModel_dataReturnsPlasmoidAtUserRole()
 {
     TasksModel model;
-    PlasmaQuick::AppletQuickItem first;
-    PlasmaQuick::AppletQuickItem second;
+    HostedAppletItem firstHost(s_sandbox);
+    QVERIFY(firstHost.item());
+    PlasmaQuick::AppletQuickItem &first = *firstHost.item();
+    HostedAppletItem secondHost(s_sandbox);
+    QVERIFY(secondHost.item());
+    PlasmaQuick::AppletQuickItem &second = *secondHost.item();
     model.addTask(&first);
     model.addTask(&second);
 
@@ -178,7 +201,9 @@ void ViewModelsTest::tasksModel_dataReturnsPlasmoidAtUserRole()
 void ViewModelsTest::tasksModel_dataOutOfRangeIsInvalid()
 {
     TasksModel model;
-    PlasmaQuick::AppletQuickItem item;
+    HostedAppletItem itemHost(s_sandbox);
+    QVERIFY(itemHost.item());
+    PlasmaQuick::AppletQuickItem &item = *itemHost.item();
     model.addTask(&item);
 
     // Row past the end yields an invalid QVariant (the rowIsValid guard).
@@ -189,7 +214,9 @@ void ViewModelsTest::tasksModel_dataOutOfRangeIsInvalid()
 void ViewModelsTest::tasksModel_dataNonUserRoleIsInvalid()
 {
     TasksModel model;
-    PlasmaQuick::AppletQuickItem item;
+    HostedAppletItem itemHost(s_sandbox);
+    QVERIFY(itemHost.item());
+    PlasmaQuick::AppletQuickItem &item = *itemHost.item();
     model.addTask(&item);
 
     // Only Qt::UserRole returns a value; DisplayRole falls through to QVariant().
@@ -199,8 +226,12 @@ void ViewModelsTest::tasksModel_dataNonUserRoleIsInvalid()
 void ViewModelsTest::tasksModel_removeEmitsRemoveAndCount()
 {
     TasksModel model;
-    PlasmaQuick::AppletQuickItem first;
-    PlasmaQuick::AppletQuickItem second;
+    HostedAppletItem firstHost(s_sandbox);
+    QVERIFY(firstHost.item());
+    PlasmaQuick::AppletQuickItem &first = *firstHost.item();
+    HostedAppletItem secondHost(s_sandbox);
+    QVERIFY(secondHost.item());
+    PlasmaQuick::AppletQuickItem &second = *secondHost.item();
     model.addTask(&first);
     model.addTask(&second);
     QCOMPARE(model.count(), 2);
@@ -227,8 +258,12 @@ void ViewModelsTest::tasksModel_removeEmitsRemoveAndCount()
 void ViewModelsTest::tasksModel_removeUnknownIsNoOp()
 {
     TasksModel model;
-    PlasmaQuick::AppletQuickItem known;
-    PlasmaQuick::AppletQuickItem stranger;
+    HostedAppletItem knownHost(s_sandbox);
+    QVERIFY(knownHost.item());
+    PlasmaQuick::AppletQuickItem &known = *knownHost.item();
+    HostedAppletItem strangerHost(s_sandbox);
+    QVERIFY(strangerHost.item());
+    PlasmaQuick::AppletQuickItem &stranger = *strangerHost.item();
     model.addTask(&known);
 
     QSignalSpy countSpy(&model, &TasksModel::countChanged);
@@ -241,7 +276,9 @@ void ViewModelsTest::tasksModel_removeUnknownIsNoOp()
 void ViewModelsTest::tasksModel_removeNullIsNoOp()
 {
     TasksModel model;
-    PlasmaQuick::AppletQuickItem item;
+    HostedAppletItem itemHost(s_sandbox);
+    QVERIFY(itemHost.item());
+    PlasmaQuick::AppletQuickItem &item = *itemHost.item();
     model.addTask(&item);
 
     QSignalSpy countSpy(&model, &TasksModel::countChanged);
@@ -249,6 +286,48 @@ void ViewModelsTest::tasksModel_removeNullIsNoOp()
     model.removeTask(nullptr);
     QCOMPARE(model.count(), 1);
     QCOMPARE(countSpy.count(), 0);
+}
+
+//! The dock only ever hands addTask an item that came out of itemForApplet, so
+//! that is what the cases above have to be using.
+void ViewModelsTest::tasksModel_itemHasALiveApplet()
+{
+    HostedAppletItem host(s_sandbox);
+    QVERIFY(host.item());
+    QCOMPARE(host.item()->applet(), host.applet());
+    QCOMPARE(PlasmaQuick::AppletQuickItem::itemForApplet(host.applet()), host.item());
+}
+
+//! Deleting the applet deletes its item; the row has to go with it or the model
+//! hands QML a dangling pointer.
+void ViewModelsTest::tasksModel_deletedAppletLeavesTheModel()
+{
+    TasksModel model;
+    HostedAppletItem host(s_sandbox);
+    QVERIFY(host.item());
+    model.addTask(host.item());
+    QCOMPARE(model.count(), 1);
+
+    QSignalSpy removeSpy(&model, &QAbstractItemModel::rowsRemoved);
+    host.destroy();
+
+    QVERIFY(!host.item());
+    QCOMPARE(model.count(), 0);
+    QCOMPARE(removeSpy.count(), 1);
+}
+
+//! libplasma writes into the applet's config group when an item goes away (before
+//! 6.6 it also records a PreloadWeight). With no containment that group is the
+//! application rc, so a redirect that stopped working would put it in the
+//! developer's home.
+void ViewModelsTest::sandbox_redirectLandedInTheTempDir()
+{
+    const QString sandbox = s_sandbox.path();
+    QVERIFY(!sandbox.isEmpty());
+    QVERIFY2(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation).startsWith(sandbox),
+             qPrintable(QStringLiteral("config dir escaped the sandbox: ") + QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)));
+    QVERIFY2(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation).startsWith(sandbox),
+             qPrintable(QStringLiteral("data dir escaped the sandbox: ") + QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)));
 }
 
 // ---------- IndicatorPart::Info ----------
@@ -364,5 +443,19 @@ void ViewModelsTest::info_signalFiresOnlyOnRealChange()
     QCOMPARE(floatSpy.count(), 1);
 }
 
-QTEST_MAIN(ViewModelsTest)
+int main(int argc, char *argv[])
+{
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    //! The package lives at a fresh temp path every run, so each run would leave
+    //! another compiled main.qml behind in the cache dir.
+    qputenv("QML_DISABLE_DISK_CACHE", "1");
+    const bool armed = s_sandbox.arm();
+    QGuiApplication app(argc, argv);
+    if (!armed) {
+        qCritical("could not stage the test applet package");
+        return 1;
+    }
+    ViewModelsTest tc;
+    return QTest::qExec(&tc, argc, argv);
+}
 #include "viewmodelstest.moc"
