@@ -8,6 +8,7 @@
 // local
 #include "../lattecorona.h"
 #include "../layouts/storage.h"
+#include "../tools/itemhit.h"
 #include "../view/view.h"
 
 // Qt
@@ -224,7 +225,7 @@ void ContextMenuLayerQuickItem::mousePressEvent(QMouseEvent *event)
                                           , Q_ARG(QVariant, appletTemp->id()), Q_ARG(QVariant, event->position().toPoint()));
             appletContainsMouse = retVal.toBool();
         } else {
-            appletContainsMouse = ai->contains(ai->mapFromItem(this, event->position()));
+            appletContainsMouse = itemContainsPosition(ai, this, event->position());
         }
 
         if (ai && ai->isVisible() && appletContainsMouse) {

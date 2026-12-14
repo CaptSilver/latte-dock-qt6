@@ -559,6 +559,13 @@ ecm_add_test(qmlinvoketest.cpp
 )
 target_include_directories(qmlinvoketest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 
+ecm_add_test(itemhittest.cpp
+    TEST_NAME itemhittest
+    LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui Qt6::Quick
+)
+target_include_directories(itemhittest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+set_tests_properties(itemhittest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 ecm_add_test(settingsnameutilstest.cpp
     TEST_NAME settingsnameutilstest
     LINK_LIBRARIES Qt6::Test Qt6::Core)
@@ -1123,7 +1130,7 @@ if(LATTE_COVERAGE)
         datatypestest commontoolstest layoutmanagertest settingsmodelstest wmtoolstest
         shortcutstest viewmodelstest screenpooltest coretoolstest generictoolstest
         menuitemsizehinttest
-        addviewdecisiontest viewcontainertransitiontest activitysetalgebratest qmlinvoketest
+        addviewdecisiontest viewcontainertransitiontest activitysetalgebratest qmlinvoketest itemhittest
         settingsnameutilstest iconsourceclassifiertest windowtrackingpredicatestest extraviewhintstest
         positionergeometrytest storagevalidatortest backgroundimageinfotest
         windowgeometrypredicatestest indicatorfactorytest panelshadowstest

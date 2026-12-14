@@ -220,6 +220,7 @@ private Q_SLOTS:
     void panelBackground_shadowRowScanKeepsTheBaseline();
     void genericLayout_recreateView_usesQPointerAndAlwaysDequeues();
     void addView_constructsViewsThroughFactory();
+    void contextMenuLayer_mousePress_hitTestsThroughTheNullSafeHelper();
     void synchronizer_pauseLayout_guardsNullLayout();
     void factory_reload_keepsIdNameListsLockstep();
     void panelBackground_updateShadow_emitsNotify();
@@ -570,6 +571,21 @@ void SourceGuardTest::addView_constructsViewsThroughFactory()
     QVERIFY2(factory.contains(QStringLiteral("layout->registerLatteView(")), "factory must register the view (store-before-wire)");
     QVERIFY2(factory.contains(QStringLiteral("->setupWaylandLayerShell();")) && factory.contains(QStringLiteral("->show();")),
              "factory must wire the view (layer shell + show)");
+}
+
+void SourceGuardTest::contextMenuLayer_mousePress_hitTestsThroughTheNullSafeHelper()
+{
+    // AppletQuickItem::itemForApplet() answers nullptr for an applet that is being removed, and
+    // the fallback branch of mousePressEvent used to call contains() on that item before
+    // checking it, so a right click mid-removal crashed the dock. itemContainsPosition() treats
+    // a missing item as a miss; a direct ai->contains() brings the crash back.
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/declarativeimports/contextmenulayerquickitem.cpp")),
+                                            QStringLiteral("void ContextMenuLayerQuickItem::mousePressEvent(QMouseEvent *event)")));
+    QVERIFY2(!s.isEmpty(), "ContextMenuLayerQuickItem::mousePressEvent() not found");
+    QVERIFY2(s.contains(QStringLiteral("itemContainsPosition(ai,this,event->position())")),
+             "mousePressEvent must hit-test the applet item through itemContainsPosition()");
+    QVERIFY2(!s.contains(QStringLiteral("ai->contains(")),
+             "mousePressEvent must not call contains() on the applet item directly: itemForApplet() can return null");
 }
 
 void SourceGuardTest::synchronizer_runningActivities_usesStatesCache()
