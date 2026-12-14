@@ -1043,6 +1043,38 @@ endforeach()
 set_tests_properties(viewmodelstest PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_NO_SESSION_BUS}")
 
+# libplasma ships org.kde.plasma.plasmoid and org.kde.plasma.configuration as on-disk QML
+# modules only from 6.5 on. Before that it registers both from C++ once a shell is running,
+# so the stock qmltestrunner cannot import them. Probe for the capability, not the version:
+# check whether the module's qmldir is in the directory the gates import Qt's modules from.
+# The scripts take that directory from LATTE_QT_QML_DIR, set below from the same
+# QT_INSTALL_QML the probe reads, so the probe and the gates cannot disagree about where a
+# module is. Where one is missing the gates run under tests/plasmaqmlrunner, which is
+# qmltestrunner plus a call into libplasma's own registration. The scripts take their runner
+# from QMLTESTRUNNER.
+include(ECMQueryQt)
+ecm_query_qt(LATTE_QT_QML_DIR QT_INSTALL_QML)
+function(latte_check_qml_module uri result)
+    string(REPLACE "." "/" _rel "${uri}")
+    set(_found FALSE)
+    if(EXISTS "${LATTE_QT_QML_DIR}/${_rel}/qmldir")
+        set(_found TRUE)
+    endif()
+    message(STATUS "QML module ${uri} on disk: ${_found}")
+    set(${result} ${_found} PARENT_SCOPE)
+endfunction()
+latte_check_qml_module(org.kde.plasma.plasmoid HAVE_PLASMOID_QML_MODULE)
+latte_check_qml_module(org.kde.plasma.configuration HAVE_PLASMA_CONFIGURATION_QML_MODULE)
+
+# A Containment built in the runner's setup creates a KActivities::Info, which would start
+# kactivitymanagerd on the session bus; the dead bus keeps the gates off it.
+set(LATTE_QML_GATE_ENV "STAGE=${LATTE_SHELL_STAGE}" "LATTE_QT_QML_DIR=${LATTE_QT_QML_DIR}"
+    "${LATTE_NO_SESSION_BUS}")
+if(NOT HAVE_PLASMOID_QML_MODULE OR NOT HAVE_PLASMA_CONFIGURATION_QML_MODULE)
+    add_subdirectory(plasmaqmlrunner)
+    list(APPEND LATTE_QML_GATE_ENV "QMLTESTRUNNER=$<TARGET_FILE:latteqmltestrunner>")
+endif()
+
 # Headless QML compile gate: compiles every shell/containment/plasmoid QML in the
 # real engine (offscreen) so removed-type / removed-property errors in lazy,
 # interaction-only components are caught without a live session. It reads the
@@ -1051,7 +1083,7 @@ set_tests_properties(viewmodelstest PROPERTIES
 # how the rest of the suite is built and run.
 add_test(NAME qmlloadcompile COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/manual/qml_load_compile.sh)
 set_tests_properties(qmlloadcompile PROPERTIES
-    ENVIRONMENT "STAGE=${LATTE_SHELL_STAGE}"
+    ENVIRONMENT "${LATTE_QML_GATE_ENV}"
     FIXTURES_REQUIRED shellpackage
     TIMEOUT 300)
 
@@ -1067,7 +1099,7 @@ add_test(NAME lintpkgtests
 # Stage singleton into that stage; no other gate searches that path, so none of them see it.
 add_test(NAME qmlpkg COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/manual/qml_pkg_test.sh)
 set_tests_properties(qmlpkg PROPERTIES
-    ENVIRONMENT "STAGE=${LATTE_SHELL_STAGE}"
+    ENVIRONMENT "${LATTE_QML_GATE_ENV}"
     FIXTURES_REQUIRED shellpackage
     TIMEOUT 300)
 
@@ -1076,7 +1108,7 @@ set_tests_properties(qmlpkg PROPERTIES
 # in tests/qml/tst_*.qml. Reads the shellpackage stage like the compile gate above.
 add_test(NAME qmlinteraction COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/manual/qml_interaction_test.sh)
 set_tests_properties(qmlinteraction PROPERTIES
-    ENVIRONMENT "STAGE=${LATTE_SHELL_STAGE}"
+    ENVIRONMENT "${LATTE_QML_GATE_ENV}"
     FIXTURES_REQUIRED shellpackage
     TIMEOUT 300)
 

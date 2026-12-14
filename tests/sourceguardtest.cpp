@@ -220,6 +220,7 @@ private Q_SLOTS:
     void panelBackground_shadowRowScanKeepsTheBaseline();
     void genericLayout_recreateView_usesQPointerAndAlwaysDequeues();
     void addView_constructsViewsThroughFactory();
+    void realViewFactory_initsViewBeforeSettingContainment();
     void contextMenuLayer_mousePress_hitTestsThroughTheNullSafeHelper();
     void synchronizer_pauseLayout_guardsNullLayout();
     void factory_reload_keepsIdNameListsLockstep();
@@ -571,6 +572,26 @@ void SourceGuardTest::addView_constructsViewsThroughFactory()
     QVERIFY2(factory.contains(QStringLiteral("layout->registerLatteView(")), "factory must register the view (store-before-wire)");
     QVERIFY2(factory.contains(QStringLiteral("->setupWaylandLayerShell();")) && factory.contains(QStringLiteral("->show();")),
              "factory must wire the view (layer shell + show)");
+}
+
+void SourceGuardTest::realViewFactory_initsViewBeforeSettingContainment()
+{
+    // Before libplasma 6.5 org.kde.plasma.plasmoid is not a module on disk. libplasma registers
+    // its types the first time AppletQuickItem::itemForApplet() runs, and View::init() is what
+    // reaches it. setContainment() emits containmentChanged, which creates the Indicator, and
+    // the Indicator loads QML that imports org.kde.plasma.plasmoid. Swap the two calls and the
+    // indicator QML is compiled before the types exist: it fails to load on those libplasma
+    // releases and on nothing newer, so a build against a newer libplasma never shows it.
+    const QString factory = stripped(functionBody(readRepoFile(QStringLiteral("app/layout/realviewfactory.cpp")),
+                                                  QStringLiteral("Latte::View *RealViewFactory::createView(GenericLayout *layout, const AddViewRequest &request)")));
+    QVERIFY2(!factory.isEmpty(), "RealViewFactory::createView() not found");
+
+    const int init = factory.indexOf(QStringLiteral("latteView->init(containment);"));
+    const int setContainment = factory.indexOf(QStringLiteral("latteView->setContainment(containment);"));
+    QVERIFY2(init != -1, "the factory must call latteView->init(containment)");
+    QVERIFY2(setContainment != -1, "the factory must call latteView->setContainment(containment)");
+    QVERIFY2(init < setContainment,
+             "latteView->init(containment) must come before latteView->setContainment(containment): init() makes libplasma register org.kde.plasma.plasmoid, which the indicator QML that setContainment() loads imports");
 }
 
 void SourceGuardTest::contextMenuLayer_mousePress_hitTestsThroughTheNullSafeHelper()

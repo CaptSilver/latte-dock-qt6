@@ -32,6 +32,9 @@ set -u
 # compiled here long after it is gone.
 STAGE="${STAGE:?set STAGE to a staged install; ctest passes it from the shellpackage fixture}"
 QMLTESTRUNNER="${QMLTESTRUNNER:-/usr/lib64/qt6/bin/qmltestrunner}"
+# Where Qt's own QML modules live. ctest passes the QT_INSTALL_QML it probed for the plasmoid
+# modules, so this script and that probe look in the same place.
+LATTE_QT_QML_DIR="${LATTE_QT_QML_DIR:-/usr/lib64/qt6/qml}"
 
 if [ ! -d "$STAGE/usr/share/plasma" ]; then
     echo "no staged install at $STAGE (expected the shellpackage fixture to provide it)"; exit 2
@@ -106,6 +109,6 @@ echo "compiling ${#FILES[@]} QML files (offscreen)..."
 # copies shadow the working tree and any type added to a Latte module this session
 # (e.g. a new component) is invisible to the gate.
 QT_QPA_PLATFORM=offscreen "$QMLTESTRUNNER" \
-    -import /usr/lib64/qt6/qml \
+    -import "$LATTE_QT_QML_DIR" \
     -import "$STAGE/usr/lib64/qt6/qml" \
     -input "$GEN"

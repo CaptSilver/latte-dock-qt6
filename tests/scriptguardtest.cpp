@@ -110,6 +110,7 @@ private Q_SLOTS:
     void manualRunners_doNotDefaultToTheStaleBuildTree();
     void manualRunners_requireAStagedInstallInsteadOfMakingOne();
     void manualRunners_carryNoHardcodedStagePath();
+    void qmlRunners_importQtModulesFromTheDirectoryTheBuildProbed();
     void sceneprobeRunner_stagesFromTheSelectedBuildDir();
     void sceneprobeRunner_announcesAnUninstrumentedFallback();
     void qmlCoverage_honoursACoverageBuildOverride();
@@ -346,6 +347,45 @@ void ScriptGuardTest::manualRunners_carryNoHardcodedStagePath()
     const QStringList hits = shellScriptsContaining(QStringLiteral("/tmp/lattestage"));
     QVERIFY2(hits.isEmpty(),
              qPrintable(QStringLiteral("these still name the old fixed stage path: %1").arg(hits.join(QStringLiteral(", ")))));
+}
+
+void ScriptGuardTest::qmlRunners_importQtModulesFromTheDirectoryTheBuildProbed()
+{
+    // tests/CMakeLists.txt decides from QT_INSTALL_QML whether libplasma's plasmoid modules are
+    // on disk. A script that imports a different, hardcoded directory can then disagree with
+    // that decision: the probe says the module is there and the runner cannot find it. The
+    // scripts take the directory from LATTE_QT_QML_DIR, which CMake sets from the probed value.
+    const QStringList scripts = {QStringLiteral("tests/manual/qml_load_compile.sh"),
+                                 QStringLiteral("tests/manual/qml_interaction_test.sh"),
+                                 QStringLiteral("tests/manual/qml_pkg_test.sh"),
+                                 QStringLiteral("tests/coverage/qml_coverage.sh")};
+    for (const QString &rel : scripts) {
+        const QString src = codeOnly(readRepoFile(rel));
+        QVERIFY2(!src.isEmpty(), qPrintable(rel + QStringLiteral(" unreadable")));
+        QVERIFY2(!src.contains(QStringLiteral("-import /usr/lib64/qt6/qml")),
+                 qPrintable(rel + QStringLiteral(" imports a hardcoded Qt QML directory instead of $LATTE_QT_QML_DIR")));
+        QVERIFY2(src.contains(QStringLiteral("-import \"$LATTE_QT_QML_DIR\"")),
+                 qPrintable(rel + QStringLiteral(" does not import $LATTE_QT_QML_DIR")));
+    }
+
+    const QString cmake = readRepoFile(QStringLiteral("tests/CMakeLists.txt"));
+    QVERIFY2(!cmake.isEmpty(), "tests/CMakeLists.txt unreadable");
+    QVERIFY2(cmake.contains(QStringLiteral("\"LATTE_QT_QML_DIR=${LATTE_QT_QML_DIR}\"")),
+             "the QML gate environment must hand the scripts the directory the probe looked in");
+    for (const char *test : {"qmlloadcompile", "qmlpkg", "qmlinteraction"}) {
+        const int at = cmake.indexOf(QStringLiteral("set_tests_properties(%1 PROPERTIES").arg(QLatin1String(test)));
+        QVERIFY2(at != -1, test);
+        QVERIFY2(cmake.mid(at, 120).contains(QStringLiteral("ENVIRONMENT \"${LATTE_QML_GATE_ENV}\"")),
+                 qPrintable(QStringLiteral("%1 must run with LATTE_QML_GATE_ENV").arg(QLatin1String(test))));
+    }
+
+    // Where libplasma has no plasmoid module on disk these tests build a Plasma::Containment,
+    // whose KActivities::Info would start kactivitymanagerd on the developer's session bus.
+    const int gateEnv = cmake.indexOf(QStringLiteral("set(LATTE_QML_GATE_ENV "));
+    QVERIFY2(gateEnv != -1, "tests/CMakeLists.txt no longer sets LATTE_QML_GATE_ENV");
+    const int gateEnvEnd = cmake.indexOf(QLatin1Char(')'), gateEnv);
+    QVERIFY2(cmake.mid(gateEnv, gateEnvEnd - gateEnv).contains(QStringLiteral("${LATTE_NO_SESSION_BUS}")),
+             "the QML gate environment must carry the dead session bus");
 }
 
 void ScriptGuardTest::buildScripts_configureWithTheMandatoryQtPathsFlag()

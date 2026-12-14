@@ -18,6 +18,9 @@ set -u
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 STAGE="${STAGE:?set STAGE to a staged install; ctest passes it from the shellpackage fixture}"
 QMLTESTRUNNER="${QMLTESTRUNNER:-/usr/lib64/qt6/bin/qmltestrunner}"
+# Where Qt's own QML modules live. ctest passes the QT_INSTALL_QML it probed for the plasmoid
+# modules, so this script and that probe look in the same place.
+LATTE_QT_QML_DIR="${LATTE_QT_QML_DIR:-/usr/lib64/qt6/qml}"
 
 if [ ! -d "$STAGE/usr/share/plasma" ]; then
     echo "no staged install at $STAGE (expected the shellpackage fixture to provide it)"; exit 2
@@ -33,6 +36,6 @@ echo "running $count package test files against $STAGE (qml modules in $QMLREL)"
 
 QT_QPA_PLATFORM=offscreen "$QMLTESTRUNNER" -maxwarnings 0 \
     -input "$REPO/tests/qml/pkg" \
-    -import /usr/lib64/qt6/qml \
+    -import "$LATTE_QT_QML_DIR" \
     -import "$STAGE/$QMLREL" \
     -import "$STAGE"

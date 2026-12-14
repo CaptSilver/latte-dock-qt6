@@ -23,6 +23,9 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 # fixture stages that tree once for every gate that needs it.
 STAGE="${STAGE:?set STAGE to a staged install; ctest passes it from the shellpackage fixture}"
 QMLTESTRUNNER="${QMLTESTRUNNER:-/usr/lib64/qt6/bin/qmltestrunner}"
+# Where Qt's own QML modules live. ctest passes the QT_INSTALL_QML it probed for the plasmoid
+# modules, so this script and that probe look in the same place.
+LATTE_QT_QML_DIR="${LATTE_QT_QML_DIR:-/usr/lib64/qt6/qml}"
 
 export QT_QPA_PLATFORM=offscreen
 
@@ -43,7 +46,7 @@ status=0
 for t in "$REPO"/tests/qml/tst_*.qml; do
     echo "== ${t##*/} =="
     "$QMLTESTRUNNER" -input "$t" \
-        -import /usr/lib64/qt6/qml \
+        -import "$LATTE_QT_QML_DIR" \
         -import "$STAGE/usr/lib64/qt6/qml" \
         -import "$REPO/tests/qml" || status=1
 done

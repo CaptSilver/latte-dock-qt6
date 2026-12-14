@@ -6,6 +6,13 @@
 #         resolve) and runs the package tests under tests/qml/pkg against it.
 # The two catalogs are remapped to repo-relative keys, merged, and reported as
 # build/_coverage/qml-cov.json. Needs qmltestrunner + the Qt6/KF6 build deps.
+#
+# libplasma before 6.5 ships no org.kde.plasma.plasmoid / org.kde.plasma.configuration QML
+# module, so the stock qmltestrunner cannot import them. A build against such a libplasma
+# makes bin/latteqmltestrunner for exactly that case; point the harness at it:
+#   QMLTESTRUNNER=<build>/bin/latteqmltestrunner tests/coverage/qml_coverage.sh
+# QMLTESTRUNNER defaults to the stock runner. LATTE_QT_QML_DIR is the Qt QML import
+# directory (default /usr/lib64/qt6/qml; the build probes Qt's QT_INSTALL_QML).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -13,6 +20,8 @@ MIRROR="${MIRROR:-$REPO/build/_qmlcov/instrumented}"
 STAGE="${STAGE:-$REPO/build/_qmlcov/stage}"
 OUT="${OUT:-$REPO/build/_coverage}"
 QMLTESTRUNNER="${QMLTESTRUNNER:-/usr/lib64/qt6/bin/qmltestrunner}"
+# Where Qt's own QML modules live: the directory the build probes for the plasmoid modules.
+LATTE_QT_QML_DIR="${LATTE_QT_QML_DIR:-/usr/lib64/qt6/qml}"
 mkdir -p "$OUT" "$(dirname "$STAGE")"
 
 # Ticks ride on console.warn; if Qt Test ever hits its warning cap and silences
@@ -83,7 +92,7 @@ echo "== run Qt Quick Test against the instrumented mirror =="
 QT_QPA_PLATFORM=offscreen "$QMLTESTRUNNER" \
     -maxwarnings 0 \
     -input "$MIRROR/tests/qml" \
-    -import /usr/lib64/qt6/qml \
+    -import "$LATTE_QT_QML_DIR" \
     -import "$STAGE/$QMLREL" \
     -import "$MIRROR/tests/qml" \
     > "$RUN_MIRROR" 2>&1 || {
@@ -115,7 +124,7 @@ echo "== run Qt Quick Test against the staged tree =="
 QT_QPA_PLATFORM=offscreen "$QMLTESTRUNNER" \
     -maxwarnings 0 \
     -input "$REPO/tests/qml/pkg" \
-    -import /usr/lib64/qt6/qml \
+    -import "$LATTE_QT_QML_DIR" \
     -import "$STAGE/$QMLREL" \
     -import "$STAGE" \
     > "$RUN_STAGED" 2>&1 || {
