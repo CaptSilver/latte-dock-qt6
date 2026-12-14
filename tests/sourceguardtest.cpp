@@ -2963,27 +2963,23 @@ void SourceGuardTest::buildPortability_plasmaAndFrameworksVersionsAreSeparate()
     // A framework's headers land in /usr/include/KF6/<Module>/, and that directory is what the
     // CMake target puts on the include path -- so <Module/Header> only resolves somewhere that
     // /usr/include/KF6 itself is ALSO on the path. Fedora arranges that and Mageia does not.
-    // The frameworks below install no nested <Module>/<Module>/ directory, so for them the
-    // prefix is always wrong and the bare header name is the portable spelling. KArchive,
-    // KPackage and KSvg DO nest, so <KArchive/KTar> and friends are correct and stay.
-    // Whether the prefix is right depends on whether the framework installs a nested
-    // <Module>/<Module>/ directory, and that is NOT uniform across distros: Fedora nests
-    // KArchive while Mageia and openSUSE put KTar straight in KF6/KArchive/, so only the bare
-    // spelling builds on all three. KPackage, KSvg and KIO nest everywhere, so they keep their
-    // prefix -- KIO and KNSWidgets consumers get
-    // /usr/include/KF6 on the include path and so genuinely need their prefix, which is why
-    // upstream KDE writes <KIO/OpenUrlJob> and a bare <KIconLoader>. Unprefixing those two
-    // breaks the Fedora build outright -- measured, not assumed.
+    // KArchive is the awkward one: Fedora installs a nested KF6/KArchive/KArchive/ directory,
+    // while Mageia and openSUSE put KTar straight in KF6/KArchive/, so only the bare spelling
+    // builds on all three. KConfigQml and KIconThemes never nest, so the prefix is always wrong
+    // for them. KPackage, KSvg and KIO nest everywhere and keep their prefix: KIO and
+    // KNSWidgets consumers get /usr/include/KF6 on the include path and genuinely need it,
+    // which is why upstream KDE writes <KIO/OpenUrlJob> next to a bare <KIconLoader>.
+    // Unprefixing KIO or KNSWidgets breaks the Fedora build outright.
     const QStringList flat = {QStringLiteral("KArchive"), QStringLiteral("KConfigQml"), QStringLiteral("KIconThemes")};
     const QRegularExpression prefixed(QStringLiteral("#include[ \t]*<(%1)/").arg(flat.join(QLatin1Char('|'))));
-    const QStringList sources = sourcesUnder({QStringLiteral("app"), QStringLiteral("declarativeimports"),
-                                              QStringLiteral("containment"), QStringLiteral("containmentactions"),
-                                              QStringLiteral("plasmoid")}, QStringLiteral("*.cpp"));
+    // The tests include framework headers too, and a prefixed include there breaks the build
+    // on the same distros.
+    const QStringList roots = {QStringLiteral("app"), QStringLiteral("declarativeimports"),
+                               QStringLiteral("containment"), QStringLiteral("containmentactions"),
+                               QStringLiteral("plasmoid"), QStringLiteral("tests")};
     QStringList offenders;
 
-    for (const QString &path : sources + sourcesUnder({QStringLiteral("app"), QStringLiteral("declarativeimports"),
-                                                       QStringLiteral("containment"), QStringLiteral("containmentactions"),
-                                                       QStringLiteral("plasmoid")}, QStringLiteral("*.h"))) {
+    for (const QString &path : sourcesUnder(roots, QStringLiteral("*.cpp")) + sourcesUnder(roots, QStringLiteral("*.h"))) {
         const QRegularExpressionMatch hit = prefixed.match(withoutComments(readFile(path)));
         if (hit.hasMatch()) {
             offenders << QStringLiteral("%1 (%2)").arg(relativeToRepo(path), hit.captured(1));
@@ -2991,7 +2987,7 @@ void SourceGuardTest::buildPortability_plasmaAndFrameworksVersionsAreSeparate()
     }
 
     QVERIFY2(offenders.isEmpty(),
-             qPrintable(QStringLiteral("these frameworks install no nested directory, so the prefixed include only resolves on Fedora:\n  %1")
+             qPrintable(QStringLiteral("the prefixed include of these frameworks only resolves on some distros, use the bare header name:\n  %1")
                             .arg(offenders.join(QStringLiteral("\n  ")))));
 }
 

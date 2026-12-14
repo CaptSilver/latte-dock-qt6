@@ -12,8 +12,8 @@
 #include "indicator/factory.h"
 
 #include <KPluginMetaData>
-#include <KArchive/KTar>
-#include <KArchive/KZip>
+#include <KTar>
+#include <KZip>
 
 #include <QDir>
 #include <QFile>
