@@ -288,7 +288,7 @@ ecm_add_test(bindingrestoremodetest.cpp
 )
 ecm_add_test(alternativescreateapplettest.cpp
     TEST_NAME alternativescreateapplettest
-    LINK_LIBRARIES Qt6::Test Qt6::Core
+    LINK_LIBRARIES Qt6::Test Qt6::Gui Qt6::Qml KF6::CoreAddons Plasma::Plasma Plasma::PlasmaQuick
 )
 
 ecm_add_test(sourceguardtest.cpp
@@ -1037,6 +1037,12 @@ foreach(_offscreen_test
         configcontrolstest contextmenudefaulttest editmodehandleactiontest tasksbackendtest)
     set_tests_properties(${_offscreen_test} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endforeach()
+
+# alternativescreateapplettest starts a GUI application too. Where libplasma has no plasmoid
+# module to import, it builds a Containment, whose KActivities::Info would start
+# kactivitymanagerd on the session bus.
+set_tests_properties(alternativescreateapplettest PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_NO_SESSION_BUS}")
 
 # viewmodelstest builds real Plasma::Applet objects, with the same KActivities side effect. Its
 # environment is set here because LATTE_NO_SESSION_BUS is not defined where the test is added.

@@ -386,6 +386,11 @@ void ScriptGuardTest::qmlRunners_importQtModulesFromTheDirectoryTheBuildProbed()
     const int gateEnvEnd = cmake.indexOf(QLatin1Char(')'), gateEnv);
     QVERIFY2(cmake.mid(gateEnv, gateEnvEnd - gateEnv).contains(QStringLiteral("${LATTE_NO_SESSION_BUS}")),
              "the QML gate environment must carry the dead session bus");
+    const int applet = cmake.indexOf(QStringLiteral("set_tests_properties(alternativescreateapplettest PROPERTIES"));
+    QVERIFY2(applet != -1, "alternativescreateapplettest has no set_tests_properties");
+    const int appletEnd = cmake.indexOf(QLatin1Char(')'), applet);
+    QVERIFY2(cmake.mid(applet, appletEnd - applet).contains(QStringLiteral("${LATTE_NO_SESSION_BUS}")),
+             "alternativescreateapplettest must run with the dead session bus");
 }
 
 void ScriptGuardTest::buildScripts_configureWithTheMandatoryQtPathsFlag()

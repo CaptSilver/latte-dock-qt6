@@ -11,8 +11,9 @@
 // applet's item or opens a config view, so anything that wants those types on such a release has
 // to trigger that itself. The registration is not exposed as a function; this reaches it through
 // the code paths that call it. Releases that install the modules register nothing this way, so a
-// caller must know the module is absent before relying on a trigger: the QML test runner knows
-// at build time from the HAVE_*_QML_MODULE definitions.
+// caller must know the module is absent before relying on a trigger: alternativescreateapplettest
+// finds out at run time by trying the import, the QML test runner at build time from the
+// HAVE_*_QML_MODULE definitions.
 //
 // triggerConfigurationModule() is only for the QML test runner, which defines
 // HAVE_PLASMA_CONFIGURATION_QML_MODULE; other includers get the plasmoid trigger alone.
