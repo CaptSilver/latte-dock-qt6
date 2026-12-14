@@ -122,6 +122,17 @@ static QStyle *createBreezeOrSkip()
     return QStyleFactory::create(QStringLiteral("Breeze"));
 }
 
+//! The width Breeze gives the text of a Normal item. Breeze measures
+//! QStyleOptionMenuItem::font, which the widgets fill with their own font, and a widget's font
+//! is re-resolved to the widget's DPI. A font copied from QApplication::font() keeps the DPI it
+//! was created with, so measuring that copy can give a width the style was never asked for. The
+//! call matches Breeze's as well: boundingRect() and horizontalAdvance() round differently and
+//! can disagree by a pixel.
+static int textWidthSeenByStyle(const QWidget &widget, const QString &text)
+{
+    return QFontMetrics(widget.font()).boundingRect(QRect(), Qt::TextHideMnemonic, text).width();
+}
+
 class MenuItemSizeHintTest : public QObject
 {
     Q_OBJECT
@@ -195,8 +206,9 @@ void MenuItemSizeHintTest::layoutMenuItemWidthFollowsTextUnderBreeze()
     const int shortwidth = shortwidget.minimumSizeHint().width();
     const int longwidth = longwidget.minimumSizeHint().width();
 
-    const QFontMetrics metrics(font);
-    const int textgrowth = metrics.horizontalAdvance(LONGNAME) - metrics.horizontalAdvance(SHORTNAME);
+    const int shorttext = textWidthSeenByStyle(shortwidget, SHORTNAME);
+    const int longtext = textWidthSeenByStyle(longwidget, LONGNAME);
+    const int textgrowth = longtext - shorttext;
 
     QVERIFY2(longwidth - shortwidth >= textgrowth,
              qPrintable(QStringLiteral("Breeze hint grew %1px where the text grew %2px (short %3px, long %4px)")
@@ -204,8 +216,8 @@ void MenuItemSizeHintTest::layoutMenuItemWidthFollowsTextUnderBreeze()
                             .arg(textgrowth)
                             .arg(shortwidth)
                             .arg(longwidth)));
-    QVERIFY2(longwidth > metrics.horizontalAdvance(LONGNAME),
-             qPrintable(QStringLiteral("Breeze hint %1px cannot hold %2px of text").arg(longwidth).arg(metrics.horizontalAdvance(LONGNAME))));
+    QVERIFY2(longwidth > longtext,
+             qPrintable(QStringLiteral("Breeze hint %1px cannot hold %2px of text").arg(longwidth).arg(longtext)));
 }
 
 void MenuItemSizeHintTest::customMenuItemWidthFollowsTextUnderBreeze()
@@ -234,8 +246,9 @@ void MenuItemSizeHintTest::customMenuItemWidthFollowsTextUnderBreeze()
     const int shortwidth = shortwidget.minimumSizeHint().width();
     const int longwidth = longwidget.minimumSizeHint().width();
 
-    const QFontMetrics metrics(font);
-    const int textgrowth = metrics.horizontalAdvance(LONGNAME) - metrics.horizontalAdvance(SHORTNAME);
+    const int shorttext = textWidthSeenByStyle(shortwidget, SHORTNAME);
+    const int longtext = textWidthSeenByStyle(longwidget, LONGNAME);
+    const int textgrowth = longtext - shorttext;
 
     QVERIFY2(longwidth - shortwidth >= textgrowth,
              qPrintable(QStringLiteral("Breeze hint grew %1px where the text grew %2px (short %3px, long %4px)")
@@ -243,8 +256,8 @@ void MenuItemSizeHintTest::customMenuItemWidthFollowsTextUnderBreeze()
                             .arg(textgrowth)
                             .arg(shortwidth)
                             .arg(longwidth)));
-    QVERIFY2(longwidth > metrics.horizontalAdvance(LONGNAME),
-             qPrintable(QStringLiteral("Breeze hint %1px cannot hold %2px of text").arg(longwidth).arg(metrics.horizontalAdvance(LONGNAME))));
+    QVERIFY2(longwidth > longtext,
+             qPrintable(QStringLiteral("Breeze hint %1px cannot hold %2px of text").arg(longwidth).arg(longtext)));
 }
 
 QTEST_MAIN(MenuItemSizeHintTest)
