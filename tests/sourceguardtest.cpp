@@ -402,6 +402,7 @@ private Q_SLOTS:
     void viewsHandler_importView_stripsTheSuffixNotEveryOccurrence();
     void rawPointerMembersAreNullInitialized();
     void buildPortability_plasmaAndFrameworksVersionsAreSeparate();
+    void buildPortability_noQmlModuleProbes();
     void buildPortability_qtTestIsRequiredOnlyByTheTestTree();
     void buildPortability_widgetsAddonsIsFoundAndLinkedWhereItIsUsed();
     void viewSettingsFactory_isTheOnlySettingsWindowDeleter();
@@ -3595,6 +3596,26 @@ void SourceGuardTest::rawPointerMembersAreNullInitialized()
     offenders.sort();
     QVERIFY2(offenders.isEmpty(),
              qPrintable(QStringLiteral("raw pointer members with no in-class initializer:\n  %1").arg(offenders.join(QStringLiteral("\n  ")))));
+}
+
+void SourceGuardTest::buildPortability_noQmlModuleProbes()
+{
+    // ecm_find_qmlmodule cannot check a Qt module's version, and the root set(VERSION ...) leaks
+    // into the macro so even a versionless call becomes a probe for the project's own version.
+    // It then runs qmlplugindump at configure time and makes Qt6QmlTools a configure requirement.
+    // The Qt floor is find_package(Qt6 ${QT_MIN_VERSION}), so the probes add nothing.
+    QStringList code;
+    const QStringList lines = readRepoFile(QStringLiteral("CMakeLists.txt")).split(QLatin1Char('\n'));
+    for (const QString &line : lines) {
+        code << line.left(line.indexOf(QLatin1Char('#')) < 0 ? line.size() : line.indexOf(QLatin1Char('#')));
+    }
+    const QString cmakelists = code.join(QLatin1Char('\n'));
+    QVERIFY2(!cmakelists.trimmed().isEmpty(), "CMakeLists.txt is unreadable");
+
+    QVERIFY2(!cmakelists.contains(QStringLiteral("ecm_find_qmlmodule"), Qt::CaseInsensitive),
+             "CMakeLists.txt probes a QML module with ecm_find_qmlmodule");
+    QVERIFY2(!cmakelists.contains(QStringLiteral("ECMFindQmlModule"), Qt::CaseInsensitive),
+             "CMakeLists.txt includes ECMFindQmlModule, which only the probes use");
 }
 
 void SourceGuardTest::buildPortability_plasmaAndFrameworksVersionsAreSeparate()

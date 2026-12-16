@@ -92,13 +92,6 @@ find_package(Wayland REQUIRED COMPONENTS Client)
 
 message(STATUS "KF6 VERSION : ${KF6Config_VERSION}")
 
-
-include(ECMFindQmlModule)
-ecm_find_qmlmodule(QtQuick 6.6)
-ecm_find_qmlmodule(QtQuick.Layouts 6.6)
-# QtQuick.Controls 1.x, QtQuick.Controls.Styles.Plasma, QtGraphicalEffects are Qt5-only;
-# org.kde.plasma.* QML module checks return in Phases 6-7 (QQC2 + KSvg/Kirigami port).
-
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/app/config-latte.h.cmake
                ${CMAKE_CURRENT_BINARY_DIR}/app/config-latte.h)
 
