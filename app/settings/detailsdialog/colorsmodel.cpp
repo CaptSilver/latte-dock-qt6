@@ -69,14 +69,18 @@ int Colors::rowCount() const
 
 int Colors::rowCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
 
     return m_colorsTable.count();
 }
 
 int Colors::columnCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
 
     return TEXTCOLORROLE+1;
 }

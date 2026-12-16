@@ -37,6 +37,7 @@ private Q_SLOTS:
     void dataReturnsTheColorRoles();
     void dataRejectsNegativeRow();
     void comboBoxCurrentIndexMinusOneIsSurvivable();
+    void cellsHaveNoChildren();
 
 private:
     QTemporaryDir m_dir;
@@ -125,6 +126,17 @@ void ColorsModelTest::comboBoxCurrentIndexMinusOneIsSurvivable()
 
     QVERIFY(cmb.itemData(-1, Colors::IDROLE).toString().isEmpty());
     QVERIFY(cmb.itemData(colors.rowCount(), Colors::IDROLE).toString().isEmpty());
+}
+
+void ColorsModelTest::cellsHaveNoChildren()
+{
+    Colors colors(nullptr, m_canvasPath);
+
+    const QModelIndex cell = colors.index(0, 0);
+    QVERIFY(cell.isValid());
+    QCOMPARE(colors.rowCount(cell), 0);
+    QCOMPARE(colors.columnCount(cell), 0);
+    QVERIFY(!colors.index(0, 0, cell).isValid());
 }
 
 QTEST_MAIN(ColorsModelTest)

@@ -248,6 +248,7 @@ private Q_SLOTS:
     void layoutsController_rowForId_delegatesToHelper();
     void layoutsController_rowForName_delegatesToHelper();
     void viewsController_uniqueViewName_delegatesToHelper();
+    void settingsControllers_listenToTheBaseRowSignals();
     void viewsController_rowForId_delegatesToHelper();
     void viewsController_pasteSelectedViews_delegatesToHelper();
     void storage_newUniqueIdsFile_delegatesToRemapper();
@@ -876,6 +877,34 @@ void SourceGuardTest::viewsController_uniqueViewName_delegatesToHelper()
     QVERIFY2(!s.isEmpty(), "Views::uniqueViewName() not found");
     QVERIFY2(s.contains(QStringLiteral("Settings::uniqueName(")),
              "uniqueViewName must delegate to Settings::uniqueName()");
+}
+
+void SourceGuardTest::settingsControllers_listenToTheBaseRowSignals()
+{
+    // Neither controller can be built without the whole dialog, so the connect lines are pinned
+    // textually. A model that redeclares rowsInserted()/rowsRemoved() hides the base signals, and
+    // the same connect expression then means two different things in the two controllers.
+    struct Case {
+        const char *file;
+        const char *ctor;
+        const char *model;
+    };
+    const Case cases[] = {
+        {"app/settings/viewsdialog/viewscontroller.cpp", "Views::Views(Settings::Handler::ViewsHandler *parent)", "Views"},
+        {"app/settings/settingsdialog/layoutscontroller.cpp", "Layouts::Layouts(Settings::Handler::TabLayouts *parent)", "Layouts"}
+    };
+
+    for (const Case &c : cases) {
+        const QString name = QString::fromLatin1(c.model);
+        const QString s = stripped(functionBody(readRepoFile(QString::fromLatin1(c.file)), QString::fromLatin1(c.ctor)));
+        QVERIFY2(!s.isEmpty(), c.ctor);
+        QVERIFY2(s.contains(QStringLiteral("loadConfig(")), "constructor body not reached past the init list");
+        QVERIFY2(s.contains(QStringLiteral("&QAbstractItemModel::rowsInserted")), c.file);
+        QVERIFY2(s.contains(QStringLiteral("&QAbstractItemModel::rowsRemoved")), c.file);
+        QVERIFY2(s.contains(QStringLiteral("&Model::%1::originalDataChanged").arg(name)), c.file);
+        QVERIFY2(!s.contains(QStringLiteral("&Model::%1::rowsInserted").arg(name)), c.file);
+        QVERIFY2(!s.contains(QStringLiteral("&Model::%1::rowsRemoved").arg(name)), c.file);
+    }
 }
 
 void SourceGuardTest::viewsController_rowForId_delegatesToHelper()

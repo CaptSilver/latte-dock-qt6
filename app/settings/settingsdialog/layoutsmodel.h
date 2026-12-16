@@ -141,7 +141,7 @@ Q_SIGNALS:
     void activitiesStatesChanged();
     void inMultipleModeChanged();
     void nameDuplicated(const QString &provenId, const QString &trialId);
-    void rowsInserted();
+    void originalDataChanged();
 
 private Q_SLOTS:
     void updateActiveStates();

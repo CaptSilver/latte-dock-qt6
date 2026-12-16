@@ -54,13 +54,19 @@ int Views::columnCount()
 
 int Views::rowCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
+
     return m_viewsTable.rowCount();
 }
 
 int Views::columnCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
+
     return columnCount();
 }
 
@@ -361,8 +367,6 @@ void Views::appendTemporaryView(const Latte::Data::View &view)
     beginInsertRows(QModelIndex(), m_viewsTable.rowCount(), m_viewsTable.rowCount());
     m_viewsTable.appendTemporaryView(view);
     endInsertRows();
-
-    Q_EMIT rowsInserted();
 }
 
 void Views::removeView(const QString &id)
@@ -371,7 +375,6 @@ void Views::removeView(const QString &id)
 
     if (index >= 0) {
         removeRows(index, 1);
-        Q_EMIT rowsRemoved();
     }
 }
 
@@ -581,12 +584,22 @@ void Views::setOriginalData(Latte::Data::ViewsTable &data)
 {
     clear();
 
-    beginInsertRows(QModelIndex(), 0, data.rowCount() - 1);
+    //! an empty table has no rows to announce, but both tables must still be assigned
+    const bool hasRows = data.rowCount() > 0;
+
+    if (hasRows) {
+        beginInsertRows(QModelIndex(), 0, data.rowCount() - 1);
+    }
+
     o_viewsTable = data;
     m_viewsTable = data;
-    endInsertRows();
 
-    Q_EMIT rowsInserted();
+    if (hasRows) {
+        endInsertRows();
+    }
+
+    //! the original table moved even when no row did, which decides the Apply/Reset state
+    Q_EMIT originalDataChanged();
 }
 
 QVariant Views::headerData(int section, Qt::Orientation orientation, int role) const

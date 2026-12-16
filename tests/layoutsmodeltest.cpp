@@ -33,6 +33,7 @@
 #include <Plasma/Plasma>
 
 #include <QAbstractItemModel>
+#include <QAbstractItemModelTester>
 #include <QFont>
 #include <QSignalSpy>
 #include <QDBusConnection>
@@ -81,6 +82,11 @@ private Q_SLOTS:
     void lookupsAndCurrentData();
     void inMultipleModeToggle();
     void pseudoActivityRowsAreSelectable();
+    void setOriginalDataWithNoLayoutsAnnouncesNoInsert();
+    void originalDataChangedFiresWhenOnlyTheSnapshotMoves();
+    void declaresNoRowSignalsOfItsOwn();
+    void cellsHaveNoChildren();
+    void passesTheModelTester();
 
 private:
     static Data::Layout makeLayout(const QString &id, const QString &name);
@@ -625,6 +631,95 @@ void LayoutsModelTest::pseudoActivityRowsAreSelectable()
         // them as running.
         QVERIFY(!activities[id].isRunning());
     }
+}
+
+void LayoutsModelTest::setOriginalDataWithNoLayoutsAnnouncesNoInsert()
+{
+    LModel model(nullptr, m_corona);
+
+    QSignalSpy aboutSpy(&model, &QAbstractItemModel::rowsAboutToBeInserted);
+    QVERIFY(aboutSpy.isValid());
+
+    Data::LayoutsTable empty;
+    model.setOriginalData(empty);
+    QCOMPARE(aboutSpy.count(), 0);
+    QCOMPARE(model.rowCount(), 0);
+    QVERIFY(!model.hasChangedData());
+
+    Data::LayoutsTable table;
+    table << makeLayout(QStringLiteral("/a.latte"), QStringLiteral("Alpha"));
+    table << makeLayout(QStringLiteral("/b.latte"), QStringLiteral("Beta"));
+    model.setOriginalData(table);
+    QCOMPARE(model.rowCount(), 2);
+
+    aboutSpy.clear();
+    model.setOriginalData(empty);
+    QCOMPARE(aboutSpy.count(), 0);
+    QCOMPARE(model.rowCount(), 0);
+    QVERIFY(!model.hasChangedData());
+}
+
+void LayoutsModelTest::originalDataChangedFiresWhenOnlyTheSnapshotMoves()
+{
+    LModel model(nullptr, m_corona);
+
+    Data::LayoutsTable table;
+    table << makeLayout(QStringLiteral("/a.latte"), QStringLiteral("Alpha"));
+    table << makeLayout(QStringLiteral("/b.latte"), QStringLiteral("Beta"));
+    model.setOriginalData(table);
+
+    QVERIFY(model.removeRows(0, 2));
+    QVERIFY(model.hasChangedData());
+
+    // String form on purpose: it must not depend on the signal being declared.
+    QSignalSpy spy(&model, SIGNAL(originalDataChanged()));
+    QVERIFY(spy.isValid());
+
+    Data::LayoutsTable current = model.currentLayoutsData();
+    model.setOriginalData(current);
+    QCOMPARE(spy.count(), 1);
+    QVERIFY(!model.hasChangedData());
+}
+
+void LayoutsModelTest::declaresNoRowSignalsOfItsOwn()
+{
+    // The base signals carry arguments, so a parameterless match is a redeclaration.
+    QCOMPARE(LModel::staticMetaObject.indexOfSignal("rowsInserted()"), -1);
+}
+
+void LayoutsModelTest::cellsHaveNoChildren()
+{
+    LModel model(nullptr, m_corona);
+
+    Data::LayoutsTable table;
+    table << makeLayout(QStringLiteral("/a.latte"), QStringLiteral("Alpha"));
+    table << makeLayout(QStringLiteral("/b.latte"), QStringLiteral("Beta"));
+    model.setOriginalData(table);
+
+    const QModelIndex cell = model.index(0, 0);
+    QVERIFY(cell.isValid());
+    QCOMPARE(model.rowCount(cell), 0);
+    QCOMPARE(model.columnCount(cell), 0);
+    QVERIFY(!model.index(0, 0, cell).isValid());
+}
+
+void LayoutsModelTest::passesTheModelTester()
+{
+    LModel model(nullptr, m_corona);
+    QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+
+    // No event loop while the tester sits on an empty model: an activities
+    // signal would make the model emit a range that is invalid for no rows.
+    Data::LayoutsTable table;
+    table << makeLayout(QStringLiteral("/a.latte"), QStringLiteral("Alpha"));
+    table << makeLayout(QStringLiteral("/c.latte"), QStringLiteral("Gamma"));
+    model.setOriginalData(table);
+
+    model.appendLayout(makeLayout(QStringLiteral("/b.latte"), QStringLiteral("Beta")));
+    QCOMPARE(model.rowCount(), 3);
+
+    model.removeLayout(QStringLiteral("/a.latte"));
+    QCOMPARE(model.rowCount(), 2);
 }
 
 QTEST_MAIN(LayoutsModelTest)

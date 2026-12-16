@@ -32,6 +32,7 @@
 #include <Plasma/Plasma>
 
 #include <QAbstractItemModel>
+#include <QAbstractItemModelTester>
 #include <QSignalSpy>
 #include <QDBusConnection>
 #include <QFileInfo>
@@ -64,6 +65,11 @@ private Q_SLOTS:
     void rowForIdAndLookups();
     void choicesRolesReturnTables();
     void sortingRolePerColumn();
+    void setOriginalDataWithNoViewsAnnouncesNoInsert();
+    void originalDataChangedFiresWhenOnlyTheSnapshotMoves();
+    void declaresNoRowSignalsOfItsOwn();
+    void cellsHaveNoChildren();
+    void passesTheModelTester();
 
 private:
     static Data::View makeView(const QString &id, const QString &name,
@@ -545,6 +551,8 @@ void ViewsModelTest::removeViewAndRows()
     // Valid removeRows.
     QVERIFY(model.removeRows(0, 1));
     QCOMPARE(model.rowCount(), 1);
+    // removeRows on its own must reach whoever listens to the row signal.
+    QCOMPARE(removedSpy.count(), 2);
 }
 
 void ViewsModelTest::appendTemporaryViewSignalsAndState()
@@ -669,6 +677,98 @@ void ViewsModelTest::choicesRolesReturnTables()
         model.data(model.index(0, Settings::Model::Views::SCREENCOLUMN), Settings::Model::Views::CHOICESROLE)
             .value<Data::ScreensTable>();
     QCOMPARE(screens.rowCount(), 3 + m_corona->screenPool()->screensTable().rowCount());
+}
+
+void ViewsModelTest::setOriginalDataWithNoViewsAnnouncesNoInsert()
+{
+    Settings::Model::Views model(nullptr, m_corona);
+
+    QSignalSpy aboutSpy(&model, &QAbstractItemModel::rowsAboutToBeInserted);
+    QVERIFY(aboutSpy.isValid());
+
+    Data::ViewsTable empty;
+    model.setOriginalData(empty);
+    QCOMPARE(aboutSpy.count(), 0);
+    QCOMPARE(model.rowCount(), 0);
+    QVERIFY(!model.hasChangedData());
+
+    Data::ViewsTable table;
+    table << makeView(QStringLiteral("1"), QStringLiteral("A"));
+    table << makeView(QStringLiteral("2"), QStringLiteral("B"));
+    model.setOriginalData(table);
+    QCOMPARE(model.rowCount(), 2);
+
+    aboutSpy.clear();
+    model.setOriginalData(empty);
+    QCOMPARE(aboutSpy.count(), 0);
+    QCOMPARE(model.rowCount(), 0);
+    QVERIFY(!model.hasChangedData());
+}
+
+void ViewsModelTest::originalDataChangedFiresWhenOnlyTheSnapshotMoves()
+{
+    Settings::Model::Views model(nullptr, m_corona);
+
+    Data::ViewsTable table;
+    table << makeView(QStringLiteral("1"), QStringLiteral("A"));
+    table << makeView(QStringLiteral("2"), QStringLiteral("B"));
+    model.setOriginalData(table);
+
+    QVERIFY(model.removeRows(0, 2));
+    QVERIFY(model.hasChangedData());
+
+    // String form on purpose: it must not depend on the signal being declared.
+    QSignalSpy spy(&model, SIGNAL(originalDataChanged()));
+    QVERIFY(spy.isValid());
+
+    // Remove every view, then apply: no row moves, only the snapshot does.
+    Data::ViewsTable current = model.currentViewsData();
+    model.setOriginalData(current);
+    QCOMPARE(spy.count(), 1);
+    QVERIFY(!model.hasChangedData());
+}
+
+void ViewsModelTest::declaresNoRowSignalsOfItsOwn()
+{
+    // The base signals carry arguments, so a parameterless match is a redeclaration.
+    const QMetaObject &mo = Settings::Model::Views::staticMetaObject;
+    QCOMPARE(mo.indexOfSignal("rowsInserted()"), -1);
+    QCOMPARE(mo.indexOfSignal("rowsRemoved()"), -1);
+}
+
+void ViewsModelTest::cellsHaveNoChildren()
+{
+    Settings::Model::Views model(nullptr, m_corona);
+
+    Data::ViewsTable table;
+    table << makeView(QStringLiteral("1"), QStringLiteral("A"));
+    table << makeView(QStringLiteral("2"), QStringLiteral("B"));
+    model.setOriginalData(table);
+
+    const QModelIndex cell = model.index(0, 0);
+    QVERIFY(cell.isValid());
+    QCOMPARE(model.rowCount(cell), 0);
+    QCOMPARE(model.columnCount(cell), 0);
+    QVERIFY(!model.index(0, 0, cell).isValid());
+}
+
+void ViewsModelTest::passesTheModelTester()
+{
+    Settings::Model::Views model(nullptr, m_corona);
+    QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+
+    Data::ViewsTable table;
+    table << makeView(QStringLiteral("1"), QStringLiteral("A"));
+    table << makeView(QStringLiteral("2"), QStringLiteral("B"));
+    model.setOriginalData(table);
+
+    Data::View temp(QStringLiteral("#tmp"), QStringLiteral("Temp"));
+    temp.setState(Data::View::IsInvalid);
+    model.appendTemporaryView(temp);
+    QCOMPARE(model.rowCount(), 3);
+
+    model.removeView(QStringLiteral("1"));
+    QCOMPARE(model.rowCount(), 2);
 }
 
 QTEST_MAIN(ViewsModelTest)

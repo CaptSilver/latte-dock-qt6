@@ -50,14 +50,18 @@ int Screens::rowCount() const
 
 int Screens::rowCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
 
     return c_screens.rowCount();
 }
 
 int Screens::columnCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
 
     return 1;
 }
@@ -192,6 +196,10 @@ Qt::ItemFlags Screens::flags(const QModelIndex &index) const
 
     auto flags = QAbstractTableModel::flags(index);
 
+    if (!c_screens.rowExists(row)) {
+        return flags;
+    }
+
     if (c_screens[row].isRemovable) {
         flags |= Qt::ItemIsUserCheckable;
     } else {
@@ -241,6 +249,7 @@ bool Screens::setData(const QModelIndex &index, const QVariant &value, int role)
     case SCREENCOLUMN:
         if (role == Qt::CheckStateRole) {
             c_screens[row].isSelected = (value.toInt() > 0 ? true : false);
+            Q_EMIT dataChanged(index, index, {Qt::CheckStateRole});
             Q_EMIT screenDataChanged();
             return true;
         }

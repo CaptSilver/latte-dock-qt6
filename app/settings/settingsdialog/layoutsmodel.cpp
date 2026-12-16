@@ -149,14 +149,18 @@ int Layouts::rowCount() const
 
 int Layouts::rowCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
 
     return m_layoutsTable.rowCount();
 }
 
 int Layouts::columnCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
 
     return ACTIVITYCOLUMN+1;
 }
@@ -182,8 +186,6 @@ void Layouts::appendLayout(const Latte::Data::Layout &layout)
     beginInsertRows(QModelIndex(), newRow, newRow);
     m_layoutsTable.insert(newRow, layout);
     endInsertRows();
-
-    Q_EMIT rowsInserted();
 }
 
 void Layouts::appendOriginalLayout(const Latte::Data::Layout &layout)
@@ -845,12 +847,22 @@ void Layouts::setOriginalData(Latte::Data::LayoutsTable &data)
 {
     clear();
 
-    beginInsertRows(QModelIndex(), 0, data.rowCount() - 1);
+    //! an empty table has no rows to announce, but both tables must still be assigned
+    const bool hasRows = data.rowCount() > 0;
+
+    if (hasRows) {
+        beginInsertRows(QModelIndex(), 0, data.rowCount() - 1);
+    }
+
     o_layoutsTable = data;
     m_layoutsTable = data;
-    endInsertRows();
 
-    Q_EMIT rowsInserted();
+    if (hasRows) {
+        endInsertRows();
+    }
+
+    //! the original table moved even when no row did, which decides the Apply/Reset state
+    Q_EMIT originalDataChanged();
 
     updateActiveStates();
     updateConsideredActiveStates();

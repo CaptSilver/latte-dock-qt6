@@ -18,7 +18,9 @@
 #include "screendata.h"
 
 #include <QAbstractItemModel>
+#include <QAbstractItemModelTester>
 #include <QSignalSpy>
+#include <QSortFilterProxyModel>
 #include <QtTest>
 
 using namespace Latte;
@@ -36,6 +38,9 @@ private Q_SLOTS:
     void appletsModel_checkStateToggleAndSelectedApplets();
     void appletsModel_selectAllDeselectAllAndChangedTracking();
     void appletsModel_setDataRejectsBadIndex();
+    void appletsModel_checkStateEditReachesTheProxy();
+    void appletsModel_cellsHaveNoChildren();
+    void appletsModel_passesTheModelTester();
 
     // Screens model
     void screensModel_emptyByDefault();
@@ -44,6 +49,9 @@ private Q_SLOTS:
     void screensModel_checkStateAndCheckedScreens();
     void screensModel_flagsForNonRemovable();
     void screensModel_sortingRolePriority();
+    void screensModel_checkStateEditReachesTheProxy();
+    void screensModel_cellsHaveNoChildren();
+    void screensModel_passesTheModelTester();
 
 private:
     static Data::Applet makeApplet(const QString &id, const QString &name, const QString &icon = QString());
@@ -357,6 +365,112 @@ void SettingsModelsTest::screensModel_sortingRolePriority()
     // sorts after lower lexicographically, so active > fixed > normal.
     QVERIFY(sActive > sFixed);
     QVERIFY(sFixed > sNormal);
+}
+
+void SettingsModelsTest::appletsModel_checkStateEditReachesTheProxy()
+{
+    Settings::Model::Applets model(nullptr);
+
+    Data::AppletsTable table;
+    table << makeApplet(QStringLiteral("org.kde.foo"), QStringLiteral("Foo"));
+    table << makeApplet(QStringLiteral("org.kde.bar"), QStringLiteral("Bar"));
+    model.setData(table);
+
+    QSortFilterProxyModel proxy;
+    proxy.setSourceModel(&model);
+
+    QSignalSpy spy(&proxy, &QAbstractItemModel::dataChanged);
+    QVERIFY(spy.isValid());
+
+    QVERIFY(proxy.setData(proxy.index(0, 0), int(Qt::Checked), Qt::CheckStateRole));
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.at(0).at(0).toModelIndex(), proxy.index(0, 0));
+    QVERIFY(spy.at(0).at(2).value<QList<int>>().contains(Qt::CheckStateRole));
+
+    QVERIFY(!proxy.setData(proxy.index(0, 0), int(Qt::Checked), Qt::EditRole));
+    QCOMPARE(spy.count(), 1);
+}
+
+void SettingsModelsTest::appletsModel_cellsHaveNoChildren()
+{
+    Settings::Model::Applets model(nullptr);
+
+    Data::AppletsTable table;
+    table << makeApplet(QStringLiteral("org.kde.foo"), QStringLiteral("Foo"));
+    table << makeApplet(QStringLiteral("org.kde.bar"), QStringLiteral("Bar"));
+    model.setData(table);
+
+    const QModelIndex cell = model.index(0, 0);
+    QVERIFY(cell.isValid());
+    QCOMPARE(model.rowCount(cell), 0);
+    QCOMPARE(model.columnCount(cell), 0);
+    QVERIFY(!model.index(0, 0, cell).isValid());
+}
+
+void SettingsModelsTest::appletsModel_passesTheModelTester()
+{
+    Settings::Model::Applets model(nullptr);
+    QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+
+    Data::AppletsTable table;
+    table << makeApplet(QStringLiteral("org.kde.foo"), QStringLiteral("Foo"));
+    table << makeApplet(QStringLiteral("org.kde.bar"), QStringLiteral("Bar"));
+    model.setData(table);
+
+    QVERIFY(model.setData(model.index(1, 0), int(Qt::Checked), Qt::CheckStateRole));
+}
+
+void SettingsModelsTest::screensModel_checkStateEditReachesTheProxy()
+{
+    Settings::Model::Screens model(nullptr);
+
+    Data::ScreensTable table;
+    table << makeScreen(QStringLiteral("0"), QStringLiteral("Primary"), true, false);
+    table << makeScreen(QStringLiteral("1"), QStringLiteral("HDMI-1"), false, true);
+    model.setData(table);
+
+    QSortFilterProxyModel proxy;
+    proxy.setSourceModel(&model);
+
+    QSignalSpy spy(&proxy, &QAbstractItemModel::dataChanged);
+    QVERIFY(spy.isValid());
+
+    QVERIFY(proxy.setData(proxy.index(0, 0), int(Qt::Checked), Qt::CheckStateRole));
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.at(0).at(0).toModelIndex(), proxy.index(0, 0));
+    QVERIFY(spy.at(0).at(2).value<QList<int>>().contains(Qt::CheckStateRole));
+
+    QVERIFY(!proxy.setData(proxy.index(0, 0), int(Qt::Checked), Qt::EditRole));
+    QCOMPARE(spy.count(), 1);
+}
+
+void SettingsModelsTest::screensModel_cellsHaveNoChildren()
+{
+    Settings::Model::Screens model(nullptr);
+
+    Data::ScreensTable table;
+    table << makeScreen(QStringLiteral("0"), QStringLiteral("Primary"), true, false);
+    table << makeScreen(QStringLiteral("1"), QStringLiteral("HDMI-1"), false, true);
+    model.setData(table);
+
+    const QModelIndex cell = model.index(0, 0);
+    QVERIFY(cell.isValid());
+    QCOMPARE(model.rowCount(cell), 0);
+    QCOMPARE(model.columnCount(cell), 0);
+    QVERIFY(!model.index(0, 0, cell).isValid());
+}
+
+void SettingsModelsTest::screensModel_passesTheModelTester()
+{
+    Settings::Model::Screens model(nullptr);
+    QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+
+    Data::ScreensTable table;
+    table << makeScreen(QStringLiteral("0"), QStringLiteral("Primary"), true, false);
+    table << makeScreen(QStringLiteral("1"), QStringLiteral("HDMI-1"), false, true);
+    model.setData(table);
+
+    QVERIFY(model.setData(model.index(1, 0), int(Qt::Checked), Qt::CheckStateRole));
 }
 
 QTEST_MAIN(SettingsModelsTest)

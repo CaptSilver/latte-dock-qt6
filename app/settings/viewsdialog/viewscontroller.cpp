@@ -53,8 +53,9 @@ Views::Views(Settings::Handler::ViewsHandler *parent)
     m_proxyModel->setSourceModel(m_model);
 
     connect(m_model, &QAbstractItemModel::dataChanged, this, &Views::dataChanged);
-    connect(m_model, &Model::Views::rowsInserted, this, &Views::dataChanged);
-    connect(m_model, &Model::Views::rowsRemoved, this, &Views::dataChanged);
+    connect(m_model, &QAbstractItemModel::rowsInserted, this, &Views::dataChanged);
+    connect(m_model, &QAbstractItemModel::rowsRemoved, this, &Views::dataChanged);
+    connect(m_model, &Model::Views::originalDataChanged, this, &Views::dataChanged);
 
     connect(m_handler, &Handler::ViewsHandler::currentLayoutChanged, this, &Views::onCurrentLayoutChanged);
 

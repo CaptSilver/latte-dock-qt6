@@ -112,8 +112,7 @@ public:
     Latte::Data::ViewsTable newViews() const;
 
 Q_SIGNALS:
-    void rowsInserted();
-    void rowsRemoved();
+    void originalDataChanged();
 
 private Q_SLOTS:
     void clear();

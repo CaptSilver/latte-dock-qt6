@@ -49,14 +49,18 @@ int Applets::rowCount() const
 
 int Applets::rowCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
 
     return c_applets.rowCount();
 }
 
 int Applets::columnCount(const QModelIndex &parent) const
 {
-    Q_UNUSED(parent);
+    if (parent.isValid()) {
+        return 0;
+    }
 
     return 1;
 }
@@ -202,6 +206,10 @@ Qt::ItemFlags Applets::flags(const QModelIndex &index) const
 
     auto flags = QAbstractTableModel::flags(index);
 
+    if (!index.isValid()) {
+        return flags;
+    }
+
     flags |= Qt::ItemIsUserCheckable;
 
     return flags;
@@ -246,6 +254,7 @@ bool Applets::setData(const QModelIndex &index, const QVariant &value, int role)
     case NAMECOLUMN:
         if (role == Qt::CheckStateRole) {
             c_applets[row].isSelected = (value.toInt() > 0 ? true : false);
+            Q_EMIT dataChanged(index, index, {Qt::CheckStateRole});
             Q_EMIT appletsDataChanged();
             return true;
         }
