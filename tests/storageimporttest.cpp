@@ -18,7 +18,10 @@
 #include "../app/screenpool.h"
 #include "coronafixture.h"
 
+#include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QtTest>
 
 #include <KConfigGroup>
@@ -44,6 +47,9 @@ private Q_SLOTS:
     void importingTwiceKeepsEveryIdUnique();
     void templateFileBecomesAViewOfTheLayout();
     void missingTemplateFileCreatesNothing();
+    void transientAndEmptyGroupsOfTheFileAreLeftOut();
+    void templateWithTwoLatteContainmentsReturnsInvalidView();
+    void templateWhoseLattePluginIsMissingReturnsInvalidView();
 
 private:
     //! Latte containment 1 holding an applet that points at subcontainment 99, the
@@ -52,6 +58,9 @@ private:
 
     //! Imports a fresh copy of the layout file as a new view of the layout.
     Latte::Data::View newView(CentralLayout &layout, const QString &templateName);
+
+    //! Imports the file as a new view of the layout.
+    Latte::Data::View newViewFromFile(CentralLayout &layout, const QString &templateFile);
 
     Plasma::Containment *containmentById(uint id) const;
     KConfigGroup coronaContainment(uint id) const;
@@ -127,10 +136,15 @@ uint StorageImportTest::subcontainmentIdOf(Plasma::Containment *latte) const
 
 Latte::Data::View StorageImportTest::newView(CentralLayout &layout, const QString &templateName)
 {
+    return newViewFromFile(layout, writeLayout(templateName));
+}
+
+Latte::Data::View StorageImportTest::newViewFromFile(CentralLayout &layout, const QString &templateFile)
+{
     Data::View next;
     next.name = QStringLiteral("Imported Dock");
     next.screen = 12;
-    next.setState(Data::View::OriginFromViewTemplate, writeLayout(templateName));
+    next.setState(Data::View::OriginFromViewTemplate, templateFile);
     return Storage::self()->newView(&layout, next);
 }
 
@@ -283,6 +297,120 @@ void StorageImportTest::importingTwiceKeepsEveryIdUnique()
     for (const QString &id : containmentIds) {
         QVERIFY2(!appletIds.contains(id), qPrintable(QStringLiteral("id %1 names a containment and an applet").arg(id)));
     }
+}
+
+void StorageImportTest::transientAndEmptyGroupsOfTheFileAreLeftOut()
+{
+    CentralLayout layout(nullptr, writeLayout(QStringLiteral("importskip.latte")), QStringLiteral("importskip"));
+    layout.setCorona(m_corona);
+
+    const QString path = writeLayout(QStringLiteral("skip-template.latte"));
+    {
+        //! released before Storage copies the file from disk
+        KSharedConfigPtr ptr = KSharedConfig::openConfig(path);
+        KConfigGroup conts(ptr, QStringLiteral("Containments"));
+        //! only a subgroup, no entry of its own
+        conts.group(QStringLiteral("7")).group(QStringLiteral("General")).writeEntry(QStringLiteral("note"), QStringLiteral("only a subgroup"));
+        KConfigGroup transient = conts.group(QStringLiteral("8"));
+        transient.writeEntry(QStringLiteral("plugin"), QStringLiteral("org.example.transientcontainment"));
+        transient.writeEntry(QStringLiteral("transient"), true);
+        ptr->sync();
+    }
+
+    //! the file must really hold both groups, or the skip assertions below pass for nothing
+    {
+        KSharedConfigPtr ptr = KSharedConfig::openConfig(path);
+        KConfigGroup conts(ptr, QStringLiteral("Containments"));
+        QVERIFY(conts.groupList().contains(QStringLiteral("7")));
+        QVERIFY(conts.groupList().contains(QStringLiteral("8")));
+        QVERIFY2(conts.group(QStringLiteral("7")).entryMap().isEmpty(), "group 7 has an entry of its own, so it is not the empty-group case");
+    }
+
+    //! a skip that stops working must not be hidden by the corona refusing the group instead
+    QTest::failOnWarning(QRegularExpression(QStringLiteral("the corona created no containment")));
+
+    const int before = m_corona->containments().size();
+    QSignalSpy added(m_corona, &Plasma::Corona::containmentAdded);
+
+    const Data::View view = newViewFromFile(layout, path);
+
+    QVERIFY(view.isValid());
+    //! the Latte containment and subcontainment 99, not 5, 7 or 8
+    QCOMPARE(m_corona->containments().size(), before + 2);
+    QCOMPARE(added.count(), 2);
+
+    const KConfigGroup all(m_corona->config(), QStringLiteral("Containments"));
+    for (const QString &id : all.groupList()) {
+        QVERIFY(all.group(id).readEntry(QStringLiteral("plugin"), QString()) != QLatin1String("org.example.transientcontainment"));
+    }
+}
+
+void StorageImportTest::templateWithTwoLatteContainmentsReturnsInvalidView()
+{
+    CentralLayout layout(nullptr, writeLayout(QStringLiteral("importtwo.latte")), QStringLiteral("importtwo"));
+    layout.setCorona(m_corona);
+
+    const QString path = writeLayout(QStringLiteral("two-template.latte"));
+    {
+        KSharedConfigPtr ptr = KSharedConfig::openConfig(path);
+        KConfigGroup second = KConfigGroup(ptr, QStringLiteral("Containments")).group(QStringLiteral("3"));
+        second.writeEntry(QStringLiteral("plugin"), QStringLiteral("org.kde.latte.containment"));
+        second.writeEntry(QStringLiteral("name"), QStringLiteral("Second Dock"));
+        ptr->sync();
+    }
+    QCOMPARE(Storage::self()->views(path).rowCount(), 2);
+
+    //! The ignored message tells this return apart from the silent one for a file with no
+    //! views. The containments the import already created are left out of the assertions: what
+    //! a rejected two-dock template leaves behind is not settled behaviour.
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("the template does not hold exactly one loadable Latte containment")));
+    QVERIFY(!newViewFromFile(layout, path).isValid());
+}
+
+void StorageImportTest::templateWhoseLattePluginIsMissingReturnsInvalidView()
+{
+    CentralLayout layout(nullptr, writeLayout(QStringLiteral("importmissing.latte")), QStringLiteral("importmissing"));
+    layout.setCorona(m_corona);
+
+    QSet<uint> known;
+    for (Plasma::Containment *containment : m_corona->containments()) {
+        known << containment->id();
+    }
+
+    const QString path = writeLayout(QStringLiteral("missing-template.latte"));
+
+    {
+        //! The template has to name org.kde.latte.containment to count as a view at all, so the
+        //! plugin is made unresolvable by emptying the search path instead of renaming it.
+        const QTemporaryDir empty;
+        QVERIFY(empty.isValid());
+        const QByteArray previous = qgetenv("XDG_DATA_DIRS");
+        qputenv("XDG_DATA_DIRS", empty.path().toUtf8());
+        const auto restore = qScopeGuard([&previous] {
+            if (previous.isNull()) {
+                qunsetenv("XDG_DATA_DIRS");
+            } else {
+                qputenv("XDG_DATA_DIRS", previous);
+            }
+        });
+
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("the template does not hold exactly one loadable Latte containment")));
+        QVERIFY(!newViewFromFile(layout, path).isValid());
+
+        //! libplasma keeps a placeholder for the plugin it could not load
+        QList<Plasma::Containment *> placeholders;
+        for (Plasma::Containment *containment : m_corona->containments()) {
+            if (!known.contains(containment->id())
+                    && coronaContainment(containment->id()).readEntry(QStringLiteral("plugin"), QString()) == QLatin1String("org.kde.latte.containment")) {
+                placeholders << containment;
+            }
+        }
+        QCOMPARE(placeholders.size(), 1);
+        QVERIFY(!placeholders.first()->pluginMetaData().isValid());
+    }
+
+    //! the search path is back and no failed lookup stayed cached
+    QVERIFY(newView(layout, QStringLiteral("after-missing.latte")).isValid());
 }
 
 QTEST_MAIN(StorageImportTest)
