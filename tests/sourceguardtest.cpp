@@ -400,6 +400,8 @@ private Q_SLOTS:
     void viewsHandler_importView_stripsTheSuffixNotEveryOccurrence();
     void rawPointerMembersAreNullInitialized();
     void buildPortability_plasmaAndFrameworksVersionsAreSeparate();
+    void buildPortability_qtTestIsRequiredOnlyByTheTestTree();
+    void buildPortability_widgetsAddonsIsFoundAndLinkedWhereItIsUsed();
     void viewSettingsFactory_isTheOnlySettingsWindowDeleter();
     void view_readsTheSettingsWindowThroughTheFactory();
     void packageConfigReadsResolveToASchemaEntry();
@@ -3614,6 +3616,49 @@ void SourceGuardTest::buildPortability_plasmaAndFrameworksVersionsAreSeparate()
     QVERIFY2(offenders.isEmpty(),
              qPrintable(QStringLiteral("the prefixed include of these frameworks only resolves on some distros, use the bare header name:\n  %1")
                             .arg(offenders.join(QStringLiteral("\n  ")))));
+}
+
+// Only the tests link Qt6::Test, so asking for it at the top level makes a -DBUILD_TESTING=OFF
+// configure fail on a machine without the Qt6Test package for nothing it builds.
+void SourceGuardTest::buildPortability_qtTestIsRequiredOnlyByTheTestTree()
+{
+    const QString top = readRepoFile(QStringLiteral("CMakeLists.txt"));
+    QVERIFY2(!top.isEmpty(), "CMakeLists.txt is unreadable");
+    static const QRegularExpression topWantsTest(
+        QStringLiteral("^[ \\t]*find_package\\(Qt6(?:Test\\b|\\b[^)]*\\bTest\\b)"), QRegularExpression::MultilineOption);
+    QVERIFY2(!topWantsTest.match(top).hasMatch(),
+             "the top-level find_package(Qt6) must not ask for Test: a -DBUILD_TESTING=OFF build links nothing from it");
+
+    const QString tests = readRepoFile(QStringLiteral("tests/CMakeLists.txt"));
+    QVERIFY2(!tests.isEmpty(), "tests/CMakeLists.txt is unreadable");
+    static const QRegularExpression testsWantTest(
+        QStringLiteral("^[ \\t]*find_package\\(Qt6\\b[^)]*\\bREQUIRED\\b[^)]*\\bCOMPONENTS\\b[^)]*\\bTest\\b"),
+        QRegularExpression::MultilineOption);
+    QVERIFY2(testsWantTest.match(tests).hasMatch(),
+             "tests/CMakeLists.txt must find_package the Qt6 Test component it links");
+}
+
+// The KF6::WidgetsAddons target only existed because KIO, XmlGui and IconThemes look the package
+// up for themselves; app/ includes its headers directly, so it has to be found and linked by name.
+void SourceGuardTest::buildPortability_widgetsAddonsIsFoundAndLinkedWhereItIsUsed()
+{
+    const QString top = readRepoFile(QStringLiteral("CMakeLists.txt"));
+    QVERIFY2(!top.isEmpty(), "CMakeLists.txt is unreadable");
+    static const QRegularExpression found(
+        QStringLiteral("^[ \\t]*find_package\\(KF6WidgetsAddons[ \\t]+\\$\\{KF6_MIN_VERSION\\}[ \\t]+REQUIRED\\)"),
+        QRegularExpression::MultilineOption);
+    QVERIFY2(found.match(top).hasMatch(),
+             "KF6::WidgetsAddons is linked by name, so CMakeLists.txt has to find_package(KF6WidgetsAddons) itself");
+
+    const QString app = readRepoFile(QStringLiteral("app/CMakeLists.txt"));
+    QVERIFY2(!app.isEmpty(), "app/CMakeLists.txt is unreadable");
+    const qsizetype start = app.indexOf(QStringLiteral("target_link_libraries(lattedock-objs PUBLIC"));
+    QVERIFY2(start >= 0, "the lattedock-objs link list is missing");
+    const QString block = app.mid(start, app.indexOf(QLatin1Char(')'), start) - start);
+    static const QRegularExpression linked(
+        QStringLiteral("^[ \\t]*KF6::WidgetsAddons\\b"), QRegularExpression::MultilineOption);
+    QVERIFY2(linked.match(block).hasMatch(),
+             "app/ includes KWidgetsAddons headers, so lattedock-objs must link KF6::WidgetsAddons");
 }
 
 void SourceGuardTest::viewSettingsFactory_isTheOnlySettingsWindowDeleter()

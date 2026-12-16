@@ -1,3 +1,6 @@
+# Only the tests link Qt6::Test, so it is asked for here and not for every build.
+find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS Test)
+
 include(ECMAddTests)
 
 # Tests that build a Plasma::Corona, Containment or Applet, or that drive KDE services, run with

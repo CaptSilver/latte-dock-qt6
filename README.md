@@ -29,11 +29,12 @@ There aren't any distro packages for the Plasma 6 port yet, so you'll build it y
 A Plasma 6 desktop plus the Qt 6 / KF6 development stack:
 
 - **CMake >= 3.16** and **extra-cmake-modules (ECM) >= 6.5**
-- **Qt >= 6.6** — DBus, Gui, Qml, Quick, Widgets, WaylandClient, Test
-- **KDE Frameworks >= 6.5** — Archive, Config, CoreAddons, Crash, DBusAddons, GlobalAccel, GuiAddons, I18n, IconThemes, KIO, KirigamiPlatform, NewStuff, Notifications, Package, Service, Svg, WindowSystem, XmlGui
+- **Qt >= 6.6** — DBus, Gui, Qml, Quick, Widgets, WaylandClient
+- **KDE Frameworks >= 6.5** — Archive, Config, CoreAddons, Crash, DBusAddons, GlobalAccel, GuiAddons, I18n, IconThemes, KIO, KirigamiPlatform, NewStuff, Notifications, Package, Service, Svg, WidgetsAddons, WindowSystem, XmlGui
 - **Plasma 6** — libplasma (Plasma), PlasmaQuick, PlasmaActivities, PlasmaActivitiesStats
 - **KSysGuard** and **LibNotificationManager**
 - **Wayland** — KWayland, LayerShellQt, PlasmaWaylandProtocols >= 1.6, Wayland (Client), qtwaylandscanner
+- **Qt Test** — only for a test build (on by default; see below)
 - **Qt QuickTest** — only for a test build against a libplasma older than 6.5 (see [Running the tests](#running-the-tests))
 
 Grab the matching `-dev` / `-devel` packages for those. If you're already on a Plasma 6 desktop you probably have most of them; the ones people tend to forget are `extra-cmake-modules`, `layer-shell-qt`, the libplasma dev package and `plasma-wayland-protocols`. On Arch they're in `extra` (`plasma-desktop`, `layer-shell-qt`, `extra-cmake-modules`); on Fedora look for the `kf6-*-devel`, `plasma-*-devel`, `libplasma-devel` and `layer-shell-qt-devel` packages.
@@ -50,7 +51,7 @@ sudo cmake --install build
 
 Don't drop `-DKDE_INSTALL_USE_QT_SYS_PATHS=ON` — it lands the QML packages where Plasma actually looks for them. Without it the dock and its widgets won't load.
 
-The tests are built by default. If you only want the dock, add `-DBUILD_TESTING=OFF` and skip the QuickTest package above.
+The tests are built by default. If you only want the dock, add `-DBUILD_TESTING=OFF` and skip the Qt Test and QuickTest packages above.
 
 ### Running the tests
 
