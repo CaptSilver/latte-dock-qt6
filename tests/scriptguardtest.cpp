@@ -144,6 +144,20 @@ private Q_SLOTS:
     void nestedKwinLauncher_sandboxReachesTheRealCompositor();
     void dockCtl_isDefinedOnce();
     void dockCtl_doesNotSwallowMutatingCallErrors();
+    void dockCtl_addAppletPrintsTheNewId_data();
+    void dockCtl_addAppletPrintsTheNewId();
+    void dockCtl_addAppletFailsWhenNoIdAppears();
+    void dockCtl_addAppletFailsWhenTheListCannotBeRead();
+    void dockCtl_firstContainment_data();
+    void dockCtl_firstContainment();
+    void dockCtl_addRemoveDriveNamesTheStepThatFailed_data();
+    void dockCtl_addRemoveDriveNamesTheStepThatFailed();
+    void liveHarnesses_addWidgetsThroughTheSharedHelper();
+    void cxxCovExport_passesTheInstrumentedBinariesAndTheExtras();
+    void cxxCovExport_failsWithNothingToExport_data();
+    void cxxCovExport_failsWithNothingToExport();
+    void cxxCovReport_passesTheRepoRoot();
+    void cxxCoverageExport_isDefinedOnce();
 };
 
 void ScriptGuardTest::uninstall_doesNotReadTheStaleBuildManifest()
@@ -1200,6 +1214,313 @@ void ScriptGuardTest::dockCtl_doesNotSwallowMutatingCallErrors()
     // leaves unmuted, because when they fail their stderr is the only clue why.
     QVERIFY2(!line.contains(QStringLiteral("2>/dev/null")),
              "the shared dctl swallows stderr; read-only callers should mute it per-site instead");
+}
+
+//! A fake tool on PATH. `body` is the script after the shebang.
+static QString seedFakeTool(const QString &dir, const QString &name, const QString &body)
+{
+    return writeExecutable(dir, name, QStringLiteral("#!/bin/bash\n") + body);
+}
+
+static void seedFile(const QString &dir, const QString &name, const QString &content = QString())
+{
+    QFile f(QDir(dir).filePath(name));
+    QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+    f.write(content.toUtf8());
+}
+
+static QString slurpFile(const QString &path)
+{
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+}
+
+//! Sources the dock and coverage helpers and runs `script`, with `dir` first on PATH so the fakes
+//! seeded there win. LATTE_NESTED_SESSION is the marker that lets dctl talk to a bus, so the bus
+//! is pointed at nothing: if a fake were missed, the call would fail instead of reaching the
+//! developer's live dock.
+static std::tuple<int, QString, QString> runWithFakes(const QString &dir, const QString &script)
+{
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("PATH"), dir + QLatin1Char(':') + env.value(QStringLiteral("PATH")));
+    env.insert(QStringLiteral("DBUS_SESSION_BUS_ADDRESS"), QStringLiteral("unix:path=/nonexistent"));
+    env.insert(QStringLiteral("LATTE_NESTED_SESSION"), QStringLiteral("1"));
+    env.insert(QStringLiteral("FAKE_DIR"), dir);
+
+    QProcess p;
+    p.setProcessEnvironment(env);
+    p.start(QStringLiteral("bash"),
+            {QStringLiteral("-c"),
+             QStringLiteral(". %1; . %2; %3")
+                 .arg(repoPath(QStringLiteral("tests/lib/dockctl.sh")),
+                      repoPath(QStringLiteral("tests/lib/cxx_cov.sh")),
+                      script)});
+    if (!p.waitForFinished(30000)) {
+        p.kill();
+        return {-1, QString(), QStringLiteral("script did not terminate")};
+    }
+    return {p.exitCode(),
+            QString::fromUtf8(p.readAllStandardOutput()).trimmed(),
+            QString::fromUtf8(p.readAllStandardError()).trimmed()};
+}
+
+static const char *const s_fakeBusctl =
+    "echo \"$*\" >> \"$FAKE_DIR/calls\"\n"
+    "case \"$6\" in\n"
+    "    containmentIds) [ -e \"$FAKE_DIR/containments\" ] || exit 1; cat \"$FAKE_DIR/containments\" ;;\n"
+    "    appletIds)      [ -e \"$FAKE_DIR/applets-fail\" ] && exit 1\n"
+    "                    if [ -e \"$FAKE_DIR/added\" ]; then cat \"$FAKE_DIR/after\"; else cat \"$FAKE_DIR/before\"; fi ;;\n"
+    // Anything the call prints on stdout would corrupt the id the helper hands back, so the fake prints a line.
+    "    addApplet)      echo 'called addApplet'; [ -e \"$FAKE_DIR/refuse-add\" ] || touch \"$FAKE_DIR/added\" ;;\n"
+    "    triggerAppletAction) [ -e \"$FAKE_DIR/refuse-remove\" ] && exit 1 ;;\n"
+    "esac\n"
+    "exit 0\n";
+
+//! Seeds the fake busctl and the applet lists it answers with.
+static void seedFakeDock(const QString &dir, const QString &before, const QString &after)
+{
+    QVERIFY(!seedFakeTool(dir, QStringLiteral("busctl"), QString::fromLatin1(s_fakeBusctl)).isEmpty());
+    seedFile(dir, QStringLiteral("before"), before + QLatin1Char('\n'));
+    seedFile(dir, QStringLiteral("after"), after + QLatin1Char('\n'));
+}
+
+void ScriptGuardTest::dockCtl_addAppletPrintsTheNewId_data()
+{
+    QTest::addColumn<QString>("before");
+    QTest::addColumn<QString>("after");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("appended") << "au 2 12 14" << "au 3 12 14 15" << "15";
+    // The count is a number too. Treating it as an id made the old count look like the new applet.
+    QTest::newRow("id equal to the old count") << "au 2 12 14" << "au 3 12 14 2" << "2";
+    QTest::newRow("first applet") << "au 0" << "au 1 5" << "5";
+}
+
+void ScriptGuardTest::dockCtl_addAppletPrintsTheNewId()
+{
+    QFETCH(QString, before);
+    QFETCH(QString, after);
+    QFETCH(QString, expected);
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    seedFakeDock(tmp.path(), before, after);
+
+    const auto [code, out, err] = runWithFakes(tmp.path(), QStringLiteral("dock_add_applet 7 org.example.widget 0"));
+    const QString calls = slurpFile(tmp.filePath(QStringLiteral("calls")));
+    QVERIFY2(!calls.isEmpty(), "the fake busctl was never reached");
+    QVERIFY2(code == 0, qPrintable(err));
+    QCOMPARE(out, expected);
+    QVERIFY2(calls.contains(QStringLiteral("addApplet us 7 org.example.widget")), qPrintable(calls));
+}
+
+void ScriptGuardTest::dockCtl_addAppletFailsWhenNoIdAppears()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    seedFakeDock(tmp.path(), QStringLiteral("au 2 12 14"), QStringLiteral("au 2 12 14"));
+    seedFile(tmp.path(), QStringLiteral("refuse-add"));
+
+    const auto [code, out, err] = runWithFakes(tmp.path(), QStringLiteral("dock_add_applet 7 org.example.widget 0"));
+    QVERIFY2(!slurpFile(tmp.filePath(QStringLiteral("calls"))).isEmpty(), "the fake busctl was never reached");
+    QVERIFY2(code != 0, "an add that produced no new id must fail");
+    QVERIFY2(out.isEmpty(), qPrintable(out));
+    QVERIFY2(err.contains(QStringLiteral("org.example.widget")), qPrintable(err));
+}
+
+void ScriptGuardTest::dockCtl_addAppletFailsWhenTheListCannotBeRead()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    seedFakeDock(tmp.path(), QStringLiteral("au 2 12 14"), QStringLiteral("au 3 12 14 15"));
+    seedFile(tmp.path(), QStringLiteral("applets-fail"));
+
+    const auto [code, out, err] = runWithFakes(tmp.path(), QStringLiteral("dock_add_applet 7 org.example.widget 0"));
+    const QString calls = slurpFile(tmp.filePath(QStringLiteral("calls")));
+    QVERIFY2(!calls.isEmpty(), "the fake busctl was never reached");
+    QVERIFY2(code != 0, "an unreadable applet list must fail the add");
+    QVERIFY2(out.isEmpty(), qPrintable(out));
+    // A dock that cannot be read is not one to change.
+    QVERIFY2(!calls.contains(QStringLiteral("addApplet")), qPrintable(calls));
+}
+
+void ScriptGuardTest::dockCtl_firstContainment_data()
+{
+    QTest::addColumn<QString>("containments"); //!< empty: the call fails
+    QTest::addColumn<bool>("ok");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("two containments") << "au 2 7 9" << true << "7";
+    QTest::newRow("none") << "au 0" << false << "";
+    QTest::newRow("call failed") << "" << false << "";
+}
+
+void ScriptGuardTest::dockCtl_firstContainment()
+{
+    QFETCH(QString, containments);
+    QFETCH(bool, ok);
+    QFETCH(QString, expected);
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    seedFakeDock(tmp.path(), QStringLiteral("au 0"), QStringLiteral("au 0"));
+    if (!containments.isEmpty()) {
+        seedFile(tmp.path(), QStringLiteral("containments"), containments + QLatin1Char('\n'));
+    }
+
+    const auto [code, out, err] = runWithFakes(tmp.path(), QStringLiteral("dock_first_containment"));
+    QVERIFY2(!slurpFile(tmp.filePath(QStringLiteral("calls"))).isEmpty(), "the fake busctl was never reached");
+    QCOMPARE(code == 0, ok);
+    QCOMPARE(out, expected);
+}
+
+void ScriptGuardTest::dockCtl_addRemoveDriveNamesTheStepThatFailed_data()
+{
+    QTest::addColumn<QString>("containments");
+    QTest::addColumn<QString>("flag"); //!< marker file the fake busctl reacts to, or empty
+    QTest::addColumn<QString>("result");
+    QTest::addColumn<bool>("ok");
+    QTest::addColumn<bool>("adds");
+    QTest::addColumn<bool>("removes");
+
+    QTest::newRow("no containment") << "au 0" << "" << "RESULT: no-containment-id" << false << false << false;
+    QTest::newRow("add refused") << "au 2 7 9" << "refuse-add" << "RESULT: add-failed (no new applet id)" << false << true << false;
+    QTest::newRow("remove refused") << "au 2 7 9" << "refuse-remove" << "RESULT: remove-failed" << false << true << true;
+    QTest::newRow("drove") << "au 2 7 9" << "" << "RESULT: drove add/remove" << true << true << true;
+}
+
+void ScriptGuardTest::dockCtl_addRemoveDriveNamesTheStepThatFailed()
+{
+    QFETCH(QString, containments);
+    QFETCH(QString, flag);
+    QFETCH(QString, result);
+    QFETCH(bool, ok);
+    QFETCH(bool, adds);
+    QFETCH(bool, removes);
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const bool refuseAdd = flag == QLatin1String("refuse-add");
+    seedFakeDock(tmp.path(), QStringLiteral("au 2 12 14"), refuseAdd ? QStringLiteral("au 2 12 14") : QStringLiteral("au 3 12 14 15"));
+    seedFile(tmp.path(), QStringLiteral("containments"), containments + QLatin1Char('\n'));
+    if (!flag.isEmpty()) {
+        seedFile(tmp.path(), flag);
+    }
+
+    const auto [code, out, err] = runWithFakes(tmp.path(), QStringLiteral("dock_add_remove_applet org.example.widget 0"));
+    const QString calls = slurpFile(tmp.filePath(QStringLiteral("calls")));
+    QVERIFY2(!calls.isEmpty(), "the fake busctl was never reached");
+    QVERIFY2(out.contains(result), qPrintable(out + QStringLiteral("\n--\n") + err));
+    QCOMPARE(code == 0, ok);
+    QCOMPARE(calls.contains(QStringLiteral("addApplet")), adds);
+    QCOMPARE(calls.contains(QStringLiteral("triggerAppletAction")), removes);
+    if (ok) {
+        QVERIFY2(calls.contains(QStringLiteral("triggerAppletAction uus 7 15 remove")), qPrintable(calls));
+    } else {
+        QVERIFY2(!out.contains(QStringLiteral("drove add/remove")), qPrintable(out));
+    }
+}
+
+void ScriptGuardTest::liveHarnesses_addWidgetsThroughTheSharedHelper()
+{
+    const QString owner = QStringLiteral("tests/lib/dockctl.sh");
+    verifyOnlyOwnerHas(QStringLiteral("dctl addApplet"), owner);
+    verifyOnlyOwnerHas(QStringLiteral("dctl containmentIds"), owner);
+    verifyOnlyOwnerHas(QStringLiteral("RESULT: drove add/remove"), owner);
+
+    const QString e2e = readRepoFile(QStringLiteral("tests/e2e/run.sh"));
+    QVERIFY2(e2e.contains(QStringLiteral("dock_first_containment")), "run.sh should find the containment through the helper");
+    QVERIFY2(e2e.contains(QStringLiteral("dock_add_applet")), "run.sh should add its widget through the helper");
+
+    const QString live = readRepoFile(QStringLiteral("tests/coverage/live_capture.sh"));
+    QVERIFY2(live.contains(QStringLiteral("dock_add_remove_applet")), "live_capture.sh should drive add/remove through the helper");
+    QVERIFY2(live.contains(QStringLiteral("drive.ok")), "live_capture.sh should report whether the drive completed");
+}
+
+void ScriptGuardTest::cxxCovExport_passesTheInstrumentedBinariesAndTheExtras()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString cov = tmp.path();
+    QVERIFY(QDir().mkpath(cov + QStringLiteral("/bin")));
+    seedFile(cov, QStringLiteral("cov_targets.txt"), QStringLiteral("atest\nbtest\nabsenttest\n"));
+    QVERIFY(!writeExecutable(cov + QStringLiteral("/bin"), QStringLiteral("atest"), QStringLiteral("#!/bin/sh\n")).isEmpty());
+    QVERIFY(!writeExecutable(cov + QStringLiteral("/bin"), QStringLiteral("btest"), QStringLiteral("#!/bin/sh\n")).isEmpty());
+    QVERIFY(!seedFakeTool(cov, QStringLiteral("llvm-cov"),
+                          QStringLiteral("printf '%s\\n' \"$@\" > \"$FAKE_DIR/llvm-cov.args\"\necho '{}'\n")).isEmpty());
+
+    const auto [code, out, err] = runWithFakes(
+        cov, QStringLiteral("cxx_cov_export %1 %1/x.profdata /opt/extra-binary").arg(cov));
+    QVERIFY2(code == 0, qPrintable(err));
+    QCOMPARE(out, QStringLiteral("{}"));
+
+    const QStringList args = slurpFile(cov + QStringLiteral("/llvm-cov.args")).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    QVERIFY2(args.size() == 7, qPrintable(args.join(QLatin1Char(' '))));
+    QCOMPARE(args.mid(0, 6), (QStringList{QStringLiteral("export"),
+                                          QStringLiteral("-instr-profile=%1/x.profdata").arg(cov),
+                                          QStringLiteral("-format=text"),
+                                          cov + QStringLiteral("/bin/atest"),
+                                          QStringLiteral("-object=/opt/extra-binary"),
+                                          QStringLiteral("-object=%1/bin/btest").arg(cov)}));
+    QVERIFY2(args.at(6).startsWith(QStringLiteral("-ignore-filename-regex=")), qPrintable(args.at(6)));
+    QVERIFY2(!args.join(QLatin1Char(' ')).contains(QStringLiteral("absenttest")), "a target that was not built must not be passed");
+}
+
+void ScriptGuardTest::cxxCovExport_failsWithNothingToExport_data()
+{
+    QTest::addColumn<bool>("seedTargets");
+    QTest::addColumn<QString>("message");
+
+    QTest::newRow("no target list") << false << "cov_targets.txt";
+    QTest::newRow("no binary built") << true << "no instrumented";
+}
+
+void ScriptGuardTest::cxxCovExport_failsWithNothingToExport()
+{
+    QFETCH(bool, seedTargets);
+    QFETCH(QString, message);
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString cov = tmp.path();
+    QVERIFY(QDir().mkpath(cov + QStringLiteral("/bin")));
+    if (seedTargets) {
+        seedFile(cov, QStringLiteral("cov_targets.txt"), QStringLiteral("atest\n"));
+    }
+    // The fake has to be on PATH or the real llvm-cov would run and the "never called" check below proves nothing.
+    QVERIFY(!seedFakeTool(cov, QStringLiteral("llvm-cov"),
+                          QStringLiteral("printf '%s\\n' \"$@\" > \"$FAKE_DIR/llvm-cov.args\"\necho '{}'\n")).isEmpty());
+
+    const auto [code, out, err] = runWithFakes(cov, QStringLiteral("cxx_cov_export %1 %1/x.profdata").arg(cov));
+    QVERIFY2(code != 0, "an export with no objects must fail");
+    QVERIFY2(out.isEmpty(), qPrintable(out));
+    QVERIFY2(err.contains(message), qPrintable(err));
+    QVERIFY2(!QFileInfo::exists(cov + QStringLiteral("/llvm-cov.args")), "llvm-cov must not run without objects");
+}
+
+void ScriptGuardTest::cxxCovReport_passesTheRepoRoot()
+{
+    // What --repo-root does to the keys is pinned by the python tests; this pins that the shell passes it.
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QVERIFY(!seedFakeTool(tmp.path(), QStringLiteral("python3"), QStringLiteral("echo \"$*\" > \"$FAKE_DIR/python3.args\"\n")).isEmpty());
+
+    const auto [code, out, err] = runWithFakes(tmp.path(), QStringLiteral("cxx_cov_report /some/repo /a/export.json /a/out.json"));
+    QVERIFY2(code == 0, qPrintable(err));
+    QCOMPARE(slurpFile(tmp.filePath(QStringLiteral("python3.args"))).trimmed(),
+             QStringLiteral("/some/repo/tests/coverage/cxx_report.py --export /a/export.json --json-out /a/out.json --repo-root /some/repo"));
+}
+
+void ScriptGuardTest::cxxCoverageExport_isDefinedOnce()
+{
+    const QString owner = QStringLiteral("tests/lib/cxx_cov.sh");
+    verifyOnlyOwnerHas(QStringLiteral("-ignore-filename-regex"), owner);
+    verifyOnlyOwnerHas(QStringLiteral("llvm-cov export"), owner);
+    verifyOnlyOwnerHas(QStringLiteral("cxx_report.py"), owner);
+
+    const QString live = readRepoFile(QStringLiteral("tests/coverage/live_capture.sh"));
+    QVERIFY2(live.contains(QStringLiteral("OUT=\"${OUT:-")), "live_capture.sh should honour an inherited OUT like cxx_coverage.sh");
+    QVERIFY2(live.contains(QStringLiteral("no headless profraw")), "live_capture.sh should refuse to label a live-only number headless+live");
 }
 
 QTEST_MAIN(ScriptGuardTest)

@@ -28,6 +28,10 @@ from ~18% to ~34%. It is deliberately **not** part of `run.sh` — the nested co
 to ratchet on — so it's an on-demand climb measurement, not a gate. Richer scripted interactions
 (edit mode, config, layout switch) cover more.
 
+The script prints the number and then exits non-zero when the add/remove drive did not complete
+(the `RESULT:` line from the session names the step that failed), because that number leaves
+those paths out.
+
 ## Rebaseline (after intentionally changing coverage)
 
     LATTE_COVERAGE_REFRESH=1 tests/coverage/run.sh

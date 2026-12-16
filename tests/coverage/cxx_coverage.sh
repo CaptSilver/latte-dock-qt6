@@ -15,6 +15,7 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 COV_DIR="${COV_DIR:-$REPO/build-coverage}"
 OUT="${OUT:-$REPO/build/_coverage}"
 mkdir -p "$OUT"
+. "$REPO/tests/lib/cxx_cov.sh"
 
 configure() {
     cmake -B "$COV_DIR" -S "$REPO" -G Ninja \
@@ -56,24 +57,7 @@ llvm-profdata merge -sparse "$COV_DIR"/coverage/*.profraw \
     -o "$COV_DIR/coverage/merged.profdata"
 
 echo "== export =="
-# Object set = exactly the instrumented targets (CMake writes cov_targets.txt from
-# _latte_cov_targets), so uninstrumented manual-test binaries can't slip in.
-if [ ! -f "$COV_DIR/cov_targets.txt" ]; then
-    echo "cov_targets.txt missing — reconfigure with -DLATTE_COVERAGE=ON"; exit 2
-fi
-bins=()
-while IFS= read -r _n; do
-    [ -n "$_n" ] && [ -x "$COV_DIR/bin/$_n" ] && bins+=("$COV_DIR/bin/$_n")
-done < "$COV_DIR/cov_targets.txt"
-if [ "${#bins[@]}" -eq 0 ]; then echo "no instrumented test binaries found"; exit 2; fi
-main="${bins[0]}"; rest=(); for b in "${bins[@]:1}"; do rest+=("-object=$b"); done
-# Drop *test.cpp driver files (incl. covselftest.cpp) but KEEP production sources
-# and the covself.cpp fixture, so verify_harness.py can see the self-test file.
-llvm-cov export -instr-profile="$COV_DIR/coverage/merged.profdata" -format=text \
-    "$main" "${rest[@]}" \
-    -ignore-filename-regex='(^/usr/|/Qt6/|/KF6|/tests/.*test\.cpp$|_autogen/|moc_|/build-coverage/)' \
-    > "$OUT/cxx-export.json"
+cxx_cov_export "$COV_DIR" "$COV_DIR/coverage/merged.profdata" > "$OUT/cxx-export.json"
 
 echo "== report =="
-python3 "$REPO/tests/coverage/cxx_report.py" \
-    --export "$OUT/cxx-export.json" --json-out "$OUT/cxx-cov.json" --repo-root "$REPO"
+cxx_cov_report "$REPO" "$OUT/cxx-export.json" "$OUT/cxx-cov.json"

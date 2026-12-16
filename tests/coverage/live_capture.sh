@@ -14,13 +14,18 @@
 set -u
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$REPO/tests/lib/nested_kwin.sh"
+. "$REPO/tests/lib/cxx_cov.sh"
 COV="${COV_DIR:-$REPO/build-coverage}"
-OUT="$REPO/build/_coverage"
+OUT="${OUT:-$REPO/build/_coverage}"
 DOCK="$COV/bin/latte-dock"
 WIDGET="${WIDGET:-org.kde.plasma.systemmonitor}"
 mkdir -p "$OUT"
 
 [ -x "$DOCK" ] || { echo "no instrumented dock at $DOCK — run cxx_coverage.sh first"; exit 2; }
+# Checked before the nested run, not after it: a missing headless profile would otherwise only
+# show once the install stage and up to three minutes under kwin were spent.
+compgen -G "$COV/coverage/*.profraw" >/dev/null \
+    || { echo "FAIL: no headless profraw in $COV/coverage -- run cxx_coverage.sh first"; exit 2; }
 
 WORK="$(mktemp -d /tmp/latte-live.XXXXXX)"
 STAGE="$WORK/stage"; HOMEDIR="$WORK/home"; LIVEDIR="$WORK/profraw"
@@ -48,17 +53,8 @@ DOCKPID=\$!
 wait_for_dock \$DOCKPID 30 5 || { echo "RESULT: dock-never-came-up"; tail -20 "$WORK/dock.log"; exit 1; }
 
 # Drive a spread of runtime paths: enumerate, add a widget, re-enumerate, remove it.
-CID=\$(dctl containmentIds 2>/dev/null | awk '{print \$3}')
-echo "containment=\$CID"
 dctl layouts >/dev/null 2>&1
-before=\$(dctl appletIds u "\$CID" 2>/dev/null)
-dctl addApplet us "\$CID" "$WIDGET"; sleep 3
-after=\$(dctl appletIds u "\$CID" 2>/dev/null)
-NEW=""; for t in \$(echo "\$after" | tr ' ' '\n' | grep -E '^[0-9]+\$'); do
-  echo "\$before" | grep -qw "\$t" || NEW="\$t"; done
-echo "added applet=\$NEW"
-if [ -n "\$NEW" ]; then dctl triggerAppletAction uus "\$CID" "\$NEW" "remove"; sleep 3; fi
-echo "RESULT: drove add/remove"
+if dock_add_remove_applet "$WIDGET"; then : > "$WORK/drive.ok"; fi
 
 # Clean exit so LLVM's atexit writes profraw (SIGTERM/kill would skip it). main.cpp's
 # SIGINT handler calls qGuiApp->exit() -> app.exec() returns -> normal shutdown.
@@ -88,19 +84,14 @@ echo "== merge headless + live =="
 hl=("$COV"/coverage/*.profraw)
 llvm-profdata merge -sparse "${hl[@]}" "${live[@]}" -o "$WORK/combined.profdata"
 
-bins=()
-while IFS= read -r _n; do [ -n "$_n" ] && [ -x "$COV/bin/$_n" ] && bins+=("$COV/bin/$_n"); done < "$COV/cov_targets.txt"
-objs=("-object=$DOCK"); for b in "${bins[@]:1}"; do objs+=("-object=$b"); done
-main="${bins[0]}"
-
 echo "== export combined =="
-llvm-cov export -instr-profile="$WORK/combined.profdata" -format=text \
-    "$main" "${objs[@]}" \
-    -ignore-filename-regex='(^/usr/|/Qt6/|/KF6|/tests/.*test\.cpp$|_autogen/|moc_|/build-coverage/)' \
-    > "$OUT/cxx-live-export.json"
-python3 "$REPO/tests/coverage/cxx_report.py" \
-    --export "$OUT/cxx-live-export.json" --json-out "$OUT/cxx-live-cov.json"
+cxx_cov_export "$COV" "$WORK/combined.profdata" "$DOCK" > "$OUT/cxx-live-export.json" || exit $?
+cxx_cov_report "$REPO" "$OUT/cxx-live-export.json" "$OUT/cxx-live-cov.json" || exit $?
 
 hp=$(python3 -c "import json;print(f\"{json.load(open('$OUT/cxx-cov.json'))['overall_coverage']*100:.2f}\")" 2>/dev/null || echo "n/a")
 lp=$(python3 -c "import json;print(f\"{json.load(open('$OUT/cxx-live-cov.json'))['overall_coverage']*100:.2f}\")")
 echo "== C++ whole-app: headless ${hp}%  ->  headless+live ${lp}% =="
+if [ ! -e "$WORK/drive.ok" ]; then
+    echo "FAIL: the add/remove drive did not complete (see the RESULT line above) -- the live number leaves those paths out"
+    exit 1
+fi

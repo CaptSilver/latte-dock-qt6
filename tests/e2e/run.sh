@@ -51,19 +51,9 @@ DOCKPID=\$!
 . "$REPO/tests/lib/dockctl.sh"
 wait_for_dock \$DOCKPID 25 6 || { echo "RESULT: dock-never-came-up"; tail -20 "\$LOG"; exit 1; }
 
-CID=\$(dctl containmentIds 2>/dev/null | awk '{print \$3}')
-[ -n "\$CID" ] || { echo "RESULT: no-containment-id"; exit 1; }
+CID=\$(dock_first_containment) || { echo "RESULT: no-containment-id"; exit 1; }
 echo "containment=\$CID"
-before=\$(dctl appletIds u "\$CID" 2>/dev/null)
-dctl addApplet us "\$CID" "$WIDGET"
-sleep 3
-after=\$(dctl appletIds u "\$CID" 2>/dev/null)
-echo "applets before:[\$before] after:[\$after]"
-NEW=""
-for t in \$(echo "\$after" | tr ' ' '\n' | grep -E '^[0-9]+\$'); do
-  echo "\$before" | grep -qw "\$t" || NEW="\$t"
-done
-[ -n "\$NEW" ] || { echo "RESULT: add-failed (no new applet id)"; exit 1; }
+NEW=\$(dock_add_applet "\$CID" "$WIDGET") || { echo "RESULT: add-failed (no new applet id)"; exit 1; }
 echo "new-applet=\$NEW"
 
 LAYOUT="\$(ls "$HOMEDIR"/.config/latte/*.layout.latte 2>/dev/null | head -1)"
@@ -73,8 +63,7 @@ python3 "$HERE/shot.py" "$SHOTS/before.png" workspace
 dctl triggerAppletAction uus "\$CID" "\$NEW" "remove"
 pass_dbus=0 pass_cfg=0
 for i in \$(seq 1 15); do
-  ids=\$(dctl appletIds u "\$CID" 2>/dev/null)
-  echo "\$ids" | grep -qw "\$NEW" || pass_dbus=1
+  if ids=\$(dock_applet_ids "\$CID"); then grep -qx "\$NEW" <<<"\$ids" || pass_dbus=1; fi
   # Config check runs every tick but does not gate the loop — Latte flushes lazily and not
   # to the seeded legacy layout file in-session, so this group may never vanish from disk.
   grep -q "\[Applets\]\[\$NEW\]" "\$LAYOUT" || pass_cfg=1
