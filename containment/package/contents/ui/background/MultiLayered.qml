@@ -52,76 +52,40 @@ BackgroundProperties{
     //! it can accept negative values in DockMode
     screenEdgeMargin: root.screenEdgeMarginEnabled ? metrics.margin.screenEdge - shadows.tailThickness : -shadows.tailThickness
 
-    paddings.top: {
-        if (hasTopBorder) {
-            var customAppliedRadius = customRadiusIsEnabled ? customRadius : 0;
-            var themePadding = themeExtendedBackground ? themeExtendedBackground.paddingTop : 0;
-            var solidBackgroundPadding = solidBackground.margins.top;
-
-            if (root.isVertical) {
-                var expected = customRadiusIsEnabled ? customAppliedRadius : Math.max(themePadding, solidBackgroundPadding);
-                expected = Math.max(0, expected - metrics.margin.length); //! remove from roundness padding the applied margins
-                return expected * indicators.info.backgroundCornerMargin;
-            } else {
-                return Math.max(themePadding, solidBackgroundPadding);
-            }
+    //! Roundness the background keeps free at one end of its length: the user's radius when one is
+    //! set, otherwise the larger of the theme and svg paddings, less the length margin that already
+    //! separates the applets from that end.
+    function lengthRoundness(hasBorder, themePadding, solidPadding) {
+        if (!hasBorder) {
+            return 0;
         }
 
-        return 0;
+        var radius = customRadiusIsEnabled ? customRadius : Math.max(themePadding, solidPadding);
+        return Math.max(0, radius - metrics.margin.length);
     }
-    paddings.bottom: {
-        if (hasBottomBorder) {
-            var customAppliedRadius = customRadiusIsEnabled ? customRadius : 0;
-            var themePadding = themeExtendedBackground ? themeExtendedBackground.paddingBottom : 0;
-            var solidBackgroundPadding = solidBackground.margins.bottom;
 
-            if (root.isVertical) {
-                var expected = customRadiusIsEnabled ? customAppliedRadius : Math.max(themePadding, solidBackgroundPadding);
-                expected = Math.max(0, expected - metrics.margin.length); //! remove from roundness padding the applied margins
-                return expected * indicators.info.backgroundCornerMargin;
-            } else {
-                return Math.max(themePadding, solidBackgroundPadding);
-            }
+    //! Only the two ends of the length axis give way to the roundness; the thickness edges keep the
+    //! plain theme/svg padding.
+    function edgePadding(hasBorder, isLengthEdge, themePadding, solidPadding) {
+        if (!hasBorder) {
+            return 0;
         }
 
-        return 0;
-    }
-
-    paddings.left: {
-        if (hasLeftBorder) {
-            var customAppliedRadius = customRadiusIsEnabled ? customRadius : 0;
-            var themePadding = themeExtendedBackground ? themeExtendedBackground.paddingLeft : 0;
-            var solidBackgroundPadding = solidBackground.margins.left;
-
-            if (root.isHorizontal) {
-                var expected = customRadiusIsEnabled ? customAppliedRadius : Math.max(themePadding, solidBackgroundPadding);
-                expected = Math.max(0, expected - metrics.margin.length); //! remove from roundness padding the applied margins
-                return expected * indicators.info.backgroundCornerMargin;
-            } else {
-                return Math.max(themePadding, solidBackgroundPadding);
-            }
+        if (isLengthEdge) {
+            return lengthRoundness(true, themePadding, solidPadding) * indicators.info.backgroundCornerMargin;
         }
 
-        return 0;
+        return Math.max(themePadding, solidPadding);
     }
 
-    paddings.right: {
-        if (hasRightBorder) {
-            var customAppliedRadius = customRadiusIsEnabled? customRadius : 0;
-            var themePadding = themeExtendedBackground ? themeExtendedBackground.paddingRight : 0;
-            var solidBackgroundPadding = solidBackground.margins.right;
-
-            if (root.isHorizontal) {
-                var expected = customRadiusIsEnabled ? customAppliedRadius : Math.max(themePadding, solidBackgroundPadding);
-                expected = Math.max(0, expected - metrics.margin.length); //! remove from roundness padding the applied margins
-                return expected * indicators.info.backgroundCornerMargin;
-            } else {
-                return Math.max(themePadding, solidBackgroundPadding);
-            }
-        }
-
-        return 0;
-    }
+    paddings.top: edgePadding(hasTopBorder, root.isVertical,
+                              themeExtendedBackground ? themeExtendedBackground.paddingTop : 0, solidBackground.margins.top)
+    paddings.bottom: edgePadding(hasBottomBorder, root.isVertical,
+                                 themeExtendedBackground ? themeExtendedBackground.paddingBottom : 0, solidBackground.margins.bottom)
+    paddings.left: edgePadding(hasLeftBorder, root.isHorizontal,
+                               themeExtendedBackground ? themeExtendedBackground.paddingLeft : 0, solidBackground.margins.left)
+    paddings.right: edgePadding(hasRightBorder, root.isHorizontal,
+                                themeExtendedBackground ? themeExtendedBackground.paddingRight : 0, solidBackground.margins.right)
 
     length: {
         if (root.behaveAsPlasmaPanel && LatteCore.WindowSystem.compositingActive) {
@@ -200,29 +164,13 @@ BackgroundProperties{
         return Math.max(background.length + totals.shadowsLength, totals.paddingsLength + totals.shadowsLength)
     }
 
-    readonly property int tailRoundness: {
-        if ((root.isHorizontal && hasLeftBorder) || (!root.isHorizontal && hasTopBorder)) {
-            var customAppliedRadius = customRadiusIsEnabled ? customRadius : 0;
-            var themePadding = themeExtendedBackground ? (root.isHorizontal ? themeExtendedBackground.paddingLeft : themeExtendedBackground.paddingTop) : 0;
-            var solidBackgroundPadding = root.isHorizontal ? solidBackground.margins.left : solidBackground.margins.top;
-            var expected = customRadiusIsEnabled ? customAppliedRadius : Math.max(themePadding, solidBackgroundPadding);
-            return Math.max(0, expected - metrics.margin.length);
-        }
+    readonly property int tailRoundness: root.isHorizontal ?
+        lengthRoundness(hasLeftBorder, themeExtendedBackground ? themeExtendedBackground.paddingLeft : 0, solidBackground.margins.left) :
+        lengthRoundness(hasTopBorder, themeExtendedBackground ? themeExtendedBackground.paddingTop : 0, solidBackground.margins.top)
 
-        return 0;
-    }
-
-    readonly property int headRoundness: {
-        if ((root.isHorizontal && hasRightBorder) || (!root.isHorizontal && hasBottomBorder)) {
-            var customAppliedRadius = customRadiusIsEnabled ? customRadius : 0;
-            var themePadding = themeExtendedBackground ? (root.isHorizontal ? themeExtendedBackground.paddingRight : themeExtendedBackground.paddingBottom) : 0;
-            var solidBackgroundPadding = root.isHorizontal ? solidBackground.margins.right : solidBackground.margins.bottom;
-            var expected = customRadiusIsEnabled ? customAppliedRadius : Math.max(themePadding, solidBackgroundPadding);
-            return Math.max(0, expected - metrics.margin.length);
-        }
-
-        return 0;
-    }
+    readonly property int headRoundness: root.isHorizontal ?
+        lengthRoundness(hasRightBorder, themeExtendedBackground ? themeExtendedBackground.paddingRight : 0, solidBackground.margins.right) :
+        lengthRoundness(hasBottomBorder, themeExtendedBackground ? themeExtendedBackground.paddingBottom : 0, solidBackground.margins.bottom)
 
     readonly property int tailRoundnessMargin: {
         //! used from contents geometry in order to remove any roundness sectors, e.g. for popups placement

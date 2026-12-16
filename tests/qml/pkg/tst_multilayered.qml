@@ -3,7 +3,8 @@
 // that owns all the multi-statement handlers/functions the coverage tool injects
 // Cov.tick into). The component is loaded from the staged (instrumented) package by
 // file URL so the ticks fire, and every claimed unit asserts an observable effect:
-// a timer state change, a mock side-effect, or a property reset.
+// a timer state change, a mock side-effect, a property reset, or the value a
+// padding/roundness binding publishes.
 //
 // MultiLayered reads a long list of UNQUALIFIED creation-context names (root.*,
 // myView, metrics, animations, indicators, background, colorizerManager,
@@ -21,6 +22,7 @@
 // depend on them (onThemeChanged, Component.onDestruction) are reported live-only.
 import QtQuick
 import QtTest
+import org.kde.ksvg 1.0 as KSvg
 import Stage 1.0
 
 TestCase {
@@ -127,6 +129,21 @@ TestCase {
         property QtObject visibility: QtObject { property bool isHidden: false }
     }
 
+    // Theme background with a different padding per side, so a swapped side shows up.
+    // roundness/maxOpacity/shadowColor/shadowSize are what MultiLayered reads off a
+    // non-null themeExtendedBackground.
+    QtObject {
+        id: themeBackground
+        property int paddingLeft: 60
+        property int paddingRight: 70
+        property int paddingTop: 30
+        property int paddingBottom: 40
+        property int roundness: 0
+        property int shadowSize: 0
+        property real maxOpacity: 1
+        property color shadowColor: "black"
+    }
+
     readonly property url targetUrl: Stage.share("plasma/plasmoids/org.kde.latte.containment/contents/ui/background/MultiLayered.qml")
 
     function make() {
@@ -135,6 +152,113 @@ TestCase {
         const obj = createTemporaryObject(c, root, {});
         verify(obj, "instantiate failed");
         return obj;
+    }
+
+    // The root mocks outlive each test function, restore what the cases below move.
+    function cleanup() {
+        root.isHorizontal = true;
+        root.isVertical = false;
+        metrics.margin.length = 0;
+        indicators.info.backgroundCornerMargin = 1;
+        latteView.effects.enabledBorders = 0;
+    }
+
+    function makeWithTheme() {
+        const obj = make();
+        obj.themeExtendedBackground = themeBackground;
+        latteView.effects.enabledBorders = KSvg.FrameSvg.AllBorders;
+        metrics.margin.length = 4;
+
+        const m = obj.panelBackgroundSvg.margins;
+        verify(!obj.customRadiusIsEnabled, "custom radius must be off headlessly");
+        verify(obj.hasAllBorders);
+        verify(m.left < 30 && m.right < 30 && m.top < 30 && m.bottom < 30,
+               "svg margins must stay below the theme paddings");
+        return obj;
+    }
+
+    function setVertical() {
+        root.isHorizontal = false;
+        root.isVertical = true;
+    }
+
+    // The tests below use whole numbers only, so int rounding of the paddings never matters.
+    function test_horizontal_endRoundnessAndPaddings() {
+        const obj = makeWithTheme();
+        compare(obj.tailRoundness, 56);
+        compare(obj.headRoundness, 66);
+        compare(obj.paddings.left, 56);
+        compare(obj.paddings.right, 66);
+        compare(obj.paddings.top, 30);
+        compare(obj.paddings.bottom, 40);
+        compare(obj.tailRoundnessMargin, 4);
+        compare(obj.headRoundnessMargin, 4);
+    }
+
+    function test_vertical_endRoundnessAndPaddings() {
+        const obj = makeWithTheme();
+        setVertical();
+        compare(obj.tailRoundness, 26);
+        compare(obj.headRoundness, 36);
+        compare(obj.paddings.top, 26);
+        compare(obj.paddings.bottom, 36);
+        compare(obj.paddings.left, 60);
+        compare(obj.paddings.right, 70);
+    }
+
+    function test_cornerMargin_scalesLengthPaddingsOnly() {
+        const obj = makeWithTheme();
+        indicators.info.backgroundCornerMargin = 0.5;
+        compare(obj.paddings.left, 28);
+        compare(obj.paddings.right, 33);
+        compare(obj.tailRoundness, 56);
+        compare(obj.headRoundness, 66);
+        compare(obj.paddings.top, 30);
+
+        setVertical();
+        compare(obj.paddings.top, 13);
+        compare(obj.paddings.bottom, 18);
+        compare(obj.paddings.left, 60);
+    }
+
+    function test_lengthMargin_clampsRoundnessAtZero() {
+        const obj = makeWithTheme();
+        metrics.margin.length = 100;
+        compare(obj.tailRoundness, 0);
+        compare(obj.headRoundness, 0);
+        compare(obj.paddings.left, 0);
+        compare(obj.paddings.right, 0);
+        compare(obj.paddings.top, 30);
+    }
+
+    function test_missingBorder_zeroesThatEnd() {
+        const obj = makeWithTheme();
+        latteView.effects.enabledBorders = KSvg.FrameSvg.LeftBorder | KSvg.FrameSvg.TopBorder;
+        compare(obj.tailRoundness, 56);
+        compare(obj.paddings.left, 56);
+        compare(obj.headRoundness, 0);
+        compare(obj.paddings.right, 0);
+        compare(obj.paddings.top, 30);
+        compare(obj.paddings.bottom, 0);
+
+        latteView.effects.enabledBorders = KSvg.FrameSvg.NoBorder;
+        compare(obj.tailRoundness, 0);
+        compare(obj.headRoundness, 0);
+        compare(obj.paddings.left, 0);
+        compare(obj.paddings.right, 0);
+        compare(obj.paddings.top, 0);
+        compare(obj.paddings.bottom, 0);
+    }
+
+    function test_noThemeBackground_usesSvgMargins() {
+        const obj = makeWithTheme();
+        obj.themeExtendedBackground = null;
+        const sb = obj.panelBackgroundSvg;
+        verify(Number.isInteger(sb.margins.left) && Number.isInteger(sb.margins.right) && Number.isInteger(sb.margins.top),
+               "headless svg margins must be whole numbers");
+        compare(obj.tailRoundness, Math.max(0, sb.margins.left - 4));
+        compare(obj.headRoundness, Math.max(0, sb.margins.right - 4));
+        compare(obj.paddings.top, sb.margins.top);
     }
 
     // The 11ms effects-area Timer lives in solidBackground.resources (non-visual),
