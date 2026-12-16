@@ -46,9 +46,6 @@ public:
 public Q_SLOTS:
     void clear();
 
-Q_SIGNALS:
-    void clipboardContentsChanged();
-
 private:
     QString viewKeeperId(const QString &layoutCurrentId, const QString &viewId);
 

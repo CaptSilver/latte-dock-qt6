@@ -196,8 +196,6 @@ void AbstractLayout::setFile(QString file)
 
     KSharedConfigPtr filePtr = KSharedConfig::openConfig(m_layoutFile);
     m_layoutGroup = KConfigGroup(filePtr, QStringLiteral("LayoutSettings"));
-
-    Q_EMIT fileChanged();
 }
 
 QString AbstractLayout::name() const

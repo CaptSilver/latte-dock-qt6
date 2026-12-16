@@ -72,8 +72,6 @@ public:
     Q_INVOKABLE void cancelHighlightWindows();
 
 Q_SIGNALS:
-    void addLauncher(const QUrl &url) const;
-
     void showAllPlaces();
 
     void taskManagerItemChanged();

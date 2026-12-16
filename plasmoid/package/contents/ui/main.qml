@@ -540,10 +540,6 @@ PlasmoidItem {
         id: backend
         taskManagerItem: root
         highlightWindows: root.highlightWindows
-
-        onAddLauncher: (url) => {
-            tasksModel.requestAddLauncher(url);
-        }
     }
 
     Item {

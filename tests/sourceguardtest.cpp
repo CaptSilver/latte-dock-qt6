@@ -1900,6 +1900,13 @@ void SourceGuardTest::orphanHeaderDeclarationsAreGone()
         {"app/view/view.h", "containmentById"},
         {"app/settings/viewsdialog/viewscontroller.h", "sortByColumn"},
         {"app/settings/settingsdialog/tabpreferenceshandler.h", "borderlessMaximizedChanged"},
+        //! signals: moc made each a real signal, and either nothing emitted it or nothing
+        //! listened, so the declaration compiled and looked used
+        {"app/lattecorona.h", "raiseViewsTemporaryChanged"},
+        {"app/view/settings/primaryconfigview.h", "raiseDocksTemporaryChanged"},
+        {"app/layout/abstractlayout.h", "fileChanged"},
+        {"app/settings/settingsdialog/templateskeeper.h", "clipboardContentsChanged"},
+        {"plasmoid/plugin/backend.h", "addLauncher"},
     };
 
     for (const Orphan &orphan : orphans) {
@@ -1912,6 +1919,14 @@ void SourceGuardTest::orphanHeaderDeclarationsAreGone()
         QVERIFY2(!src.contains(QRegularExpression(QStringLiteral("\\b%1\\b").arg(name))),
                  qPrintable(QStringLiteral("%1 still declares the orphan %2").arg(rel, name)));
     }
+
+    // The signal's only handler. qmlloadcompile rejects a handler for a signal its type no
+    // longer has, but only once the shell package stage is rebuilt; this catches it from the
+    // source text alone.
+    const QString tasksMain = readRepoFile(QStringLiteral("plasmoid/package/contents/ui/main.qml"));
+    QVERIFY2(!tasksMain.isEmpty(), "plasmoid main.qml is unreadable");
+    QVERIFY2(!withoutComments(tasksMain).contains(QStringLiteral("onAddLauncher")),
+             "plasmoid main.qml still handles Backend::addLauncher, which no longer exists");
 
     // configurationShown was the only thing in lattecorona.h naming a PlasmaQuick type, and
     // that header reaches most of app/ -- put the include back and every one of those

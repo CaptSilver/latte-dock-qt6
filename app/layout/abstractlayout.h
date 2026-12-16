@@ -116,7 +116,6 @@ Q_SIGNALS:
     void customBackgroundChanged();
     void customTextColorChanged();
     void colorChanged();
-    void fileChanged();
     void iconChanged();
     void lastUsedActivityChanged();
     void launchersChanged();

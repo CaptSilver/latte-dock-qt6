@@ -187,7 +187,6 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void viewLocationChanged();
-    void raiseViewsTemporaryChanged();
     void availableScreenRectChangedFrom(Latte::View *origin);
     void availableScreenRegionChangedFrom(Latte::View *origin);
     void verticalUnityViewHasFocus();

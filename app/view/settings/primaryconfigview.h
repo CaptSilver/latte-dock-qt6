@@ -103,7 +103,6 @@ Q_SIGNALS:
     void availableScreenGeometryChanged();
     void indicatorUiManagerChanged();
     void isReadyChanged();
-    void raiseDocksTemporaryChanged();
     void showInlinePropertiesChanged();
     void showSignal();
     void xChanged();
