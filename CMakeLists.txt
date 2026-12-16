@@ -23,21 +23,12 @@ set(KF6_MIN_VERSION "6.8.0") # KLocalizedQmlContext
 set(PLASMA_MIN_VERSION "6.4.2")
 set(KDE_COMPILERSETTINGS_LEVEL "6.5.0")
 
-set(KF6_LOCALE_PREFIX "")
-
 find_package(ECM ${KF6_MIN_VERSION} REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 
 include(KDEInstallDirs)
-include(CheckIncludeFiles)
-include(CMakePackageConfigHelpers)
-include(ECMOptionalAddSubdirectory)
-include(ECMQtDeclareLoggingCategory)
 include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
-include(KDEPackageAppTemplates)
-include(WriteBasicConfigVersionFile)
-
 
 find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS DBus Gui Qml Quick Widgets WaylandClient Test)
 
