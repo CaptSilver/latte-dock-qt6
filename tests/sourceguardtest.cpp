@@ -113,6 +113,34 @@ private:
         return out;
     }
 
+    static QStringList linesMatching(const QString &commentFree, const QRegularExpression &re)
+    {
+        QStringList out;
+        for (const QString &line : commentFree.split(QLatin1Char('\n'))) {
+            if (line.contains(re)) {
+                out << line.simplified();
+            }
+        }
+        return out;
+    }
+
+    // An operator-shaped pattern cannot tell static_cast<uint>(PLASMA_VERSION) from a comparison
+    // and never sees an aliased read, so the guard lists the places the macros may be named.
+    // Returns the simplified text of every comment-free line that names one.
+    static QStringList libplasmaVersionMentions(const QString &source)
+    {
+        static const QRegularExpression version(QStringLiteral("\\bPLASMA_(WORKSPACE_)?VERSION(_[A-Z]+)?\\b"));
+        return linesMatching(withoutComments(source), version);
+    }
+
+    // The QML twin: lines of a .qml/.js source that read the compiled-in libplasma version, or
+    // listen for it changing.
+    static QStringList qmlLibplasmaVersionReads(const QString &source)
+    {
+        static const QRegularExpression version(QStringLiteral("\\b(frameworksVersion|plasmaDesktopVersion|onFrameworksVersionChanged|onPlasmaDesktopVersionChanged)\\b"));
+        return linesMatching(withoutComments(source), version);
+    }
+
     // Absolute paths of every file matching `glob` under the given REPO_ROOT-relative directories.
     static QStringList sourcesUnder(const QStringList &relDirs, const QString &glob)
     {
@@ -210,7 +238,10 @@ private:
 
 private Q_SLOTS:
     void visibilityManager_updateSidebarState_assignsState();
+    void libplasmaVersionGuard_seesEveryFormOfRead_data();
+    void libplasmaVersionGuard_seesEveryFormOfRead();
     void libplasmaVersionIsComparedInOneHeader();
+    void libplasmaVersionIsNotReadFromQml();
     void layoutsController_modeIsChanged_delegatesToModel();
     void containmentInterface_updateContainmentConfigProperty_guardReturns();
     void primaryScreen_dereferencesAreNullGuarded();
@@ -323,23 +354,91 @@ private Q_SLOTS:
     void alternativesHelper_createAppletArgsMatchThePinnedSignature();
 };
 
+void SourceGuardTest::libplasmaVersionGuard_seesEveryFormOfRead_data()
+{
+    QTest::addColumn<QString>("snippet");
+    QTest::addColumn<bool>("qml");
+    QTest::addColumn<int>("hits");
+
+    QTest::newRow("forward") << QStringLiteral("#if PLASMA_VERSION >= QT_VERSION_CHECK(6, 7, 90)") << false << 1;
+    QTest::newRow("reversed") << QStringLiteral("#if QT_VERSION_CHECK(6, 7, 90) <= PLASMA_VERSION") << false << 1;
+    QTest::newRow("parenthesised") << QStringLiteral("if ((PLASMA_VERSION) >= 0x060800) {") << false << 1;
+    QTest::newRow("component") << QStringLiteral("#if PLASMA_VERSION_MINOR > 7") << false << 1;
+    QTest::newRow("aliased") << QStringLiteral("const uint v = PLASMA_VERSION;") << false << 1;
+    QTest::newRow("string macro") << QStringLiteral("QVersionNumber::fromString(QStringLiteral(PLASMA_VERSION_STRING));") << false << 1;
+    QTest::newRow("workspace macro") << QStringLiteral("QStringLiteral(PLASMA_WORKSPACE_VERSION).split(QLatin1Char('.'));") << false << 1;
+    QTest::newRow("comment only") << QStringLiteral("// PLASMA_VERSION >= QT_VERSION_CHECK(6, 7, 90)\nint x;") << false << 0;
+    QTest::newRow("gate macro") << QStringLiteral("#if LATTE_LIBPLASMA_6_8_API") << false << 0;
+    QTest::newRow("include") << QStringLiteral("#include <plasma_version.h>") << false << 0;
+    QTest::newRow("qml frameworks") << QStringLiteral("if (LatteCore.Environment.frameworksVersion >= 336384) {") << true << 1;
+    QTest::newRow("qml desktop") << QStringLiteral("if (LatteCore.Environment.plasmaDesktopVersion >= LatteCore.Environment.makeVersion(5,9,0)) {") << true << 1;
+    QTest::newRow("qml handler") << QStringLiteral("function onFrameworksVersionChanged() {}") << true << 1;
+    QTest::newRow("qml comment") << QStringLiteral("// frameworksVersion was read here") << true << 0;
+    QTest::newRow("qml makeVersion") << QStringLiteral("readonly property int version: LatteCore.Environment.makeVersion(0,9,75)") << true << 0;
+}
+
+void SourceGuardTest::libplasmaVersionGuard_seesEveryFormOfRead()
+{
+    QFETCH(QString, snippet);
+    QFETCH(bool, qml);
+    QFETCH(int, hits);
+
+    QCOMPARE((qml ? qmlLibplasmaVersionReads(snippet) : libplasmaVersionMentions(snippet)).size(), hits);
+}
+
+void SourceGuardTest::libplasmaVersionIsNotReadFromQml()
+{
+    // Both Environment properties are the compiled-in libplasma version: frameworksVersion
+    // returns the macro and plasmaDesktopVersion parses the string CMake defines from the same
+    // package version. A QML comparison is therefore a second opinion on where the API line
+    // falls, just as a C++ one is.
+    const QStringList dirs = {QStringLiteral("containment"), QStringLiteral("plasmoid"), QStringLiteral("shell"),
+                              QStringLiteral("declarativeimports"), QStringLiteral("indicators"), QStringLiteral("tests")};
+    QStringList offenders;
+    int scanned = 0;
+    for (const QString &glob : {QStringLiteral("*.qml"), QStringLiteral("*.js")}) {
+        for (const QString &abs : sourcesUnder(dirs, glob)) {
+            ++scanned;
+            const QStringList reads = qmlLibplasmaVersionReads(readFile(abs));
+            if (!reads.isEmpty()) {
+                offenders << QStringLiteral("%1  reads the libplasma version from QML (%2); decide in C++ behind LATTE_LIBPLASMA_6_8_API and expose the answer")
+                                 .arg(relativeToRepo(abs), reads.first());
+            }
+        }
+    }
+    QVERIFY2(scanned > 0, "no QML or JS sources found to scan");
+    QVERIFY2(offenders.isEmpty(),
+             qPrintable(QStringLiteral("libplasma version reads in QML:\n  %1").arg(offenders.join(QStringLiteral("\n  ")))));
+}
+
 void SourceGuardTest::libplasmaVersionIsComparedInOneHeader()
 {
     // Latte builds on libplasma before and from 6.7.90, whose screen id and QML engine APIs differ.
     // The version comparison lives in app/libplasmaapi.h and everything else asks the macro it
     // defines. A second comparison somewhere else is a second opinion about where the line falls,
     // and the two drift: the build then passes on one libplasma and breaks on the other.
+    // Outside the header the version macros may only be named on the listed lines, which hand the
+    // number on without judging it.
     const QString gateRel = QStringLiteral("app/libplasmaapi.h");
-    const QString gate = withoutComments(readRepoFile(gateRel));
+    const QString gate = readRepoFile(gateRel);
     QVERIFY2(!gate.isEmpty(), qPrintable(QStringLiteral("%1 unreadable").arg(gateRel)));
-    QVERIFY(gate.contains(QStringLiteral("#define LATTE_LIBPLASMA_6_8_API 1")));
-    QVERIFY(gate.contains(QStringLiteral("#define LATTE_LIBPLASMA_6_8_API 0")));
+    QVERIFY(withoutComments(gate).contains(QStringLiteral("#define LATTE_LIBPLASMA_6_8_API 1")));
+    QVERIFY(withoutComments(gate).contains(QStringLiteral("#define LATTE_LIBPLASMA_6_8_API 0")));
+    QCOMPARE(libplasmaVersionMentions(gate).size(), 1);
 
-    const QRegularExpression versionCheck(QStringLiteral("\\bPLASMA_VERSION(_MAJOR|_MINOR|_PATCH)?\\s*(>=|<=|<|>|==|!=)"));
+    const QHash<QString, QStringList> allowed = {
+        {QStringLiteral("declarativeimports/core/environment.cpp"),
+         {QStringLiteral("return PLASMA_VERSION;"),
+          QStringLiteral("QStringList plasmaDesktopVersionParts = QStringLiteral(PLASMA_WORKSPACE_VERSION).split(QLatin1Char('.'));")}},
+        {QStringLiteral("tests/coretoolstest.cpp"),
+         {QStringLiteral("QCOMPARE(env.frameworksVersion(), static_cast<uint>(PLASMA_VERSION));")}},
+    };
 
     QStringList strays;
-    const QStringList dirs = {QStringLiteral("app"), QStringLiteral("containment"), QStringLiteral("plasmoid"),
-                              QStringLiteral("declarativeimports"), QStringLiteral("shell"), QStringLiteral("tests")};
+    QSet<QString> seen;
+    const QStringList dirs = {QStringLiteral("app"), QStringLiteral("containment"), QStringLiteral("containmentactions"),
+                              QStringLiteral("plasmoid"), QStringLiteral("declarativeimports"), QStringLiteral("shell"),
+                              QStringLiteral("tests")};
     for (const QString &glob : {QStringLiteral("*.cpp"), QStringLiteral("*.h")}) {
         for (const QString &abs : sourcesUnder(dirs, glob)) {
             const QString rel = relativeToRepo(abs);
@@ -347,13 +446,25 @@ void SourceGuardTest::libplasmaVersionIsComparedInOneHeader()
                 continue;
             }
 
-            if (withoutComments(readFile(abs)).contains(versionCheck)) {
-                strays << QStringLiteral("%1  compares the libplasma version itself; use LATTE_LIBPLASMA_6_8_API from libplasmaapi.h").arg(rel);
+            for (const QString &line : libplasmaVersionMentions(readFile(abs))) {
+                if (allowed.value(rel).contains(line)) {
+                    seen << rel + QLatin1Char('\n') + line;
+                } else {
+                    strays << QStringLiteral("%1  names the libplasma version (%2); ask LATTE_LIBPLASMA_6_8_API from libplasmaapi.h").arg(rel, line);
+                }
+            }
+        }
+    }
+
+    for (auto it = allowed.constBegin(); it != allowed.constEnd(); ++it) {
+        for (const QString &line : it.value()) {
+            if (!seen.contains(it.key() + QLatin1Char('\n') + line)) {
+                strays << QStringLiteral("%1  stale allowance (%2): the line is gone, drop it from the list").arg(it.key(), line);
             }
         }
     }
     QVERIFY2(strays.isEmpty(),
-             qPrintable(QStringLiteral("libplasma version checks outside the one header:\n  %1").arg(strays.join(QStringLiteral("\n  ")))));
+             qPrintable(QStringLiteral("libplasma version reads outside the one header:\n  %1").arg(strays.join(QStringLiteral("\n  ")))));
 }
 
 void SourceGuardTest::visibilityManager_updateSidebarState_assignsState()

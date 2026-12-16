@@ -484,8 +484,6 @@ PlasmoidItem {
 
         virtualDesktop: virtualDesktopInfo.currentDesktop
         screenGeometry: appletAbilities.myView.screenGeometry
-        // comment in order to support LTS Plasma 5.8
-        // screen: Plasmoid.screen
         activity: appletAbilities.myView.isReady ? appletAbilities.myView.lastUsedActivity : activityInfo.currentActivity
 
         filterByVirtualDesktop: root.showOnlyCurrentDesktop
@@ -535,11 +533,6 @@ PlasmoidItem {
 
             groupingAppIdBlacklist = Plasmoid.configuration.groupingAppIdBlacklist;
             groupingLauncherUrlBlacklist = Plasmoid.configuration.groupingLauncherUrlBlacklist;
-
-            ///Plasma 5.9 enforce grouping at all cases
-            if (LatteCore.Environment.plasmaDesktopVersion >= LatteCore.Environment.makeVersion(5,9,0)) {
-                groupingWindowTasksThreshold = -1;
-            }
         }
     }
 

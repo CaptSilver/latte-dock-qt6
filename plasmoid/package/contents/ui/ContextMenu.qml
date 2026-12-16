@@ -309,14 +309,10 @@ PlasmaExtras.Menu {
         ActivitiesTools.currentActivity = activityInfo.currentActivity;
         ActivitiesTools.plasmoid = Plasmoid;
 
-        //From Plasma 5.10 and frameworks 5.34 jumpLists and
-        //places are supported
-        if (LatteCore.Environment.frameworksVersion >= 336384) {
-            // Cannot have "Connections" as child of PlasmaCoponents.ContextMenu.
-            backend.showAllPlaces.connect(function() {
-                visualParent.showContextMenu({showAllPlaces: true});
-            });
-        }
+        // Cannot have "Connections" as child of PlasmaComponents.ContextMenu.
+        backend.showAllPlaces.connect(function() {
+            visualParent.showContextMenu({showAllPlaces: true});
+        });
         //  updateOnAllActivitiesLauncher();
     }
 
