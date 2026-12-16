@@ -332,12 +332,6 @@ QString Factory::metadataFileAbsolutePath(const QString &directoryPath)
         return metadataFile;
     }
 
-    metadataFile = directoryPath + QStringLiteral("/metadata.desktop");
-
-    if(QFileInfo(metadataFile).exists()) {
-        return metadataFile;
-    }
-
     return QString();
 }
 

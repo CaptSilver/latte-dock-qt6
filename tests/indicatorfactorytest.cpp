@@ -88,8 +88,11 @@ private:
 
     // Build the kind of *.indicator.latte a user picks in "Add Indicator...": one
     // package directory, metadata.json and all, zipped or tarred as the import
-    // supports both.
-    QString writeIndicatorArchive(const QString &fileName, const QString &dirName, const QString &id, Format format = Zip)
+    // supports both. A non-empty topLevelDesktopMetadata adds a metadata.desktop at the
+    // archive root beside the package directory, as a leftover from the package's
+    // Plasma 5 days.
+    QString writeIndicatorArchive(const QString &fileName, const QString &dirName, const QString &id, Format format = Zip,
+                                  const QByteArray &topLevelDesktopMetadata = QByteArray())
     {
         const QString path = m_scratch.path() + QLatin1Char('/') + fileName;
         std::unique_ptr<KArchive> archive;
@@ -107,9 +110,29 @@ private:
         archive->writeFile(dirName + QStringLiteral("/metadata.json"),
                            metadataJson(id, QStringLiteral("Payload Indicator"), QStringLiteral("Latte Indicator")).toUtf8());
         archive->writeFile(dirName + QStringLiteral("/package/main.qml"), QByteArray("import QtQuick\nItem {}\n"));
+
+        if (!topLevelDesktopMetadata.isEmpty()) {
+            archive->writeFile(QStringLiteral("metadata.desktop"), topLevelDesktopMetadata);
+        }
+
         archive->close();
 
         return path;
+    }
+
+    // What a Plasma 5 indicator shipped instead of metadata.json.
+    static QByteArray plasma5DesktopMetadata(const QString &id)
+    {
+        return QStringLiteral(
+                   "[Desktop Entry]\n"
+                   "Name=Old Format Indicator\n"
+                   "Type=Service\n"
+                   "X-KDE-ServiceTypes=Latte/Indicator\n"
+                   "X-KDE-PluginInfo-Name=%1\n"
+                   "X-KDE-PluginInfo-Category=Latte Indicator\n"
+                   "X-Latte-MainScript=ui/main.qml\n")
+            .arg(id)
+            .toUtf8();
     }
 
     // A loose metadata.json for the record-level checks; the file name doubles as the
@@ -138,8 +161,9 @@ private Q_SLOTS:
     void emptyTreeRegistersNoDefaultIndicator();
     void customListsAgreeWithIsCustomType();
     void pluginIndexOrdersBuiltinsBeforeCustoms();
-    void metadataFileAbsolutePath_prefersJson();
+    void metadataFileAbsolutePath_findsOnlyJson();
     void staticMetadataValidity();
+    void desktopFormatMetadataIsNotLoadable();
     void commandSucceeded_reportsOnlyACleanExit_data();
     void commandSucceeded_reportsOnlyACleanExit();
 
@@ -148,6 +172,7 @@ private Q_SLOTS:
     void metadataAreValidRejectsUnsafeIds();
     void importRejectsTraversingPluginId();
     void importCreatesMissingIndicatorsRoot();
+    void importFindsPackageBelowATopLevelDesktopFile();
     void importFailsWhenThePackageCannotBeMoved();
     void importAcceptsTarArchives();
     void importFailsCleanlyWithUnusableTmpdir();
@@ -302,7 +327,7 @@ void IndicatorFactoryTest::pluginIndexOrdersBuiltinsBeforeCustoms()
     QCOMPARE(emptyFactory.pluginIndex(QStringLiteral("org.kde.latte.custom.zeta")), -1);
 }
 
-void IndicatorFactoryTest::metadataFileAbsolutePath_prefersJson()
+void IndicatorFactoryTest::metadataFileAbsolutePath_findsOnlyJson()
 {
     QTemporaryDir probe;
     QVERIFY(probe.isValid());
@@ -310,21 +335,42 @@ void IndicatorFactoryTest::metadataFileAbsolutePath_prefersJson()
     // Empty dir -> nothing found.
     QVERIFY(Factory::metadataFileAbsolutePath(probe.path()).isEmpty());
 
-    // A .desktop alone is returned...
+    // A desktop file alone is not metadata: nothing downstream can parse it.
     const QString desktop = probe.path() + QStringLiteral("/metadata.desktop");
     QFile d(desktop);
     QVERIFY(d.open(QIODevice::WriteOnly));
-    d.write("[Desktop Entry]\n");
+    d.write(plasma5DesktopMetadata(QStringLiteral("org.kde.latte.custom.oldformat")));
     d.close();
-    QCOMPARE(Factory::metadataFileAbsolutePath(probe.path()), desktop);
+    QCOMPARE(Factory::metadataFileAbsolutePath(probe.path()), QString());
 
-    // ...but metadata.json takes precedence once present.
+    // metadata.json is found whether or not a desktop file sits next to it.
     const QString jsonPath = probe.path() + QStringLiteral("/metadata.json");
     QFile j(jsonPath);
     QVERIFY(j.open(QIODevice::WriteOnly));
     j.write("{}\n");
     j.close();
     QCOMPARE(Factory::metadataFileAbsolutePath(probe.path()), jsonPath);
+}
+
+void IndicatorFactoryTest::desktopFormatMetadataIsNotLoadable()
+{
+    // The Factory looks only for metadata.json because fromJsonFile() cannot read a
+    // desktop file. If it ever can, the lookup has to consider metadata.desktop again.
+    const QString dir = m_scratch.path() + QStringLiteral("/oldformat");
+    QVERIFY(QDir().mkpath(dir));
+
+    const QString path = dir + QStringLiteral("/metadata.desktop");
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(plasma5DesktopMetadata(QStringLiteral("org.kde.latte.custom.oldformat")));
+    f.close();
+
+    KPluginMetaData parsed = KPluginMetaData::fromJsonFile(path);
+    QVERIFY2(parsed.pluginId() != QLatin1String("org.kde.latte.custom.oldformat")
+                 && parsed.category().isEmpty()
+                 && parsed.value(QStringLiteral("X-Latte-MainScript")).isEmpty(),
+             "fromJsonFile() read a .desktop file; the Factory would have to look for metadata.desktop again");
+    QVERIFY(!Factory::metadataAreValid(parsed));
 }
 
 void IndicatorFactoryTest::staticMetadataValidity()
@@ -440,6 +486,33 @@ void IndicatorFactoryTest::importCreatesMissingIndicatorsRoot()
     QVERIFY(!archivePath.isEmpty());
     QCOMPARE(state, Latte::ImportExport::InstalledState);
     QVERIFY(QFile::exists(fresh.path() + QStringLiteral("/latte/indicators/org.kde.latte.custom.fresh/metadata.json")));
+}
+
+void IndicatorFactoryTest::importFindsPackageBelowATopLevelDesktopFile()
+{
+    // An archive root can carry a desktop file left over from the package's Plasma 5
+    // days; the package one directory down is still importable.
+    QTemporaryDir fresh;
+    QVERIFY(fresh.isValid());
+
+    const QByteArray previousDataHome = qgetenv("XDG_DATA_HOME");
+    qputenv("XDG_DATA_HOME", fresh.path().toLocal8Bit());
+
+    const QString archivePath = writeIndicatorArchive(QStringLiteral("leftover.indicator.latte"),
+                                                      QStringLiteral("pkg"),
+                                                      QStringLiteral("org.kde.latte.custom.leftover"),
+                                                      Zip,
+                                                      plasma5DesktopMetadata(QStringLiteral("org.kde.latte.custom.leftover")));
+    const Latte::ImportExport::State state = archivePath.isEmpty() ? Latte::ImportExport::FailedState
+                                                                   : Factory::importIndicatorFile(archivePath);
+
+    qputenv("XDG_DATA_HOME", previousDataHome);
+
+    const QString installed = fresh.path() + QStringLiteral("/latte/indicators/org.kde.latte.custom.leftover");
+    QVERIFY(!archivePath.isEmpty());
+    QCOMPARE(state, Latte::ImportExport::InstalledState);
+    QVERIFY(QFile::exists(installed + QStringLiteral("/metadata.json")));
+    QVERIFY(!QFile::exists(installed + QStringLiteral("/metadata.desktop")));
 }
 
 void IndicatorFactoryTest::importFailsWhenThePackageCannotBeMoved()
