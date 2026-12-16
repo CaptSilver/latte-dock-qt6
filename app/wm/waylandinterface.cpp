@@ -503,34 +503,31 @@ WindowId WaylandInterface::winIdFor(QString appId, QRect geometry)
     return idFor(*it);
 }
 
-bool WaylandInterface::windowCanBeDragged(WindowId wid)
+//! The window behind wid when the user can act on it from the dock: valid for tracking, not
+//! minimized and on the current desktop and activity. Null otherwise.
+KWayland::Client::PlasmaWindow *WaylandInterface::shownWindowFor(WindowId wid)
 {
     auto w = windowFor(wid);
 
-    if (w && isValidWindow(w)) {
-        WindowInfoWrap winfo = requestInfo(wid);
-        return (winfo.isValid()
-                && w->isMovable()
-                && !winfo.isMinimized()
-                && inCurrentDesktopActivity(winfo));
+    if (!w || !isValidWindow(w)) {
+        return nullptr;
     }
 
-    return false;
+    return isShownInCurrentDesktopActivity(requestInfo(wid)) ? w : nullptr;
+}
+
+bool WaylandInterface::windowCanBeDragged(WindowId wid)
+{
+    auto w = shownWindowFor(wid);
+
+    return w && w->isMovable();
 }
 
 bool WaylandInterface::windowCanBeMaximized(WindowId wid)
 {
-    auto w = windowFor(wid);
+    auto w = shownWindowFor(wid);
 
-    if (w && isValidWindow(w)) {
-        WindowInfoWrap winfo = requestInfo(wid);
-        return (winfo.isValid()
-                && w->isMaximizeable()
-                && !winfo.isMinimized()
-                && inCurrentDesktopActivity(winfo));
-    }
-
-    return false;
+    return w && w->isMaximizeable();
 }
 
 void WaylandInterface::requestActivate(WindowId wid)
@@ -554,14 +551,10 @@ void WaylandInterface::requestClose(WindowId wid)
 
 void WaylandInterface::requestMoveWindow(WindowId wid, QPoint from)
 {
-    WindowInfoWrap wInfo = requestInfo(wid);
+    auto w = shownWindowFor(wid);
 
-    if (windowCanBeDragged(wid) && inCurrentDesktopActivity(wInfo)) {
-        auto w = windowFor(wid);
-
-        if (w && isValidWindow(w)) {
-            w->requestMove();
-        }
+    if (w && w->isMovable()) {
+        w->requestMove();
     }
 }
 
@@ -640,10 +633,9 @@ void WaylandInterface::requestToggleMinimized(WindowId wid)
 
 void WaylandInterface::requestToggleMaximized(WindowId wid)
 {
-    auto w = windowFor(wid);
-    WindowInfoWrap wInfo = requestInfo(wid);
+    auto w = shownWindowFor(wid);
 
-    if (w && isValidWindow(w) && windowCanBeMaximized(wid) && inCurrentDesktopActivity(wInfo)) {
+    if (w && w->isMaximizeable()) {
         if (!m_currentDesktop.isEmpty()) {
             w->requestEnterVirtualDesktop(m_currentDesktop);
         }

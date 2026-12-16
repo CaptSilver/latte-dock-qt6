@@ -107,6 +107,7 @@ private:
     void untrackWindow(KWayland::Client::PlasmaWindow *w);
 
     KWayland::Client::PlasmaWindow *windowFor(WindowId wid);
+    KWayland::Client::PlasmaWindow *shownWindowFor(WindowId wid);
     KWayland::Client::PlasmaShell *waylandCoronaInterface() const;
 
     //! VirtualDesktopsSupport

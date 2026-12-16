@@ -97,6 +97,7 @@ public:
     bool isKWinRunning() const;
 
     bool inCurrentDesktopActivity(const WindowInfoWrap &winfo);
+    bool isShownInCurrentDesktopActivity(const WindowInfoWrap &winfo);
     bool isShowingDesktop() const;
 
     bool hasBlockedTracking(const WindowId &wid) const;

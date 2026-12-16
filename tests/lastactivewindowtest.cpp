@@ -20,6 +20,7 @@
 
 #include <QFile>
 #include <QObject>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -82,6 +83,8 @@ public:
     WindowId lastToggledMaximized;
     QHash<WindowId, bool> draggable;
 
+    void setCurrentDesktop(const QString &desktop) { m_currentDesktop = desktop; }
+
     //! Windows the tracker can resolve via requestInfo()/infoFor(). Populated so
     //! the history re-selection path (updateInformationFromHistory) can fetch
     //! valid info for retained window ids, the way a live WM would.
@@ -132,6 +135,8 @@ private Q_SLOTS:
     void historyPrunesToBounds();
     void requestForwardersUseCurrentWindow();
     void canBeDraggedReflectsWm();
+    void shownInCurrentDesktopActivityRule_data();
+    void shownInCurrentDesktopActivityRule();
     //! these two leave tracker state behind that they clean up themselves, but keep them last
     void schemeForTheActiveWindowIsStoredUnderItsWaylandId();
     void schemeIsDroppedWhenNoWindowIsActive();
@@ -395,6 +400,48 @@ void LastActiveWindowTest::requestForwardersUseCurrentWindow()
 
     law->requestToggleIsOnAllDesktops();
     QCOMPARE(m_wm->lastToggledAllDesktops.toInt(), 42);
+}
+
+void LastActiveWindowTest::shownInCurrentDesktopActivityRule_data()
+{
+    QTest::addColumn<bool>("minimized");
+    QTest::addColumn<bool>("valid");
+    QTest::addColumn<bool>("onAllDesktops");
+    QTest::addColumn<QStringList>("desktops");
+    QTest::addColumn<bool>("onAllActivities");
+    QTest::addColumn<QStringList>("activities");
+    QTest::addColumn<bool>("expected");
+
+    QTest::newRow("shown") << false << true << true << QStringList() << true << QStringList() << true;
+    QTest::newRow("minimized") << true << true << true << QStringList() << true << QStringList() << false;
+    QTest::newRow("invalid") << false << false << true << QStringList() << true << QStringList() << false;
+    QTest::newRow("other desktop") << false << true << false << QStringList{QStringLiteral("elsewhere")} << true << QStringList() << false;
+    QTest::newRow("this desktop") << false << true << false << QStringList{QStringLiteral("here")} << true << QStringList() << true;
+    QTest::newRow("other activity") << false << true << true << QStringList() << false << QStringList{QStringLiteral("no-such-activity")} << false;
+}
+
+void LastActiveWindowTest::shownInCurrentDesktopActivityRule()
+{
+    QFETCH(bool, minimized);
+    QFETCH(bool, valid);
+    QFETCH(bool, onAllDesktops);
+    QFETCH(QStringList, desktops);
+    QFETCH(bool, onAllActivities);
+    QFETCH(QStringList, activities);
+    QFETCH(bool, expected);
+
+    m_wm->setCurrentDesktop(QStringLiteral("here"));
+    const auto restore = qScopeGuard([this] { m_wm->setCurrentDesktop(QString()); });
+
+    WindowInfoWrap w = makeShownWindow(7);
+    w.setIsMinimized(minimized);
+    w.setIsValid(valid);
+    w.setIsOnAllDesktops(onAllDesktops);
+    w.setDesktops(desktops);
+    w.setIsOnAllActivities(onAllActivities);
+    w.setActivities(activities);
+
+    QCOMPARE(m_wm->isShownInCurrentDesktopActivity(w), expected);
 }
 
 void LastActiveWindowTest::canBeDraggedReflectsWm()

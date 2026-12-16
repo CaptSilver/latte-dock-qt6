@@ -310,6 +310,7 @@ private Q_SLOTS:
     void synchronizer_runningActivities_usesStatesCache();
     void synchronizer_syncMultipleLayouts_invalidatesStatesCacheOnce();
     void waylandInterface_windowFor_usesIndexFastPath();
+    void waylandInterface_windowActions_shareShownWindowFor();
     void genericLayout_viewTransitions_useTransitionHelpers();
     void genericLayout_viewFactoryIsOneUnownedHandle();
     void genericLayout_containmentsHandsOutAReference();
@@ -845,6 +846,46 @@ void SourceGuardTest::waylandInterface_windowFor_usesIndexFastPath()
     QVERIFY2(!untrack.isEmpty(), "untrackWindow() not found");
     QVERIFY2(untrack.contains(QStringLiteral("m_windowIndex.remove(idFor(w));")),
              "untrackWindow must drop the window from the index");
+}
+
+void SourceGuardTest::waylandInterface_windowActions_shareShownWindowFor()
+{
+    const QString src = readRepoFile(QStringLiteral("app/wm/waylandinterface.cpp"));
+
+    struct Site { const char *signature; const char *ability; };
+    const Site sites[] = {
+        {"bool WaylandInterface::windowCanBeDragged(WindowId wid)", "->isMovable()"},
+        {"bool WaylandInterface::windowCanBeMaximized(WindowId wid)", "->isMaximizeable()"},
+        {"void WaylandInterface::requestMoveWindow(WindowId wid, QPoint from)", "->isMovable()"},
+        {"void WaylandInterface::requestToggleMaximized(WindowId wid)", "->isMaximizeable()"},
+    };
+
+    for (const Site &site : sites) {
+        const QString sig = QString::fromLatin1(site.signature);
+        const QString body = stripped(functionBody(src, sig));
+        QVERIFY2(!body.isEmpty(), qPrintable(sig + QStringLiteral(" not found")));
+        QVERIFY2(body.contains(QStringLiteral("shownWindowFor(wid)")),
+                 qPrintable(sig + QStringLiteral(" must resolve the window through shownWindowFor")));
+        for (const QString &forbidden : {QStringLiteral("inCurrentDesktopActivity("), QStringLiteral("isValidWindow("), QStringLiteral("requestInfo(")}) {
+            QVERIFY2(!body.contains(forbidden),
+                     qPrintable(sig + QStringLiteral(" repeats the eligibility rule via ") + forbidden));
+        }
+        QVERIFY2(body.contains(QString::fromLatin1(site.ability)),
+                 qPrintable(sig + QStringLiteral(" must ask the window for ") + QString::fromLatin1(site.ability)));
+    }
+
+    const QString helper = stripped(functionBody(src,
+                                                 QStringLiteral("KWayland::Client::PlasmaWindow *WaylandInterface::shownWindowFor(WindowId wid)")));
+    QVERIFY2(!helper.isEmpty(), "shownWindowFor() not found");
+    QVERIFY2(helper.contains(QStringLiteral("isShownInCurrentDesktopActivity(requestInfo(wid))")),
+             "shownWindowFor must apply the shared shown-window rule to the window's info");
+
+    const QString minimize = stripped(functionBody(src, QStringLiteral("void WaylandInterface::requestToggleMinimized(WindowId wid)")));
+    QVERIFY2(!minimize.isEmpty(), "requestToggleMinimized() not found");
+    QVERIFY2(!minimize.contains(QStringLiteral("shownWindowFor(")),
+             "minimize must keep accepting a minimized window, or it cannot restore one");
+    QVERIFY2(minimize.contains(QStringLiteral("inCurrentDesktopActivity(wInfo)")),
+             "requestToggleMinimized must keep its own desktop/activity check");
 }
 
 void SourceGuardTest::genericLayout_viewTransitions_useTransitionHelpers()

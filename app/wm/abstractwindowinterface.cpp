@@ -185,6 +185,12 @@ bool AbstractWindowInterface::inCurrentDesktopActivity(const WindowInfoWrap &win
     return (winfo.isValid() && winfo.isOnDesktop(currentDesktop()) && winfo.isOnActivity(currentActivity()));
 }
 
+//! A window the user can see right now: valid, not minimized, on the current desktop and activity.
+bool AbstractWindowInterface::isShownInCurrentDesktopActivity(const WindowInfoWrap &winfo)
+{
+    return (!winfo.isMinimized() && inCurrentDesktopActivity(winfo));
+}
+
 //! KWin Interface
 bool AbstractWindowInterface::isKWinRunning() const
 {
