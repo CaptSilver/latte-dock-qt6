@@ -283,6 +283,7 @@ private Q_SLOTS:
     void main_clearCacheUsesTheQmlDiskCacheHelpers();
     void orphanHeaderDeclarationsAreGone();
     void mouseSensitivityChainIsGone();
+    void containmentMain_loadTimeBindingsGuardLatteView();
     void editModeLogSinkExistsOnlyInDebugOutput();
     void namespaceConstantsNobodyReadsAreDeleted();
     void delegatePaintDropsItsUnreadLocals();
@@ -1871,6 +1872,29 @@ void SourceGuardTest::mouseSensitivityChainIsGone()
     QVERIFY2(!block.isEmpty(), "the Ability.Animations block in main.qml was not found");
     QVERIFY2(!block.contains(QRegularExpression(QStringLiteral("\\b(metrics|settings)\\s*:"))),
              "main.qml still feeds metrics/settings to Ability.Animations");
+}
+
+void SourceGuardTest::containmentMain_loadTimeBindingsGuardLatteView()
+{
+    // latteView is null while main.qml loads, and its windowsTracker and visibility appear one
+    // step after the view itself. A root binding that dereferences the chain unguarded throws a
+    // TypeError into the log on every start. main.qml cannot be instantiated by the QML tests
+    // (ContainmentItem root, attached Plasmoid), so the guarded forms are pinned as text.
+    const QString src = withoutComments(readRepoFile(QStringLiteral("containment/package/contents/ui/main.qml")));
+    QVERIFY2(!src.isEmpty(), "main.qml is unreadable");
+
+    // functionBody takes the first match and brace-matches after it. A later readonly property
+    // also contains this text, but the root binding comes first in the file.
+    const QString maxLength = stripped(functionBody(src, QStringLiteral("property int maxLength:")));
+    QVERIFY2(!maxLength.isEmpty(), "the maxLength binding in main.qml was not found");
+    QVERIFY2(maxLength.contains(QStringLiteral("maximizeWhenMaximized&&latteView&&latteView.windowsTracker&&latteView.windowsTracker.currentScreen.existsWindowMaximized")),
+             "maxLength reads latteView.windowsTracker without checking both for null");
+
+    const QString all = stripped(src);
+    QVERIFY2(all.contains(QStringLiteral("root.screenEdgeMarginEnabled&&latteView&&!latteView.byPassWM")),
+             "hasFloatingGapInputEventsDisabled reads latteView.byPassWM without a null check");
+    QVERIFY2(all.contains(QStringLiteral("Plasmoid.configuration.floatingGapIsMirrored&&latteView&&latteView.visibility&&latteView.visibility.mode===LatteCore.Types.AlwaysVisible")),
+             "mirrorScreenGap reads latteView.visibility.mode without checking both for null");
 }
 
 void SourceGuardTest::editModeLogSinkExistsOnlyInDebugOutput()

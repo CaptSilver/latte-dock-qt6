@@ -9,7 +9,9 @@
 // `id: root` and every name the component reads is declared here as a property
 // or lowercase-id'd QtObject shaped like the real thing. With the context
 // supplied the public function and the property-change handlers run for real
-// and we assert their observable side effects on the mocks.
+// and we assert their observable side effects on the mocks. A stub latteView
+// whose extendedInterface emits appletRequestedVisualIndicator drives the
+// highlight handler.
 import QtQuick
 import QtQuick.Layouts
 import QtTest
@@ -59,6 +61,7 @@ TestCase {
         width: 40
         height: 44
         property string pluginName: "org.kde.test"
+        property QtObject plasmoid: QtObject { property int id: 7 }
         Layout.minimumWidth: 30
         Layout.minimumHeight: 30
         Layout.preferredWidth: 40
@@ -407,5 +410,56 @@ TestCase {
         compare(w.zoomScaleLength, w.zoomScale);
         compare(w.zoomScaleThickness, w.zoomScale);
         w.zoomScale = 1.0;
+    }
+
+    // ---- visual indicator request ---------------------------------------------
+    Component {
+        id: viewStub
+        QtObject {
+            property QtObject extendedInterface: QtObject {
+                signal appletRequestedVisualIndicator(int plasmoidId)
+            }
+        }
+    }
+
+    function cleanup() {
+        root.latteView = null;
+        root.applet = appletMock;
+        appletItem.applet = appletMock;
+    }
+
+    // The highlight Loader has an id but no alias; it is the only direct child
+    // declaring showVisualIndicatorRequested.
+    function visualIndicatorOf(w) {
+        for (let i = 0; i < w.children.length; ++i) {
+            if (w.children[i].showVisualIndicatorRequested !== undefined) {
+                return w.children[i];
+            }
+        }
+        return null;
+    }
+
+    // Justify splitters are applet items with no applet; the request must skip them.
+    function test_m_visualIndicator_itemWithoutAppletIgnoresTheRequest() {
+        failOnWarning(/Cannot read property 'plasmoid' of null/);
+        root.applet = null;
+        appletItem.applet = null;
+        root.latteView = createTemporaryObject(viewStub, root);
+        const w = make();
+        const ind = visualIndicatorOf(w);
+        verify(ind, "highlight loader not found");
+        root.latteView.extendedInterface.appletRequestedVisualIndicator(7);
+        compare(ind.showVisualIndicatorRequested, false, "an item with no applet must not highlight");
+    }
+
+    function test_n_visualIndicator_matchingAppletIsHighlighted() {
+        root.latteView = createTemporaryObject(viewStub, root);
+        const w = make();
+        const ind = visualIndicatorOf(w);
+        verify(ind, "highlight loader not found");
+        root.latteView.extendedInterface.appletRequestedVisualIndicator(8);
+        compare(ind.showVisualIndicatorRequested, false, "another applet's id must not highlight this one");
+        root.latteView.extendedInterface.appletRequestedVisualIndicator(7);
+        compare(ind.showVisualIndicatorRequested, true, "the requested applet must highlight");
     }
 }

@@ -381,8 +381,8 @@ Item{
 
         Connections {
             target: root.latteView ? root.latteView.extendedInterface : null
-            onAppletRequestedVisualIndicator: {
-                if (plasmoidId === appletItem.applet.plasmoid.id) {
+            function onAppletRequestedVisualIndicator(plasmoidId) {
+                if (appletItem.applet && plasmoidId === appletItem.applet.plasmoid.id) {
                     visualIndicator.showVisualIndicatorRequested = true;
                 }
             }

@@ -117,7 +117,7 @@ ContainmentItem {
     property bool floatingInternalGapIsForced: Plasmoid.configuration.floatingInternalGapIsForced
 
     property bool hasFloatingGapInputEventsDisabled: root.screenEdgeMarginEnabled
-                                                     && !latteView.byPassWM
+                                                     && latteView && !latteView.byPassWM
                                                      && !root.inConfigureAppletsMode
                                                      && !parabolic.isEnabled
                                                      && (root.behaveAsPlasmaPanel || (root.behaveAsDockWithMask && !root.floatingInternalGapIsForced))
@@ -157,6 +157,7 @@ ContainmentItem {
 
     property bool mirrorScreenGap: screenEdgeMarginEnabled
                                    && Plasmoid.configuration.floatingGapIsMirrored
+                                   && latteView && latteView.visibility
                                    && latteView.visibility.mode === LatteCore.Types.AlwaysVisible
 
 
@@ -216,7 +217,8 @@ ContainmentItem {
 
     property int maxLength: {
         const maximize = behaveAsPlasmaPanel
-          || (maximizeWhenMaximized && latteView.windowsTracker.currentScreen.existsWindowMaximized);
+          || (maximizeWhenMaximized && latteView && latteView.windowsTracker
+              && latteView.windowsTracker.currentScreen.existsWindowMaximized);
         if (root.isHorizontal) {
             return maximize ? width : width * (maxLengthPerCentage/100)
         } else {
