@@ -10,11 +10,11 @@
 
 #include "shortcutstracker.h"
 #include "modifiertracker.h"
+#include "xdgsandbox.h"
 
 #include <QDir>
 #include <QFile>
 #include <QStandardPaths>
-#include <QTemporaryDir>
 #include <QTextStream>
 #include <QKeySequence>
 #include <QtTest>
@@ -27,7 +27,6 @@ class ShortcutsTest : public QObject
 
 private Q_SLOTS:
     void initTestCase();
-    void cleanupTestCase();
 
     void init();
 
@@ -55,38 +54,26 @@ private:
     //! [lattedock] body lines, then return a freshly-parsed tracker.
     void writeShortcutsConfig(const QStringList &latteLines);
 
-    QTemporaryDir *m_configDir{nullptr};
+    XdgSandbox m_sandbox;
 };
 
 void ShortcutsTest::initTestCase()
 {
-    m_configDir = new QTemporaryDir();
-    QVERIFY(m_configDir->isValid());
     // QStandardPaths re-reads XDG_CONFIG_HOME on every standardLocations() call,
     // so setting it here is enough for configPath() to find the temp dir.
-    qputenv("XDG_CONFIG_HOME", m_configDir->path().toUtf8());
-    //! Latte resolves packages through XDG_DATA_HOME too, so a shell package installed under
-    //! ~/.local/share/plasma/shells would shadow the staged one and fail this test for reasons
-    //! unrelated to the code. Redirect it alongside the config dir.
-    qputenv("XDG_DATA_HOME", m_configDir->path().toUtf8());
-}
-
-void ShortcutsTest::cleanupTestCase()
-{
-    delete m_configDir;
-    m_configDir = nullptr;
+    QVERIFY(m_sandbox.arm());
 }
 
 void ShortcutsTest::init()
 {
     // Start each case from a clean config file.
-    const QString path = m_configDir->path() + QStringLiteral("/kglobalshortcutsrc");
+    const QString path = m_sandbox.configHome() + QStringLiteral("/kglobalshortcutsrc");
     QFile::remove(path);
 }
 
 void ShortcutsTest::writeShortcutsConfig(const QStringList &latteLines)
 {
-    const QString path = m_configDir->path() + QStringLiteral("/kglobalshortcutsrc");
+    const QString path = m_sandbox.configHome() + QStringLiteral("/kglobalshortcutsrc");
     QFile f(path);
     QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text));
     QTextStream out(&f);
@@ -102,7 +89,7 @@ void ShortcutsTest::emptyConfigGivesNineteenEmptyBadges()
 {
     // No [lattedock] group at all -> parseGlobalShortcuts() leaves the 19 empty
     // placeholders it seeded in initGlobalShortcutsWatcher().
-    const QString path = m_configDir->path() + QStringLiteral("/kglobalshortcutsrc");
+    const QString path = m_sandbox.configHome() + QStringLiteral("/kglobalshortcutsrc");
     QFile f(path);
     QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text));
     QTextStream out(&f);

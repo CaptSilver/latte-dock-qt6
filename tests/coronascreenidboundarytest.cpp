@@ -51,14 +51,13 @@ private Q_SLOTS:
 #endif
 
 private:
-    CoronaSandbox m_sandbox;
+    XdgSandbox m_sandbox;
     Latte::Corona *m_corona{nullptr};
 };
 
 void CoronaScreenIdBoundaryTest::initTestCase()
 {
     QVERIFY(m_sandbox.arm());
-    qputenv("XDG_DATA_HOME", m_sandbox.dir.path().toUtf8());
 
     m_corona = buildHeadlessCorona();
     QVERIFY(m_corona->screenPool() != nullptr);

@@ -16,11 +16,11 @@
 // object out of lattedock-objs rather than recompiling the source here.
 
 #include "plasma/extended/theme.h"
+#include "xdgsandbox.h"
 
 // Qt
 #include <QDir>
 #include <QFile>
-#include <QTemporaryDir>
 #include <QTextStream>
 #include <QtTest>
 
@@ -52,7 +52,7 @@ private:
     //! true while KDirWatch holds an entry for the fallback settings file
     bool kdeGlobalsIsWatched() const;
 
-    QTemporaryDir m_dir;
+    XdgSandbox m_sandbox;
     //! <config home>/kdeglobals -- the file Theme falls back to watching
     QString m_kdeGlobals;
     //! <data home>/plasma/desktoptheme/<current image set>
@@ -91,16 +91,12 @@ Theme *PlasmaThemeWatchTest::buildTheme()
 
 void PlasmaThemeWatchTest::initTestCase()
 {
-    QVERIFY(m_dir.isValid());
+    QVERIFY(m_sandbox.arm());
 
     //! Latte::configPath() reads QStandardPaths::ConfigLocation and Importer::standardPath()
     //! reads GenericDataLocation, both re-derived from the environment on every call.
-    const QString configHome = m_dir.filePath(QStringLiteral("xdg-config-home"));
-    const QString dataHome = m_dir.filePath(QStringLiteral("xdg-data-home"));
-    QVERIFY(QDir().mkpath(configHome));
-    QVERIFY(QDir().mkpath(dataHome));
-    qputenv("XDG_CONFIG_HOME", configHome.toLocal8Bit());
-    qputenv("XDG_DATA_HOME", dataHome.toLocal8Bit());
+    const QString configHome = m_sandbox.configHome();
+    const QString dataHome = m_sandbox.dataHome();
 
     //! SchemeColors::possibleSchemeFile("kdeglobals") only resolves to kdeglobals itself
     //! when the file carries a WM group, which is the modern accent-colour layout.
@@ -127,7 +123,7 @@ void PlasmaThemeWatchTest::initTestCase()
     QVERIFY(QDir().mkpath(m_themeDir));
     m_themeColors = m_themeDir + QStringLiteral("/colors");
 
-    m_config = KSharedConfig::openConfig(m_dir.filePath(QStringLiteral("lattedockrc")));
+    m_config = KSharedConfig::openConfig(m_sandbox.path() + QStringLiteral("/lattedockrc"));
     QVERIFY(m_config);
 }
 

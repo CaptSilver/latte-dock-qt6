@@ -54,7 +54,7 @@ private:
     KConfigGroup coronaContainment(uint id) const;
     uint subcontainmentIdOf(Plasma::Containment *latte) const;
 
-    CoronaSandbox m_sandbox;
+    XdgSandbox m_sandbox;
     Latte::Corona *m_corona{nullptr};
     QTemporaryDir m_files;
 };
@@ -63,8 +63,6 @@ void StorageImportTest::initTestCase()
 {
     QVERIFY(m_sandbox.arm());
     QVERIFY(m_files.isValid());
-    //! packages resolve through XDG_DATA_HOME too; keep a shell package under the real home out
-    qputenv("XDG_DATA_HOME", m_sandbox.dir.path().toUtf8());
 
     m_corona = buildHeadlessCorona();
     QVERIFY(m_corona->layoutsManager() != nullptr);

@@ -19,6 +19,7 @@
 #include "../app/view/view.h"
 #include "../app/data/preferencesdata.h"
 #include "../app/tools/commontools.h"
+#include "xdgsandbox.h"
 
 #include <KConfig>
 #include <KConfigGroup>
@@ -27,7 +28,6 @@
 #include <QObject>
 #include <QSignalSpy>
 #include <QStringList>
-#include <QTemporaryDir>
 #include <QtTest>
 
 using namespace Latte;
@@ -37,7 +37,7 @@ class UniversalSettingsTest : public QObject
     Q_OBJECT
 
 private:
-    QTemporaryDir m_dir;
+    XdgSandbox m_sandbox;
     QString m_configPath;
 
     KSharedConfig::Ptr freshConfig();
@@ -65,18 +65,13 @@ KSharedConfig::Ptr UniversalSettingsTest::freshConfig()
 
 void UniversalSettingsTest::initTestCase()
 {
-    QVERIFY(m_dir.isValid());
-    m_configPath = m_dir.filePath(QStringLiteral("lattedockrc"));
+    QVERIFY(m_sandbox.arm());
+    m_configPath = m_sandbox.configHome() + QStringLiteral("/lattedockrc");
 
     // The ctor opens kwinrc from the config location rather than from the injected
     // config, so without this every run watches - and the kwin_ setters would write -
     // the developer's real ~/.config/kwinrc, reconfiguring the live compositor.
-    qputenv("XDG_CONFIG_HOME", m_dir.path().toLocal8Bit());
-    //! Latte resolves packages through XDG_DATA_HOME too, so a shell package installed under
-    //! ~/.local/share/plasma/shells would shadow the staged one and fail this test for reasons
-    //! unrelated to the code. Redirect it alongside the config dir.
-    qputenv("XDG_DATA_HOME", m_dir.path().toLocal8Bit());
-    QCOMPARE(Latte::configPath(), m_dir.path());
+    QCOMPARE(Latte::configPath(), m_sandbox.configHome());
 }
 
 void UniversalSettingsTest::init()
@@ -307,7 +302,7 @@ void UniversalSettingsTest::screenScalesRoundTrip()
 void UniversalSettingsTest::kwinMetaForwardIsCachedAndReloaded()
 {
     UniversalSettings settings(freshConfig(), nullptr, this);
-    const QString kwinrcPath = m_dir.filePath(QStringLiteral("kwinrc"));
+    const QString kwinrcPath = m_sandbox.configHome() + QStringLiteral("/kwinrc");
 
     QCOMPARE(settings.kwin_metaForwardedToLatte(), false);
 

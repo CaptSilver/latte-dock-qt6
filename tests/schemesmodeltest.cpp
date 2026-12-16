@@ -14,13 +14,13 @@
 
 #include "settings/detailsdialog/schemesmodel.h"
 #include "wm/schemecolors.h"
+#include "xdgsandbox.h"
 
 #include <QAbstractListModel>
 #include <QColor>
 #include <QDir>
 #include <QFile>
 #include <QHash>
-#include <QTemporaryDir>
 #include <QTextStream>
 #include <QtTest>
 
@@ -43,7 +43,7 @@ private Q_SLOTS:
 private:
     QString writeColorsFile(const QString &name, const QString &body);
 
-    QTemporaryDir m_dir;
+    XdgSandbox m_sandbox;
     QString m_schemesDir;     // <tmp>/color-schemes
     QString m_aquaPath;       // Aqua.colors absolute path
     QString m_zebraPath;      // Zebra.colors absolute path
@@ -64,27 +64,20 @@ QString SchemesModelTest::writeColorsFile(const QString &name, const QString &bo
 
 void SchemesModelTest::initTestCase()
 {
-    QVERIFY(m_dir.isValid());
+    QVERIFY(m_sandbox.arm());
 
     // Importer::standardPaths() resolves to QStandardPaths::GenericDataLocation,
     // which is derived from XDG_DATA_DIRS on Linux and re-read on each call, so a
     // temp dir placed there is enough to make the model find our .colors files.
-    // Point XDG_DATA_HOME at an empty subdir too so the system color schemes don't
+    // The sandbox's XDG_DATA_HOME is an empty subdir, so the system color schemes don't
     // leak in and perturb the row count / ordering.
-    const QString dataHome = m_dir.filePath(QStringLiteral("xdg-data-home"));
-    QVERIFY(QDir().mkpath(dataHome));
-    qputenv("XDG_DATA_HOME", dataHome.toLocal8Bit());
-    qputenv("XDG_DATA_DIRS", m_dir.path().toLocal8Bit());
+    qputenv("XDG_DATA_DIRS", m_sandbox.path().toLocal8Bit());
 
-    // Point XDG_CONFIG_HOME at an empty dir so possibleSchemeFile("kdeglobals")
+    // The sandbox's XDG_CONFIG_HOME is an empty dir, so possibleSchemeFile("kdeglobals")
     // (the model's synthetic row-0 entry) finds no real ~/.config/kdeglobals and
     // resolves to an empty scheme. That keeps the row-0 SchemeColors with an empty
     // name so it sorts first and our two named schemes land at deterministic rows.
-    const QString configHome = m_dir.filePath(QStringLiteral("xdg-config-home"));
-    QVERIFY(QDir().mkpath(configHome));
-    qputenv("XDG_CONFIG_HOME", configHome.toLocal8Bit());
-
-    m_schemesDir = m_dir.filePath(QStringLiteral("color-schemes"));
+    m_schemesDir = m_sandbox.path() + QStringLiteral("/color-schemes");
     QVERIFY(QDir().mkpath(m_schemesDir));
 
     // Two synthetic schemes. Names are chosen so the case-insensitive sort order
@@ -177,7 +170,7 @@ void SchemesModelTest::rowLookupMatchesSchemeFile()
     QCOMPARE(model.row(m_zebraPath), 2);
 
     // An unknown id resolves to -1.
-    QCOMPARE(model.row(m_dir.filePath(QStringLiteral("color-schemes/Missing.colors"))), -1);
+    QCOMPARE(model.row(m_sandbox.path() + QStringLiteral("/color-schemes/Missing.colors")), -1);
 }
 
 void SchemesModelTest::invalidIndexAndRoleYieldEmptyVariant()

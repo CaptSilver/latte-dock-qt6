@@ -21,6 +21,7 @@
 #include "layouts/importer.h"
 #include "layout/abstractlayout.h"
 #include "apptypes.h"
+#include "xdgsandbox.h"
 
 #include <KConfig>
 #include <KConfigGroup>
@@ -41,12 +42,11 @@ class ImporterLogicTest : public QObject
     Q_OBJECT
 
 private:
-    QTemporaryDir m_configHome; // XDG_CONFIG_HOME -> Latte::configPath()
-    QTemporaryDir m_dataDir;    // XDG_DATA_DIRS    -> system data root
-    QTemporaryDir m_userData;   // XDG_DATA_HOME    -> user data root
+    XdgSandbox m_sandbox;       // XDG_CONFIG_HOME -> Latte::configPath(), XDG_DATA_HOME -> user data root
+    QTemporaryDir m_dataDir;    // XDG_DATA_DIRS   -> system data root
 
-    QString configPath() const { return m_configHome.path(); }
-    QString latteDir() const { return m_configHome.path() + QStringLiteral("/latte"); }
+    QString configPath() const { return m_sandbox.configHome(); }
+    QString latteDir() const { return m_sandbox.configHome() + QStringLiteral("/latte"); }
 
     // Write a .layout.latte KConfig with the given LayoutSettings/version.
     QString writeLayoutFile(const QString &path, int version)
@@ -163,16 +163,12 @@ private Q_SLOTS:
 
 void ImporterLogicTest::initTestCase()
 {
-    QVERIFY(m_configHome.isValid());
     QVERIFY(m_dataDir.isValid());
-    QVERIFY(m_userData.isValid());
-
     // configPath() reads ConfigLocation (XDG_CONFIG_HOME); layout dir lives under it.
-    qputenv("XDG_CONFIG_HOME", m_configHome.path().toLocal8Bit());
+    QVERIFY(m_sandbox.arm());
     // systemShellDataPath()/standardPaths() read GenericDataLocation. The two roots must be
     // DIFFERENT dirs: point both at one path and standardPaths() answers with two identical
     // strings, which makes it its own reverse and any ordering assertion vacuous.
-    qputenv("XDG_DATA_HOME", m_userData.path().toLocal8Bit());
     qputenv("XDG_DATA_DIRS", m_dataDir.path().toLocal8Bit());
 
     QDir(configPath()).mkpath(QStringLiteral("latte"));
@@ -317,8 +313,8 @@ void ImporterLogicTest::standardPathsOrdering()
     // Orientation, not just symmetry: a reversal assertion alone passes against a function
     // that never reverses anything. localfirst decides whether enableAutostart() finds the
     // system .desktop or a user-local override, so pin which end the user's dir lands on.
-    QCOMPARE(localFirst.first(), m_userData.path());
-    QCOMPARE(localLast.last(), m_userData.path());
+    QCOMPARE(localFirst.first(), m_sandbox.dataHome());
+    QCOMPARE(localLast.last(), m_sandbox.dataHome());
 
     // localfirst=false is the exact reverse of localfirst=true.
     QStringList reversed = localFirst;

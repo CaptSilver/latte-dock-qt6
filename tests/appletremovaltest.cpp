@@ -15,7 +15,7 @@
 // container is actually taken out of its layout. No mocks of the Plasma API: if the removal regresses,
 // this fails.
 
-#include <QTemporaryDir>
+#include <QDBusConnection>
 #include <QStandardPaths>
 #include <QtTest>
 #include <QGuiApplication>
@@ -23,6 +23,7 @@
 #include <QQuickItem>
 
 #include "layoutmanager.h"
+#include "xdgsandbox.h"
 #include "../app/plasmascreenid.h"
 
 #include <Plasma/Applet>
@@ -37,8 +38,8 @@ public:
     QRect screenGeometry(Latte::PlasmaScreenId) const override { return QRect(0, 0, 1920, 1080); }
 };
 
-//! Throwaway config home, armed in main() before QGuiApplication exists.
-static QTemporaryDir s_xdgConfig;
+//! Armed in main() before QGuiApplication exists.
+static XdgSandbox s_sandbox;
 
 class AppletRemovalTest : public QObject
 {
@@ -50,7 +51,9 @@ private Q_SLOTS:
 
 void AppletRemovalTest::removesContainerWhenAppletAlreadyDestroyed()
 {
-    QVERIFY2(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation).startsWith(s_xdgConfig.path()),
+    QVERIFY2(!QDBusConnection::sessionBus().isConnected(),
+             "a reachable session bus lets the Containment built below start kactivitymanagerd");
+    QVERIFY2(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation).startsWith(s_sandbox.configHome()),
              "config home escaped the sandbox");
 
     // Both packages below come from plasma-desktop, and a missing one does not show up as a null
@@ -118,12 +121,12 @@ int main(int argc, char *argv[])
     // The real Plasma::Corona writes its applets rc under the config home; keep
     // that out of the developer's own ~/.config. Only XDG_DATA_* drives package
     // resolution, so the two QSKIP guards above are unaffected.
-    qputenv("XDG_CONFIG_HOME", s_xdgConfig.path().toUtf8());
-    //! Latte resolves packages through XDG_DATA_HOME too, so a shell package installed under
-    //! ~/.local/share/plasma/shells would shadow the staged one and fail this test for reasons
-    //! unrelated to the code. Redirect it alongside the config dir.
-    qputenv("XDG_DATA_HOME", s_xdgConfig.path().toUtf8());
+    const bool armed = s_sandbox.arm();
     QGuiApplication app(argc, argv);
+    if (!armed) {
+        qCritical("could not arm the XDG sandbox");
+        return 1;
+    }
     AppletRemovalTest tc;
     return QTest::qExec(&tc, argc, argv);
 }

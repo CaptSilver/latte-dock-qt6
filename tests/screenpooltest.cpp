@@ -14,6 +14,7 @@
 // local
 #include "screenpool.h"
 #include "plasma/extended/screenpool.h"
+#include "xdgsandbox.h"
 
 // Qt
 #include <QGuiApplication>
@@ -320,13 +321,8 @@ int main(int argc, char *argv[])
     // Point KSharedConfig at a throwaway config dir before QGuiApplication so the
     // Plasma-extended pool's hardcoded "plasmashellrc" resolves to our seed file
     // and never touches the real desktop config.
-    static QTemporaryDir xdgConfig;
-    qputenv("XDG_CONFIG_HOME", xdgConfig.path().toUtf8());
-
-    //! Latte resolves packages through XDG_DATA_HOME too, so a shell package installed under
-    //! ~/.local/share/plasma/shells would shadow the staged one and fail this test for reasons
-    //! unrelated to the code. Redirect it alongside the config dir.
-    qputenv("XDG_DATA_HOME", xdgConfig.path().toUtf8());
+    static XdgSandbox sandbox;
+    const bool armed = sandbox.arm();
 
     //! Run headless unless the caller asked for something else, so a bare run of this binary
     //! cannot put a window on the developer's desktop. ctest sets this already, and leaving an
@@ -336,6 +332,10 @@ int main(int argc, char *argv[])
     }
 
     QGuiApplication app(argc, argv);
+    if (!armed) {
+        qCritical("could not arm the XDG sandbox");
+        return 1;
+    }
     ScreenPoolTest tc;
     return QTest::qExec(&tc, argc, argv);
 }

@@ -13,11 +13,11 @@
 // layoutTemplateForName/viewTemplateFilePath), the unique-name routing in
 // proposedTemplateAbsolutePath(), and the file writers newLayout(),
 // importSystemLayouts() and installCustomLayoutTemplate(). Everything Latte
-// stores lives under configPath()/latte, so a single XDG_CONFIG_HOME redirect
+// stores lives under configPath()/latte, so the config redirect
 // keeps the writes off the real config while the shipped package (on
 // XDG_DATA_DIRS) still resolves.
 
-#include "../app/lattecorona.h"
+#include "coronafixture.h"
 #include "../app/templates/templatesmanager.h"
 #include "../app/layouts/importer.h"
 #include "../app/tools/commontools.h"
@@ -29,7 +29,6 @@
 #include <QFile>
 #include <QSignalSpy>
 #include <QStringList>
-#include <QTemporaryDir>
 #include <QtTest>
 
 using namespace Latte;
@@ -55,24 +54,19 @@ private Q_SLOTS:
     void viewTemplateNameKeepsDotsInTheName();
 
 private:
-    QTemporaryDir m_configDir;
+    XdgSandbox m_sandbox;
     Latte::Corona *m_corona{nullptr};
     Templates::Manager *m_tm{nullptr};
 };
 
 void TemplatesManagerTest::initTestCase()
 {
-    QVERIFY(m_configDir.isValid());
-    qputenv("XDG_CONFIG_HOME", m_configDir.path().toUtf8());
-    //! Latte resolves packages through XDG_DATA_HOME too, so a shell package installed under
-    //! ~/.local/share/plasma/shells would shadow the staged one and fail this test for reasons
-    //! unrelated to the code. Redirect it alongside the config dir.
-    qputenv("XDG_DATA_HOME", m_configDir.path().toUtf8());
+    QVERIFY(m_sandbox.arm());
     // QFile::copy() does not create parent dirs, so make the layout + template
     // directories the writers target.
-    QVERIFY(QDir(m_configDir.path()).mkpath(QStringLiteral("latte/templates")));
+    QVERIFY(QDir(m_sandbox.configHome()).mkpath(QStringLiteral("latte/templates")));
 
-    m_corona = new Latte::Corona(false, QString(), QString(), 0, nullptr);
+    m_corona = buildHeadlessCorona();
     QVERIFY(m_corona->universalSettings() != nullptr);
 
     m_tm = new Templates::Manager(m_corona);
@@ -184,7 +178,7 @@ void TemplatesManagerTest::installCustomLayoutTemplateCopiesAndIsCustom()
     QCOMPARE(userTemplates.entryList(QDir::Files).count(), templatesBefore);
 
     // A real .layout.latte outside the system dir installs as a custom template.
-    const QString src = m_configDir.path() + QStringLiteral("/MyCustom.layout.latte");
+    const QString src = m_sandbox.configHome() + QStringLiteral("/MyCustom.layout.latte");
     QVERIFY(QFile::copy(m_tm->layoutTemplateForName(QStringLiteral("Default")).id, src));
 
     m_tm->installCustomLayoutTemplate(src);
@@ -200,7 +194,7 @@ void TemplatesManagerTest::installCustomLayoutTemplateKeepsDotsInTheName()
 {
     // The name is everything before ".layout.latte", not everything before the FIRST dot:
     // QFileInfo::baseName() silently renamed "Plasma 5.27.layout.latte" to "Plasma 5".
-    const QString src = m_configDir.path() + QStringLiteral("/Plasma 5.27.layout.latte");
+    const QString src = m_sandbox.configHome() + QStringLiteral("/Plasma 5.27.layout.latte");
     QVERIFY(QFile::copy(m_tm->layoutTemplateForName(QStringLiteral("Default")).id, src));
 
     m_tm->installCustomLayoutTemplate(src);

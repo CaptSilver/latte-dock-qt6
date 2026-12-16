@@ -87,7 +87,7 @@ private:
 
     Latte::Corona *m_corona{nullptr};
 
-    CoronaSandbox m_sandbox;
+    XdgSandbox m_sandbox;
 };
 
 Data::Layout LayoutsModelTest::makeLayout(const QString &id, const QString &name)
@@ -114,9 +114,9 @@ void LayoutsModelTest::initTestCase()
 void LayoutsModelTest::coronaWritesInsideTheSandbox()
 {
     // The Corona's rc must land in the throwaway dir, not the developer's home.
-    QVERIFY2(Latte::configPath().startsWith(m_sandbox.dir.path()),
+    QVERIFY2(Latte::configPath().startsWith(m_sandbox.configHome()),
              qPrintable(QStringLiteral("config path escaped the sandbox: ") + Latte::configPath()));
-    QVERIFY(QFileInfo::exists(m_sandbox.dir.path() + QLatin1Char('/')
+    QVERIFY(QFileInfo::exists(m_sandbox.configHome() + QLatin1Char('/')
                               + QCoreApplication::applicationName() + QStringLiteral("rc")));
 
     // GlobalShortcuts registers through KGlobalAccel over the session bus, and the

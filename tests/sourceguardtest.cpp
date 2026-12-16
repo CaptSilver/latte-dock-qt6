@@ -266,7 +266,7 @@ private Q_SLOTS:
     void abilityMemberReadsResolve();
     void shippedJavaScriptIsImported();
     void everyScriptImportResolves();
-    void configRedirectingTestsRedirectDataToo();
+    void sandboxUsersLeaveTheXdgHomesToTheSandbox();
     void eventsSink_mouseCasesShareOneBody();
     void notifyrcEventsMatchTheirEmitters();
     void factory_removeIndicator_reportsAFailedRemoval();
@@ -1182,34 +1182,50 @@ void SourceGuardTest::abilityMemberReadsResolve()
                             .arg(unresolved.join(QStringLiteral("\n  ")))));
 }
 
-void SourceGuardTest::configRedirectingTestsRedirectDataToo()
+void SourceGuardTest::sandboxUsersLeaveTheXdgHomesToTheSandbox()
 {
-    // A test that redirects XDG_CONFIG_HOME and stops there is still reading the developer's
-    // XDG_DATA_HOME. Latte resolves packages through it, so a shell package installed under
-    // ~/.local/share/plasma/shells shadows the staged one and the test fails for reasons that
-    // have nothing to do with the code under test -- which is exactly what happened while a
-    // fix was staged there by hand. Redirect both, or the sandbox has a hole in it.
+    // tests/xdgsandbox.h is the only place a test redirects XDG_CONFIG_HOME, and it redirects
+    // XDG_DATA_HOME with it. A test that moves the config home and stops there is still reading
+    // the developer's XDG_DATA_HOME, and Latte resolves packages through it: a shell package
+    // installed under ~/.local/share/plasma/shells shadows the staged one and the test fails for
+    // reasons that have nothing to do with the code under test.
     //
-    // Fixture headers count too: a redirect done there reaches every test that includes it.
+    // Fixture headers count too: a redirect done there reaches every test that includes it. And a
+    // test that arms an XdgSandbox and then sets XDG_DATA_HOME again undoes part of it, silently:
+    // Corona tests pointed the data home back at the sandbox root for as long as nothing noticed.
     QStringList sources = sourcesUnder({QStringLiteral("tests")}, QStringLiteral("*.cpp"));
     sources << sourcesUnder({QStringLiteral("tests")}, QStringLiteral("*.h"));
     QVERIFY2(!sources.isEmpty(), "no test sources found");
 
-    QStringList offenders;
+    const QString header = withoutComments(readFile(repoPath(QStringLiteral("tests/xdgsandbox.h"))));
+    QVERIFY2(header.contains(QStringLiteral("qputenv(\"XDG_CONFIG_HOME\"")) && header.contains(QStringLiteral("qputenv(\"XDG_DATA_HOME\"")),
+             "tests/xdgsandbox.h must redirect both XDG_CONFIG_HOME and XDG_DATA_HOME");
+
+    QStringList setsConfigHome;
+    QStringList resetsDataHome;
     for (const QString &path : sources) {
-        const QString src = withoutComments(readFile(path));
-        if (!src.contains(QStringLiteral("qputenv(\"XDG_CONFIG_HOME\""))) {
+        const QString rel = relativeToRepo(path);
+        if (rel == QStringLiteral("tests/xdgsandbox.h")) {
             continue;
         }
-        if (!src.contains(QStringLiteral("qputenv(\"XDG_DATA_HOME\""))) {
-            offenders << relativeToRepo(path);
+        const QString src = withoutComments(readFile(path));
+        if (src.contains(QStringLiteral("qputenv(\"XDG_CONFIG_HOME\""))) {
+            setsConfigHome << rel;
+        }
+        if ((src.contains(QStringLiteral("XdgSandbox")) || src.contains(QStringLiteral("AppletItemSandbox")))
+                && src.contains(QStringLiteral("qputenv(\"XDG_DATA_HOME\""))) {
+            resetsDataHome << rel;
         }
     }
 
-    offenders.sort();
-    QVERIFY2(offenders.isEmpty(),
-             qPrintable(QStringLiteral("these tests redirect XDG_CONFIG_HOME but leave XDG_DATA_HOME pointing at the developer's home: %1")
-                            .arg(offenders.join(QStringLiteral(", ")))));
+    setsConfigHome.sort();
+    resetsDataHome.sort();
+    QVERIFY2(setsConfigHome.isEmpty(),
+             qPrintable(QStringLiteral("these tests set XDG_CONFIG_HOME themselves instead of arming an XdgSandbox: %1")
+                            .arg(setsConfigHome.join(QStringLiteral(", ")))));
+    QVERIFY2(resetsDataHome.isEmpty(),
+             qPrintable(QStringLiteral("these tests arm a sandbox and then set XDG_DATA_HOME themselves: %1")
+                            .arg(resetsDataHome.join(QStringLiteral(", ")))));
 }
 
 void SourceGuardTest::everyScriptImportResolves()

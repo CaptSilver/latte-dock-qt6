@@ -16,7 +16,7 @@
 // helpers and the settings/about dialogs only run against a live dock and are
 // left to the live capture.
 
-#include "../app/lattecorona.h"
+#include "coronafixture.h"
 #include "../app/layouts/manager.h"
 #include "../app/layouts/importer.h"
 #include "../app/layouts/synchronizer.h"
@@ -27,7 +27,6 @@
 
 #include <QFile>
 #include <QStringList>
-#include <QTemporaryDir>
 #include <QtTest>
 
 using namespace Latte;
@@ -52,7 +51,7 @@ private Q_SLOTS:
     void viewTemplateNamesAndIdsAlign();
 
 private:
-    QTemporaryDir m_configDir;
+    XdgSandbox m_sandbox;
     Latte::Corona *m_corona{nullptr};
     Layouts::Manager *m_manager{nullptr};
 };
@@ -62,14 +61,8 @@ void LayoutsManagerTest::initTestCase()
     // setMemoryUsage() writes lattedockrc, so point config writes at a temp dir
     // and keep the test out of the real config. XDG_DATA_DIRS is left untouched
     // so the installed Latte shell package still resolves for the Corona.
-    QVERIFY(m_configDir.isValid());
-    qputenv("XDG_CONFIG_HOME", m_configDir.path().toUtf8());
-
-    //! Latte resolves packages through XDG_DATA_HOME too, so a shell package installed under
-    //! ~/.local/share/plasma/shells would shadow the staged one and fail this test for reasons
-    //! unrelated to the code. Redirect it alongside the config dir.
-    qputenv("XDG_DATA_HOME", m_configDir.path().toUtf8());
-    m_corona = new Latte::Corona(false, QString(), QString(), 0, nullptr);
+    QVERIFY(m_sandbox.arm());
+    m_corona = buildHeadlessCorona();
     QVERIFY(m_corona->universalSettings() != nullptr);
     m_manager = m_corona->layoutsManager();
     QVERIFY(m_manager != nullptr);
@@ -115,7 +108,7 @@ void LayoutsManagerTest::iconForLayoutUsesExistingBackgroundFile()
 {
     // An absolute background path that exists is returned verbatim as a
     // background-file icon.
-    const QString bgPath = m_configDir.path() + QStringLiteral("/background.png");
+    const QString bgPath = m_sandbox.configHome() + QStringLiteral("/background.png");
     QFile bg(bgPath);
     QVERIFY(bg.open(QIODevice::WriteOnly));
     bg.write("not-a-real-image");

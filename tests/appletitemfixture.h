@@ -26,6 +26,8 @@
 //    6.5 the org.kde.plasma.plasmoid module is only registered inside the first
 //    itemForApplet() call, so the check would fail on those versions.
 
+#include "xdgsandbox.h"
+
 #include <KPackage/Package>
 #include <KPackage/PackageLoader>
 
@@ -37,7 +39,6 @@
 #include <QFile>
 #include <QPointer>
 #include <QString>
-#include <QTemporaryDir>
 #include <QVariant>
 
 #include <memory>
@@ -46,20 +47,17 @@ class AppletItemSandbox
 {
 public:
     //! Call before the application object exists. Besides staging the package it
-    //! moves the writable config and data dirs: a real applet has a config group,
-    //! and libplasma writes to it when the item goes away. Data moves with config
-    //! so nothing installed under the developer's home can shadow the package.
+    //! moves the writable config and data dirs (see XdgSandbox): a real applet
+    //! has a config group, and libplasma writes to it when the item goes away.
     bool arm()
     {
-        if (!m_dir.isValid()) {
+        if (!m_xdg.arm()) {
             return false;
         }
 
         const QString ui = packagePath() + QStringLiteral("/contents/ui");
 
         return QDir().mkpath(ui)
-               && QDir().mkpath(m_dir.path() + QStringLiteral("/config"))
-               && QDir().mkpath(m_dir.path() + QStringLiteral("/data"))
                && write(packagePath() + QStringLiteral("/metadata.json"),
                         "{\n"
                         "    \"KPackageStructure\": \"Plasma/Applet\",\n"
@@ -68,19 +66,17 @@ public:
                         "}\n")
                && write(ui + QStringLiteral("/main.qml"),
                         "import org.kde.plasma.plasmoid\n"
-                        "PlasmoidItem {}\n")
-               && qputenv("XDG_CONFIG_HOME", (m_dir.path() + QStringLiteral("/config")).toUtf8())
-               && qputenv("XDG_DATA_HOME", (m_dir.path() + QStringLiteral("/data")).toUtf8());
+                        "PlasmoidItem {}\n");
     }
 
     QString path() const
     {
-        return m_dir.path();
+        return m_xdg.path();
     }
 
     QString packagePath() const
     {
-        return m_dir.path() + QStringLiteral("/org.kde.latte.testapplet");
+        return m_xdg.path() + QStringLiteral("/org.kde.latte.testapplet");
     }
 
 private:
@@ -90,7 +86,7 @@ private:
         return file.open(QIODevice::WriteOnly) && file.write(content) == content.size();
     }
 
-    QTemporaryDir m_dir;
+    XdgSandbox m_xdg;
 };
 
 //! An applet and the graphic item libplasma built for it. The applet owns the

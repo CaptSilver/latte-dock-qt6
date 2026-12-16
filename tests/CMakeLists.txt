@@ -1,5 +1,12 @@
 include(ECMAddTests)
 
+# Tests that build a Plasma::Corona, Containment or Applet, or that drive KDE services, run with
+# an unreachable session bus: a Containment's KActivities::Info starts kactivitymanagerd, a real
+# Corona registers its shortcuts with kglobalaccel, and those daemons write under their own
+# environment, which an XDG redirect cannot stop. It is defined before the first test because
+# CMake expands an unset variable to nothing, and the test then runs on the live bus.
+set(LATTE_NO_SESSION_BUS "DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent")
+
 ecm_add_test(indicatorsknsrctest.cpp
     TEST_NAME indicatorsknsrctest
     LINK_LIBRARIES Qt6::Test Qt6::Core KF6::ConfigCore
@@ -303,6 +310,10 @@ ecm_add_test(sourcereadertest.cpp
     TEST_NAME sourcereadertest
     LINK_LIBRARIES Qt6::Test Qt6::Core
 )
+ecm_add_test(xdgsandboxtest.cpp
+    TEST_NAME xdgsandboxtest
+    LINK_LIBRARIES Qt6::Test Qt6::Core
+)
 ecm_add_test(activitiesinfotest.cpp ../app/data/activitiesinfo.cpp
     TEST_NAME activitiesinfotest
     LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui Qt6::DBus
@@ -377,6 +388,9 @@ ecm_add_test(viewmodelstest.cpp
 )
 target_include_directories(viewmodelstest PRIVATE
     ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/app/view ${CMAKE_BINARY_DIR}/app)
+# It builds real Plasma::Applet objects, with the same KActivities side effect.
+set_tests_properties(viewmodelstest PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_NO_SESSION_BUS}")
 
 set_source_files_properties(
     ${CMAKE_BINARY_DIR}/app/qwayland-kde-primary-output-v1.cpp
@@ -474,22 +488,26 @@ ecm_add_test(appletremovaltest.cpp
     ${CMAKE_SOURCE_DIR}/containment/plugin/layoutmanager.cpp
     ${appletremovaltest_TYPES_MOC}
     TEST_NAME appletremovaltest
-    LINK_LIBRARIES Qt6::Test Qt6::Gui Qt6::Qml Qt6::Quick Plasma::Plasma Plasma::PlasmaQuick KF6::ConfigQml
+    LINK_LIBRARIES Qt6::Test Qt6::Gui Qt6::DBus Qt6::Qml Qt6::Quick Plasma::Plasma Plasma::PlasmaQuick KF6::ConfigQml
 )
 target_include_directories(appletremovaltest PRIVATE
     ${CMAKE_SOURCE_DIR}/containment/plugin
     ${CMAKE_BINARY_DIR}/containment)
-set_tests_properties(appletremovaltest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The test builds a real Containment, whose KActivities::Info would start kactivitymanagerd.
+set_tests_properties(appletremovaltest PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_NO_SESSION_BUS}")
 
 # plasmascreenid.h is the boundary between Latte's signed screen ids and libplasma's
 # unsigned ones. Header-only; the Containment check needs a real Plasma::Corona.
 ecm_add_test(plasmascreenidtest.cpp
     TEST_NAME plasmascreenidtest
-    LINK_LIBRARIES Qt6::Test Qt6::Gui KF6::ConfigCore Plasma::Plasma
+    LINK_LIBRARIES Qt6::Test Qt6::Gui Qt6::DBus KF6::ConfigCore Plasma::Plasma
 )
 target_include_directories(plasmascreenidtest PRIVATE
     ${CMAKE_SOURCE_DIR}/app)
-set_tests_properties(plasmascreenidtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The test builds a real Containment, whose KActivities::Info would start kactivitymanagerd.
+set_tests_properties(plasmascreenidtest PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_NO_SESSION_BUS}")
 
 # qmlobjectloader.cpp loads a QML file into its own context on a shared engine. It only
 # needs Qt, KLocalizedQmlContext and PlasmaQuick's global engine, so the real source links
@@ -620,7 +638,7 @@ target_include_directories(universalsettingstest PRIVATE
 # The kwin_ setters ask KWin to re-read its config; an unreachable bus address keeps
 # that call from reaching the live compositor while the test drives them.
 set_tests_properties(universalsettingstest PROPERTIES
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent")
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_NO_SESSION_BUS}")
 
 # CoronaEngine drags in the whole application object graph, so it links the same
 # prebuilt objects (minus main.cpp) and builds a real engine headlessly to drive
@@ -822,14 +840,6 @@ string(MD5 _latte_stage_id "${CMAKE_BINARY_DIR}")
 set(LATTE_SHELL_STAGE "/var/tmp/latte-shellstage-${_latte_stage_id}" CACHE PATH
     "Where the shell package is staged for the tests that need a resolvable install")
 set(LATTE_SHELL_STAGE_ENV "XDG_DATA_DIRS=${LATTE_SHELL_STAGE}/usr/share:/usr/share")
-
-# A real Corona builds GlobalShortcuts, which registers through KGlobalAccel over the
-# session bus -- and it is the kglobalaccel daemon, not this process, that writes
-# kglobalshortcutsrc, so redirecting XDG_CONFIG_HOME cannot stop it. Every run used to
-# add a component group named after the test binary to the developer's own file. An
-# unreachable bus address makes the registration a no-op.
-set(LATTE_NO_SESSION_BUS "DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent")
-
 
 # An aborted run -- Ctrl-C, --stop-on-failure -- leaves the stage on disk, and installing over
 # a leftover keeps files that have since been deleted from the tree. That is how a removed QML
@@ -1044,11 +1054,6 @@ endforeach()
 set_tests_properties(alternativescreateapplettest PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_NO_SESSION_BUS}")
 
-# viewmodelstest builds real Plasma::Applet objects, with the same KActivities side effect. Its
-# environment is set here because LATTE_NO_SESSION_BUS is not defined where the test is added.
-set_tests_properties(viewmodelstest PROPERTIES
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_NO_SESSION_BUS}")
-
 # libplasma ships org.kde.plasma.plasmoid and org.kde.plasma.configuration as on-disk QML
 # modules only from 6.5 on. Before that it registers both from C++ once a shell is running,
 # so the stock qmltestrunner cannot import them. Probe for the capability, not the version:
@@ -1163,7 +1168,7 @@ if(LATTE_COVERAGE)
     set(_latte_cov_targets
         indicatorsknsrctest templatesnametest storageroundtriptest storageidremappertest
         abstractlayouttest bindingrestoremodetest alternativescreateapplettest sourceguardtest
-        scriptguardtest sourcereadertest
+        scriptguardtest sourcereadertest xdgsandboxtest
         activitiesinfotest activitystatescachetest syncedlaunchersclienttest layershellmappingtest
         windowinfowraptest windowindextest visibilityrevealtest coretypesenumtest appletzoomsizetest
         panelbackgroundtest panelbackgroundscantest configcontrolstest contextmenudefaulttest

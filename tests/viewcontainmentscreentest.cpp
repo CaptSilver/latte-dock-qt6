@@ -37,14 +37,13 @@ private Q_SLOTS:
     void containmentFollowsTheViewWhetherItIsOnPrimaryOrExplicit();
 
 private:
-    CoronaSandbox m_sandbox;
+    XdgSandbox m_sandbox;
     Latte::Corona *m_corona{nullptr};
 };
 
 void ViewContainmentScreenTest::initTestCase()
 {
     QVERIFY(m_sandbox.arm());
-    qputenv("XDG_DATA_HOME", m_sandbox.dir.path().toUtf8());
 
     m_corona = buildHeadlessCorona();
     QVERIFY(m_corona->screenPool()->primaryScreen() != nullptr);

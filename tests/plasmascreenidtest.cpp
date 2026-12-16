@@ -10,10 +10,11 @@
 // screen" value, and what a real Containment ends up holding.
 
 #include "plasmascreenid.h"
+#include "xdgsandbox.h"
 
+#include <QDBusConnection>
 #include <QGuiApplication>
 #include <QStandardPaths>
-#include <QTemporaryDir>
 #include <QtTest>
 
 #include <climits>
@@ -48,14 +49,15 @@ public:
     }
 };
 
-//! Throwaway config home, armed in main() before QGuiApplication exists.
-static QTemporaryDir s_xdgConfig;
+//! Armed in main() before QGuiApplication exists.
+static XdgSandbox s_sandbox;
 
 class PlasmaScreenIdTest : public QObject
 {
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase();
     void screenIdAliasMatchesWhatContainmentReturns();
     void latteScreenId_keepsValidIds();
     void latteScreenId_unplacedSentinelIsNoScreen();
@@ -149,6 +151,16 @@ void PlasmaScreenIdTest::storedScreenId_libplasmaUnplacedValueIsNoScreen()
     QCOMPARE(storedScreenId(static_cast<qlonglong>(INT_MAX) + 1), NOSCREEN);
 }
 
+//! The two slots that build a Containment would start kactivitymanagerd on a reachable bus, and
+//! would write the applets rc outside the sandbox; neither is worth finding out after the fact.
+void PlasmaScreenIdTest::initTestCase()
+{
+    QVERIFY2(!QDBusConnection::sessionBus().isConnected(),
+             "a reachable session bus lets a Containment start kactivitymanagerd");
+    QVERIFY2(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation).startsWith(s_sandbox.configHome()),
+             "config home escaped the sandbox");
+}
+
 void PlasmaScreenIdTest::storedScreenId_negativeValuesAreNoScreen()
 {
     //! what Latte itself has always written
@@ -160,7 +172,7 @@ void PlasmaScreenIdTest::storedScreenId_readsWhatLibplasmaWrites()
 {
     //! The value goes through KConfig as text. Read as qlonglong, "4294967295" arrives intact
     //! to be normalised instead of relying on the int conversion wrapping it.
-    KConfig config(s_xdgConfig.filePath(QStringLiteral("storedscreenid.rc")));
+    KConfig config(s_sandbox.configHome() + QStringLiteral("/storedscreenid.rc"));
     KConfigGroup group = config.group(QStringLiteral("Containments")).group(QStringLiteral("12"));
 
     group.writeEntry(QStringLiteral("lastScreen"), 4294967295u);
@@ -178,9 +190,6 @@ void PlasmaScreenIdTest::storedScreenId_readsWhatLibplasmaWrites()
 //! the test corona's answer has to reach screen() and the saved lastScreen.
 void PlasmaScreenIdTest::setContainmentScreen_storesTheId()
 {
-    QVERIFY2(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation).startsWith(s_xdgConfig.path()),
-             "config home escaped the sandbox");
-
     auto *corona = new TestCorona();
     Plasma::Containment *cont = corona->createContainment(QStringLiteral("null"));
     QVERIFY(cont);
@@ -216,9 +225,12 @@ int main(int argc, char *argv[])
 {
     qputenv("QT_QPA_PLATFORM", "offscreen");
     // The real Plasma::Corona writes its applets rc under the config home.
-    qputenv("XDG_CONFIG_HOME", s_xdgConfig.path().toUtf8());
-    qputenv("XDG_DATA_HOME", s_xdgConfig.path().toUtf8());
+    const bool armed = s_sandbox.arm();
     QGuiApplication app(argc, argv);
+    if (!armed) {
+        qCritical("could not arm the XDG sandbox");
+        return 1;
+    }
     PlasmaScreenIdTest tc;
     return QTest::qExec(&tc, argc, argv);
 }

@@ -111,6 +111,7 @@ private Q_SLOTS:
     void manualRunners_requireAStagedInstallInsteadOfMakingOne();
     void manualRunners_carryNoHardcodedStagePath();
     void qmlRunners_importQtModulesFromTheDirectoryTheBuildProbed();
+    void testsThatBuildPlasmaObjects_runOnADeadSessionBus();
     void sceneprobeRunner_stagesFromTheSelectedBuildDir();
     void sceneprobeRunner_announcesAnUninstrumentedFallback();
     void qmlCoverage_honoursACoverageBuildOverride();
@@ -379,18 +380,39 @@ void ScriptGuardTest::qmlRunners_importQtModulesFromTheDirectoryTheBuildProbed()
                  qPrintable(QStringLiteral("%1 must run with LATTE_QML_GATE_ENV").arg(QLatin1String(test))));
     }
 
-    // Where libplasma has no plasmoid module on disk these tests build a Plasma::Containment,
-    // whose KActivities::Info would start kactivitymanagerd on the developer's session bus.
+    // The QML gates build a Plasma::Containment in the runner's setup, whose KActivities::Info
+    // would start kactivitymanagerd on the developer's session bus.
     const int gateEnv = cmake.indexOf(QStringLiteral("set(LATTE_QML_GATE_ENV "));
     QVERIFY2(gateEnv != -1, "tests/CMakeLists.txt no longer sets LATTE_QML_GATE_ENV");
     const int gateEnvEnd = cmake.indexOf(QLatin1Char(')'), gateEnv);
     QVERIFY2(cmake.mid(gateEnv, gateEnvEnd - gateEnv).contains(QStringLiteral("${LATTE_NO_SESSION_BUS}")),
              "the QML gate environment must carry the dead session bus");
-    const int applet = cmake.indexOf(QStringLiteral("set_tests_properties(alternativescreateapplettest PROPERTIES"));
-    QVERIFY2(applet != -1, "alternativescreateapplettest has no set_tests_properties");
-    const int appletEnd = cmake.indexOf(QLatin1Char(')'), applet);
-    QVERIFY2(cmake.mid(applet, appletEnd - applet).contains(QStringLiteral("${LATTE_NO_SESSION_BUS}")),
-             "alternativescreateapplettest must run with the dead session bus");
+}
+
+void ScriptGuardTest::testsThatBuildPlasmaObjects_runOnADeadSessionBus()
+{
+    // A Plasma::Containment or Applet creates a KActivities::Info, which starts kactivitymanagerd
+    // on whatever session bus the process can reach. The variable has to be defined before the
+    // first test is added: CMake expands an unset variable to nothing without a word, and the
+    // test then runs on the live bus.
+    const QString cmake = readRepoFile(QStringLiteral("tests/CMakeLists.txt"));
+    QVERIFY2(!cmake.isEmpty(), "tests/CMakeLists.txt unreadable");
+
+    const int definition = cmake.indexOf(QStringLiteral("set(LATTE_NO_SESSION_BUS "));
+    QVERIFY2(definition != -1, "tests/CMakeLists.txt no longer defines LATTE_NO_SESSION_BUS");
+    const int firstTest = cmake.indexOf(QStringLiteral("ecm_add_test("));
+    QVERIFY2(firstTest != -1, "tests/CMakeLists.txt adds no tests");
+    QVERIFY2(definition < firstTest, "LATTE_NO_SESSION_BUS must be defined before the first test is added");
+    QCOMPARE(cmake.count(QStringLiteral("DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent")), 1);
+
+    for (const char *test : {"alternativescreateapplettest", "viewmodelstest", "appletremovaltest",
+                             "plasmascreenidtest", "universalsettingstest"}) {
+        const int at = cmake.indexOf(QStringLiteral("set_tests_properties(%1 PROPERTIES").arg(QLatin1String(test)));
+        QVERIFY2(at != -1, test);
+        const int end = cmake.indexOf(QLatin1Char(')'), at);
+        QVERIFY2(cmake.mid(at, end - at).contains(QStringLiteral("${LATTE_NO_SESSION_BUS}")),
+                 qPrintable(QStringLiteral("%1 must run with the dead session bus").arg(QLatin1String(test))));
+    }
 }
 
 void ScriptGuardTest::buildScripts_configureWithTheMandatoryQtPathsFlag()
