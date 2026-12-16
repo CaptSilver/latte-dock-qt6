@@ -47,10 +47,11 @@ namespace Layouts {
 
 const int Storage::IDBASE = 0;
 
-//! "no id" is -1 in three places: here, ScreenPool::NOSCREENID and the NOSCREEN of plasmascreenid.h.
-//! Callers compare one against another, so they must stay the same value.
+//! "no id" is -1 here, in ScreenPool::NOSCREENID, in the NOSCREEN of plasmascreenid.h and in
+//! StorageValidator::IDNULL. Callers compare one against another, so they must stay the same value.
 static_assert(Storage::IDNULL == NOSCREEN, "IDNULL and NOSCREEN must agree");
 static_assert(ScreenPool::NOSCREENID == NOSCREEN, "ScreenPool::NOSCREENID and NOSCREEN must agree");
+static_assert(StorageValidator::IDNULL == Storage::IDNULL, "StorageValidator::IDNULL and Storage::IDNULL must agree");
 
 Storage::Storage()
 {

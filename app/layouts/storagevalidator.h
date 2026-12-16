@@ -29,7 +29,7 @@ namespace Layouts {
 //! methods exactly.
 namespace StorageValidator {
 
-//! mirrors Storage::IDNULL
+//! mirrors Storage::IDNULL; storage.cpp asserts the two agree
 constexpr int IDNULL = -1;
 
 struct AppletModel

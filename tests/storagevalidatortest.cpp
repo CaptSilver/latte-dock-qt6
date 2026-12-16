@@ -244,6 +244,18 @@ void StorageValidatorTest::orphanedParentAppletFlaggedWhenSubMissing()
 
     Latte::Data::Error none;
     QVERIFY(!StorageValidator::orphanedParentApplets(model, resolver(), none));
+
+    // An applet that hosts no subcontainment carries the default IDNULL and is skipped.
+    StorageValidator::LayoutModel plain;
+    StorageValidator::ContainmentModel p1;
+    p1.id = QStringLiteral("1");
+    p1.pluginId = QStringLiteral("org.kde.latte.containment");
+    p1.applets << StorageValidator::AppletModel{QStringLiteral("4"), QStringLiteral("org.kde.plasma.analogclock")};
+    plain.containments << p1;
+
+    Latte::Data::Error noneForPlain;
+    QVERIFY(!StorageValidator::orphanedParentApplets(plain, resolver(), noneForPlain));
+    QCOMPARE(noneForPlain.information.rowCount(), 0);
 }
 
 void StorageValidatorTest::orphanedSubcontainmentFlaggedWhenUnreachable()
