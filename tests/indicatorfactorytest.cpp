@@ -11,6 +11,7 @@
 
 #include "indicator/factory.h"
 
+#include <KDirWatch>
 #include <KPluginMetaData>
 #include <KTar>
 #include <KZip>
@@ -18,10 +19,13 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QScopeGuard>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <algorithm>
 #include <memory>
 
 #include <unistd.h>
@@ -44,29 +48,39 @@ private:
 
     QString indicatorsRoot() const { return m_dataDir.path() + QStringLiteral("/latte/indicators"); }
 
-    static QString metadataJson(const QString &id, const QString &name, const QString &category)
+    //! The indicators directory exactly as Factory spells it for its KDirWatch
+    //! registrations; the dirty handler compares by string, so it is not built from
+    //! m_dataDir by hand.
+    static QString watchedIndicatorsRoot()
+    {
+        return QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).constFirst() + QStringLiteral("/latte/indicators");
+    }
+
+    static QString metadataJson(const QString &id, const QString &name, const QString &category, const QString &mainScript = QStringLiteral("main.qml"))
     {
         return QStringLiteral(
                    "{\n"
                    "  \"KPlugin\": { \"Id\": \"%1\", \"Name\": \"%2\", \"Category\": \"%3\" },\n"
-                   "  \"X-Latte-MainScript\": \"main.qml\"\n"
+                   "  \"X-Latte-MainScript\": \"%4\"\n"
                    "}\n")
-            .arg(id, name, category);
+            .arg(id, name, category, mainScript);
     }
 
     // Write an indicator package with a valid KPlugin metadata.json (and a main.qml).
-    void writeIndicator(const QString &dirName, const QString &id, const QString &name, const QString &category)
+    void writeIndicator(const QString &dirName, const QString &id, const QString &name, const QString &category,
+                        const QString &mainScript = QStringLiteral("main.qml"), const QString &root = QString())
     {
-        const QString dir = indicatorsRoot() + QLatin1Char('/') + dirName;
-        QDir().mkpath(dir + QStringLiteral("/package"));
+        const QString dir = (root.isEmpty() ? indicatorsRoot() : root) + QLatin1Char('/') + dirName;
+        const QString uiPath = dir + QStringLiteral("/package/") + mainScript;
+        QVERIFY2(QDir().mkpath(QFileInfo(uiPath).absolutePath()), qPrintable(uiPath));
 
-        const QString json = metadataJson(id, name, category);
+        const QString json = metadataJson(id, name, category, mainScript);
         QFile f(dir + QStringLiteral("/metadata.json"));
         QVERIFY2(f.open(QIODevice::WriteOnly | QIODevice::Text), qPrintable(f.fileName()));
         f.write(json.toUtf8());
         f.close();
 
-        QFile ui(dir + QStringLiteral("/package/main.qml"));
+        QFile ui(uiPath);
         QVERIFY2(ui.open(QIODevice::WriteOnly | QIODevice::Text), qPrintable(ui.fileName()));
         ui.write("import QtQuick\nItem {}\n");
         ui.close();
@@ -121,6 +135,9 @@ private Q_SLOTS:
     void discoversAndSortsCustomIndicators();
     void rejectsInvalidCategory();
     void pluginTypeQueries();
+    void emptyTreeRegistersNoDefaultIndicator();
+    void customListsAgreeWithIsCustomType();
+    void pluginIndexOrdersBuiltinsBeforeCustoms();
     void metadataFileAbsolutePath_prefersJson();
     void staticMetadataValidity();
     void commandSucceeded_reportsOnlyACleanExit_data();
@@ -134,6 +151,11 @@ private Q_SLOTS:
     void importFailsWhenThePackageCannotBeMoved();
     void importAcceptsTarArchives();
     void importFailsCleanlyWithUnusableTmpdir();
+
+    //! These add packages to the shared tree and remove them again, or work in trees of
+    //! their own.
+    void userCopyKeepsOwnershipOverASystemCopy();
+    void reloadRefreshesMetadataOfAKnownIndicator();
 };
 
 void IndicatorFactoryTest::initTestCase()
@@ -152,6 +174,11 @@ void IndicatorFactoryTest::initTestCase()
     writeIndicator(QStringLiteral("zeta"), QStringLiteral("org.kde.latte.custom.zeta"), QStringLiteral("Zeta Indicator"), QStringLiteral("Latte Indicator"));
     writeIndicator(QStringLiteral("alpha"), QStringLiteral("org.kde.latte.custom.alpha"), QStringLiteral("Alpha Indicator"), QStringLiteral("Latte Indicator"));
     writeIndicator(QStringLiteral("mango"), QStringLiteral("org.kde.latte.custom.mango"), QStringLiteral("Mango Indicator"), QStringLiteral("Latte Indicator"));
+    // Packages carrying the built-in ids: the factory has to keep them out of the
+    // custom lists.
+    writeIndicator(QStringLiteral("org.kde.latte.default"), QStringLiteral("org.kde.latte.default"), QStringLiteral("Latte"), QStringLiteral("Latte Indicator"));
+    writeIndicator(QStringLiteral("org.kde.latte.plasma"), QStringLiteral("org.kde.latte.plasma"), QStringLiteral("Plasma"), QStringLiteral("Latte Indicator"));
+    writeIndicator(QStringLiteral("org.kde.latte.plasmatabstyle"), QStringLiteral("org.kde.latte.plasmatabstyle"), QStringLiteral("Plasma Tab Style"), QStringLiteral("Latte Indicator"));
     writeIndicator(QStringLiteral("broken"), QStringLiteral("org.kde.latte.custom.broken"), QStringLiteral("Broken Indicator"), QStringLiteral("Not An Indicator"));
 }
 
@@ -190,6 +217,89 @@ void IndicatorFactoryTest::pluginTypeQueries()
     // The three built-in ids are never "custom".
     QVERIFY(!factory.isCustomType(QStringLiteral("org.kde.latte.default")));
     QVERIFY(!factory.isCustomType(QStringLiteral("org.kde.latte.plasma")));
+    QVERIFY(!factory.isCustomType(QStringLiteral("org.kde.latte.plasmatabstyle")));
+}
+
+void IndicatorFactoryTest::emptyTreeRegistersNoDefaultIndicator()
+{
+    QTemporaryDir empty;
+    QVERIFY(empty.isValid());
+
+    const QByteArray previousDataHome = qgetenv("XDG_DATA_HOME");
+    const QByteArray previousDataDirs = qgetenv("XDG_DATA_DIRS");
+    auto restore = qScopeGuard([&]() {
+        qputenv("XDG_DATA_HOME", previousDataHome);
+        qputenv("XDG_DATA_DIRS", previousDataDirs);
+    });
+    qputenv("XDG_DATA_HOME", empty.path().toLocal8Bit());
+    qputenv("XDG_DATA_DIRS", empty.path().toLocal8Bit());
+
+    Factory factory(nullptr);
+
+    const QString id = QStringLiteral("org.kde.latte.default");
+    QVERIFY(!factory.pluginExists(id));
+    QVERIFY(!factory.metadata(id).isValid());
+}
+
+void IndicatorFactoryTest::customListsAgreeWithIsCustomType()
+{
+    Factory factory(nullptr);
+
+    const QStringList builtins{QStringLiteral("org.kde.latte.default"), QStringLiteral("org.kde.latte.plasma"), QStringLiteral("org.kde.latte.plasmatabstyle")};
+
+    for (const QString &id : builtins) {
+        QVERIFY2(factory.pluginExists(id), qPrintable(id));
+        QVERIFY2(!factory.isCustomType(id), qPrintable(id));
+        QVERIFY2(!factory.customPluginIds().contains(id), qPrintable(id));
+    }
+
+    for (const QString &id : factory.customPluginIds()) {
+        QVERIFY2(factory.isCustomType(id), qPrintable(id));
+    }
+}
+
+void IndicatorFactoryTest::pluginIndexOrdersBuiltinsBeforeCustoms()
+{
+    const QString defaultId = QStringLiteral("org.kde.latte.default");
+    const QString plasmaId = QStringLiteral("org.kde.latte.plasma");
+    const QString tabStyleId = QStringLiteral("org.kde.latte.plasmatabstyle");
+
+    {
+        Factory factory(nullptr);
+
+        QCOMPARE(factory.pluginIndex(defaultId), 0);
+        QCOMPARE(factory.pluginIndex(plasmaId), 1);
+        QCOMPARE(factory.pluginIndex(tabStyleId), 2);
+
+        const QStringList ids = factory.customPluginIds();
+        QVERIFY(!ids.isEmpty());
+
+        for (int i = 0; i < ids.count(); ++i) {
+            QCOMPARE(factory.pluginIndex(ids.at(i)), 3 + i);
+        }
+
+        QCOMPARE(factory.pluginIndex(QStringLiteral("org.kde.latte.custom.nope")), -1);
+    }
+
+    // The built-ins keep their place whether or not their packages are installed.
+    QTemporaryDir empty;
+    QVERIFY(empty.isValid());
+
+    const QByteArray previousDataHome = qgetenv("XDG_DATA_HOME");
+    const QByteArray previousDataDirs = qgetenv("XDG_DATA_DIRS");
+    auto restore = qScopeGuard([&]() {
+        qputenv("XDG_DATA_HOME", previousDataHome);
+        qputenv("XDG_DATA_DIRS", previousDataDirs);
+    });
+    qputenv("XDG_DATA_HOME", empty.path().toLocal8Bit());
+    qputenv("XDG_DATA_DIRS", empty.path().toLocal8Bit());
+
+    Factory emptyFactory(nullptr);
+
+    QCOMPARE(emptyFactory.pluginIndex(defaultId), 0);
+    QCOMPARE(emptyFactory.pluginIndex(plasmaId), 1);
+    QCOMPARE(emptyFactory.pluginIndex(tabStyleId), 2);
+    QCOMPARE(emptyFactory.pluginIndex(QStringLiteral("org.kde.latte.custom.zeta")), -1);
 }
 
 void IndicatorFactoryTest::metadataFileAbsolutePath_prefersJson()
@@ -407,6 +517,109 @@ void IndicatorFactoryTest::importFailsCleanlyWithUnusableTmpdir()
 
     QCOMPARE(state, Latte::ImportExport::FailedState);
     QVERIFY2(leftovers.isEmpty(), qPrintable(leftovers.join(QLatin1Char(','))));
+}
+
+void IndicatorFactoryTest::userCopyKeepsOwnershipOverASystemCopy()
+{
+    QTemporaryDir user;
+    QTemporaryDir system;
+    QVERIFY(user.isValid());
+    QVERIFY(system.isValid());
+
+    const QString id = QStringLiteral("org.kde.latte.custom.shadow");
+    const QString userRoot = user.path() + QStringLiteral("/latte/indicators");
+    const QString systemRoot = system.path() + QStringLiteral("/latte/indicators");
+
+    writeIndicator(id, id, QStringLiteral("Owner Indicator"), QStringLiteral("Latte Indicator"), QStringLiteral("main.qml"), userRoot);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+    writeIndicator(id, id, QStringLiteral("Intruder Indicator"), QStringLiteral("Latte Indicator"), QStringLiteral("main.qml"), systemRoot);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    const QByteArray previousDataHome = qgetenv("XDG_DATA_HOME");
+    const QByteArray previousDataDirs = qgetenv("XDG_DATA_DIRS");
+    auto restore = qScopeGuard([&]() {
+        qputenv("XDG_DATA_HOME", previousDataHome);
+        qputenv("XDG_DATA_DIRS", previousDataDirs);
+    });
+    qputenv("XDG_DATA_HOME", user.path().toLocal8Bit());
+    qputenv("XDG_DATA_DIRS", system.path().toLocal8Bit());
+
+    Factory factory(nullptr);
+
+    auto checkOwnerKept = [&]() {
+        QCOMPARE(factory.metadata(id).name(), QStringLiteral("Owner Indicator"));
+        QCOMPARE(factory.uiPath(id), userRoot + QLatin1Char('/') + id + QStringLiteral("/package"));
+        QVERIFY(factory.customPluginNames().contains(QStringLiteral("Owner Indicator")));
+        QVERIFY(!factory.customPluginNames().contains(QStringLiteral("Intruder Indicator")));
+        QCOMPARE(factory.customPluginIds().count(id), 1);
+    };
+
+    checkOwnerKept();
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    QSignalSpy changed(&factory, &Factory::indicatorChanged);
+
+    const QString systemDirty = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).constLast()
+            + QStringLiteral("/latte/indicators/") + id;
+    KDirWatch::self()->setDirty(systemDirty);
+
+    checkOwnerKept();
+    QCOMPARE(changed.count(), 0);
+}
+
+void IndicatorFactoryTest::reloadRefreshesMetadataOfAKnownIndicator()
+{
+    // Indicators under the home directory count as the user's own.
+    const QByteArray previousHome = qgetenv("HOME");
+    auto restoreHome = qScopeGuard([&]() { qputenv("HOME", previousHome); });
+    qputenv("HOME", m_dataDir.path().toLocal8Bit());
+
+    const QString id = QStringLiteral("org.kde.latte.custom.reload");
+    const QString category = QStringLiteral("Latte Indicator");
+    auto removePackage = qScopeGuard([&]() { QDir(indicatorsRoot() + QLatin1Char('/') + id).removeRecursively(); });
+
+    writeIndicator(id, id, QStringLiteral("Beta Indicator"), category);
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    Factory factory(nullptr);
+    QSignalSpy changed(&factory, &Factory::indicatorChanged);
+
+    QCOMPARE(factory.metadata(id).name(), QStringLiteral("Beta Indicator"));
+    QCOMPARE(factory.customLocalPluginIds().count(id), 1);
+
+    writeIndicator(id, id, QStringLiteral("Yak Indicator"), category, QStringLiteral("ui/renamed.qml"));
+    if (QTest::currentTestFailed()) {
+        return;
+    }
+
+    KDirWatch::self()->setDirty(watchedIndicatorsRoot() + QLatin1Char('/') + id);
+
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(changed.first().first().toString(), id);
+
+    QCOMPARE(factory.metadata(id).name(), QStringLiteral("Yak Indicator"));
+    QCOMPARE(factory.metadata(id).value(QStringLiteral("X-Latte-MainScript")), QStringLiteral("ui/renamed.qml"));
+    QVERIFY(factory.uiPath(id).endsWith(QLatin1Char('/') + id + QStringLiteral("/package/ui")));
+
+    const QStringList ids = factory.customPluginIds();
+    const QStringList names = factory.customPluginNames();
+    QCOMPARE(ids.count(id), 1);
+    QCOMPARE(ids.size(), names.size());
+    QCOMPARE(names.at(ids.indexOf(id)), QStringLiteral("Yak Indicator"));
+    QVERIFY(!names.contains(QStringLiteral("Beta Indicator")));
+    QVERIFY(std::is_sorted(names.constBegin(), names.constEnd(), [](const QString &a, const QString &b) {
+        return QString::compare(a, b, Qt::CaseInsensitive) < 0;
+    }));
+
+    QCOMPARE(factory.customLocalPluginIds().count(id), 1);
 }
 
 QTEST_MAIN(IndicatorFactoryTest)

@@ -140,17 +140,7 @@ void Indicator::setPluginIsReady(bool ready)
 
 int Indicator::index(const QString &type)
 {
-    if (type == QLatin1String("org.kde.latte.default")) {
-        return 0;
-    } else if (type == QLatin1String("org.kde.latte.plasma")) {
-        return 1;
-    } else if (type == QLatin1String("org.kde.latte.plasmatabstyle")) {
-        return 2;
-    } else if (customPluginIds().contains(type)){
-        return 3 + customPluginIds().indexOf(type);
-    }
-
-    return -1;
+    return m_corona->indicatorFactory()->pluginIndex(type);
 }
 
 QString Indicator::type() const

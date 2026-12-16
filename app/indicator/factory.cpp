@@ -49,6 +49,16 @@ bool pluginIdIsSafe(const QString &id)
     return !id.isEmpty() && id != QLatin1String(".") && id != QLatin1String("..") && validId.match(id).hasMatch();
 }
 
+//! The indicators Latte ships. Their order is the order their config pages sort in,
+//! ahead of every custom indicator.
+const QStringList &builtinPluginIds()
+{
+    static const QStringList ids{QStringLiteral("org.kde.latte.default"),
+                                 QStringLiteral("org.kde.latte.plasma"),
+                                 QStringLiteral("org.kde.latte.plasmatabstyle")};
+    return ids;
+}
+
 }
 
 Factory::Factory(QObject *parent)
@@ -84,8 +94,6 @@ Factory::Factory(QObject *parent)
             removeIndicatorRecords(path);
         }
     });
-
-    qDebug() << m_plugins[QStringLiteral("org.kde.latte.default")].name();
 }
 
 Factory::~Factory()
@@ -138,27 +146,34 @@ void Factory::reload(const QString &indicatorPath)
             KPluginMetaData metadata = KPluginMetaData::fromJsonFile(metadataFile);
 
             if (metadataAreValid(metadata)) {
-                pluginChangedId = metadata.pluginId();
-                QString uiFile = indicatorPath + QStringLiteral("/package/") + metadata.value(QStringLiteral("X-Latte-MainScript"));
+                const QString id = metadata.pluginId();
 
-                if (!m_plugins.contains(metadata.pluginId())) {
-                    m_plugins[metadata.pluginId()] = metadata;
-                }
+                if (isShadowed(id, metadataFile)) {
+                    qDebug() << " Indicator Package Shadowed ::: " << metadata.name() << " [" << id << "]" << " - [" << indicatorPath << "] by [" << m_plugins.value(id).fileName() << "]";
+                } else {
+                    pluginChangedId = id;
+                    QString uiFile = indicatorPath + QStringLiteral("/package/") + metadata.value(QStringLiteral("X-Latte-MainScript"));
 
-                if (QFileInfo(uiFile).exists()) {
-                    m_pluginUiPaths[metadata.pluginId()] = QFileInfo(uiFile).absolutePath();
-                }
+                    m_plugins[id] = metadata;
 
-                if ((metadata.pluginId() != QLatin1String("org.kde.latte.default"))
-                        && (metadata.pluginId() != QLatin1String("org.kde.latte.plasma"))
-                        && (metadata.pluginId() != QLatin1String("org.kde.latte.plasmatabstyle"))) {
+                    if (QFileInfo(uiFile).exists()) {
+                        m_pluginUiPaths[id] = QFileInfo(uiFile).absolutePath();
+                    }
 
-                    //! m_customPluginIds and m_customPluginNames are paired by index,
-                    //! so a new id and its name must be inserted together under the
-                    //! same id-uniqueness guard; gating the name on its own
-                    //! !contains(name) check desyncs the two lists when two custom
-                    //! indicators share a display name but have distinct ids.
-                    if (!m_customPluginIds.contains(metadata.pluginId())) {
+                    if (isCustomType(id)) {
+                        //! m_customPluginIds and m_customPluginNames are paired by index
+                        //! and keyed by id. A known id's pair is dropped and inserted
+                        //! again, so a renamed indicator lands at its new alphabetical
+                        //! position and the two lists cannot drift apart; looking the
+                        //! name up on its own would desync them when two custom
+                        //! indicators share a display name but have distinct ids.
+                        const int oldPos = m_customPluginIds.indexOf(id);
+
+                        if (oldPos >= 0) {
+                            m_customPluginIds.removeAt(oldPos);
+                            m_customPluginNames.removeAt(oldPos);
+                        }
+
                         //! find correct alphabetical position
                         int newPos = -1;
 
@@ -170,17 +185,17 @@ void Factory::reload(const QString &indicatorPath)
                         }
 
                         if (newPos == -1) {
-                            m_customPluginIds << metadata.pluginId();
+                            m_customPluginIds << id;
                             m_customPluginNames << metadata.name();
                         } else {
-                            m_customPluginIds.insert(newPos, metadata.pluginId());
+                            m_customPluginIds.insert(newPos, id);
                             m_customPluginNames.insert(newPos, metadata.name());
                         }
                     }
-                }
 
-                if (indicatorPath.startsWith(QDir::homePath())) {
-                    m_customLocalPluginIds << metadata.pluginId();
+                    if (indicatorPath.startsWith(QDir::homePath()) && !m_customLocalPluginIds.contains(id)) {
+                        m_customLocalPluginIds << id;
+                    }
                 }
             }
 
@@ -247,7 +262,39 @@ void Factory::removeIndicatorRecords(const QString &path)
 
 bool Factory::isCustomType(const QString &id) const
 {
-    return ((id != QLatin1String("org.kde.latte.default")) && (id != QLatin1String("org.kde.latte.plasma")) && (id != QLatin1String("org.kde.latte.plasmatabstyle")));
+    return !builtinPluginIds().contains(id);
+}
+
+int Factory::pluginIndex(const QString &id) const
+{
+    const int builtinPos = builtinPluginIds().indexOf(id);
+
+    if (builtinPos >= 0) {
+        return builtinPos;
+    }
+
+    const int customPos = m_customPluginIds.indexOf(id);
+
+    return customPos >= 0 ? builtinPluginIds().count() + customPos : -1;
+}
+
+bool Factory::isShadowed(const QString &id, const QString &metadataFile) const
+{
+    //! Directories are discovered user-first, so the first copy of an id is the one
+    //! that owns it and a later copy must not touch its records. The stored path is
+    //! compared by canonical directory, not as a string: KPluginMetaData does not
+    //! promise how it spells fileName(), and a data directory reached through a
+    //! symlink (/home -> /var/home) would otherwise look foreign to its own owner.
+    //! A stored file that no longer exists has no canonical path and owns nothing.
+    const auto stored = m_plugins.constFind(id);
+
+    if (stored == m_plugins.constEnd()) {
+        return false;
+    }
+
+    const QString ownerDir = QFileInfo(stored->fileName()).canonicalPath();
+
+    return !ownerDir.isEmpty() && ownerDir != QFileInfo(metadataFile).canonicalPath();
 }
 
 bool Factory::metadataAreValid(KPluginMetaData &metadata)

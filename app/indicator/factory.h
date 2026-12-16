@@ -40,6 +40,8 @@ public:
 
     bool pluginExists(QString id) const;
     bool isCustomType(const QString &id) const;
+    //! sort position of an indicator's config page, built-ins first, -1 for an unknown id
+    int pluginIndex(const QString &id) const;
 
     QString uiPath(QString pluginName) const;
 
@@ -65,6 +67,8 @@ private:
 
     void removeIndicatorRecords(const QString &path);
     void discoverNewIndicators(const QString &main);
+    //! true when another directory already registered this id
+    bool isShadowed(const QString &id, const QString &metadataFile) const;
 
 private:
     QHash<QString, KPluginMetaData> m_plugins;
