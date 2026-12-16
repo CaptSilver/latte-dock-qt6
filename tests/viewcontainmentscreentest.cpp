@@ -7,7 +7,8 @@
 // setScreen(), and its ContainmentView does not do that for us; older libplasma asks the corona
 // each time. Either way, a containment given to a view must report the screen the view is on.
 // The tests check that, and that a resize arriving before the view has loaded its QML does not
-// touch a root object that does not exist yet.
+// touch a root object that does not exist yet. They also check that the positioner forwards the
+// geometry changes of the screen it follows and of no other.
 
 #include "../app/lattecorona.h"
 #include "../app/plasmascreenid.h"
@@ -35,8 +36,12 @@ private Q_SLOTS:
     void resizeBeforeTheViewHasItsQmlIsIgnored();
     void containmentIsToldTheScreenOfTheViewItIsGivenTo();
     void containmentFollowsTheViewWhetherItIsOnPrimaryOrExplicit();
+    void geometryChangeOfAScreenTheViewLeftIsNotForwarded();
+    void followingTheSameScreenAgainDoesNotForwardItsGeometryTwice();
 
 private:
+    QScreen *secondaryScreen() const;
+
     XdgSandbox m_sandbox;
     Latte::Corona *m_corona{nullptr};
 };
@@ -47,6 +52,19 @@ void ViewContainmentScreenTest::initTestCase()
 
     m_corona = buildHeadlessCorona();
     QVERIFY(m_corona->screenPool()->primaryScreen() != nullptr);
+}
+
+QScreen *ViewContainmentScreenTest::secondaryScreen() const
+{
+    QScreen *primary = m_corona->screenPool()->primaryScreen();
+
+    for (QScreen *screen : QGuiApplication::screens()) {
+        if (screen != primary) {
+            return screen;
+        }
+    }
+
+    return nullptr;
 }
 
 void ViewContainmentScreenTest::resizeBeforeTheViewHasItsQmlIsIgnored()
@@ -86,13 +104,7 @@ void ViewContainmentScreenTest::containmentFollowsTheViewWhetherItIsOnPrimaryOrE
     //! the test runs on two offscreen screens, so an explicit view can be on a screen
     //! that is not the primary one
     QScreen *primary = m_corona->screenPool()->primaryScreen();
-    QScreen *other = nullptr;
-
-    for (QScreen *screen : QGuiApplication::screens()) {
-        if (screen != primary) {
-            other = screen;
-        }
-    }
+    QScreen *other = secondaryScreen();
 
     QVERIFY2(other, "needs the two screens of offscreen-two-screens.json");
 
@@ -137,6 +149,49 @@ void ViewContainmentScreenTest::containmentFollowsTheViewWhetherItIsOnPrimaryOrE
 #endif
 
     delete view;
+}
+
+void ViewContainmentScreenTest::geometryChangeOfAScreenTheViewLeftIsNotForwarded()
+{
+    QScreen *primary = m_corona->screenPool()->primaryScreen();
+    QScreen *other = secondaryScreen();
+    QVERIFY2(other, "needs the two screens of offscreen-two-screens.json");
+
+    //! the constructor follows primary; no containment, so nothing arms the sync timer
+    QScopedPointer<OriginalView> view(new OriginalView(m_corona, primary, false));
+    view->positioner()->setScreenToFollow(other);
+    view->positioner()->setScreenToFollow(primary);
+    QCOMPARE(view->screen(), primary);
+
+    //! setScreenToFollow emits the signal itself, so the spy starts after the switches.
+    //! No event loop is spun below: that would let the screen sync timer run.
+    QSignalSpy forwarded(view->positioner(), &ViewPart::Positioner::screenGeometryChanged);
+
+    Q_EMIT other->geometryChanged(other->geometry());
+    QCOMPARE(forwarded.count(), 0);
+
+    Q_EMIT primary->geometryChanged(primary->geometry());
+    QCOMPARE(forwarded.count(), 1);
+}
+
+void ViewContainmentScreenTest::followingTheSameScreenAgainDoesNotForwardItsGeometryTwice()
+{
+    QScreen *primary = m_corona->screenPool()->primaryScreen();
+    QScreen *other = secondaryScreen();
+    QVERIFY2(other, "needs the two screens of offscreen-two-screens.json");
+
+    QScopedPointer<OriginalView> view(new OriginalView(m_corona, primary, false));
+
+    //! the window ends up on another screen behind the positioner's back, and
+    //! reconsiderScreen() answers by following the same screen again
+    view->setScreen(other);
+    QCOMPARE(view->screen(), other);
+    view->positioner()->setScreenToFollow(primary);
+    QCOMPARE(view->screen(), primary);
+
+    QSignalSpy forwarded(view->positioner(), &ViewPart::Positioner::screenGeometryChanged);
+    Q_EMIT primary->geometryChanged(primary->geometry());
+    QCOMPARE(forwarded.count(), 1);
 }
 
 QTEST_MAIN(ViewContainmentScreenTest)

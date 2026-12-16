@@ -193,6 +193,8 @@ private:
 
     QString m_screenNameToFollow;
     QPointer<QScreen> m_screenToFollow;
+    //! the geometryChanged connection of the screen that is followed now
+    QMetaObject::Connection m_screenGeometryConnection;
     QTimer m_screenSyncTimer;
     QTimer m_syncGeometryTimer;
     QTimer m_validateGeometryTimer;

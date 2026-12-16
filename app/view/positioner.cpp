@@ -417,7 +417,10 @@ void Positioner::setScreenToFollow(QScreen *scr, bool updateScreenId)
 
     updateContainmentScreen();
 
-    connect(scr, &QScreen::geometryChanged, this, &Positioner::screenGeometryChanged);
+    //! one connection at a time: this runs again for the same screen whenever the view
+    //! is found on a different one, and the screen that is left must stop being forwarded
+    disconnect(m_screenGeometryConnection);
+    m_screenGeometryConnection = connect(scr, &QScreen::geometryChanged, this, &Positioner::screenGeometryChanged);
     syncGeometry();
     m_view->updateAbsoluteGeometry(true);
     qDebug() << "setScreenToFollow() ended...";

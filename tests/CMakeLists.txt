@@ -934,7 +934,8 @@ set_tests_properties(coronascreenidboundarytest PROPERTIES
     FIXTURES_REQUIRED shellpackage)
 
 # A real View on the offscreen platform: the containment's screen after the view is given one,
-# and a resize before the view has loaded its QML.
+# a resize before the view has loaded its QML, and which screen's geometry changes the
+# positioner forwards.
 ecm_add_test(viewcontainmentscreentest.cpp
     TEST_NAME viewcontainmentscreentest
     LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::Network
