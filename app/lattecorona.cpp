@@ -81,7 +81,6 @@
 #include <KPackage/Package>
 #include <KPackage/PackageLoader>
 #include <PlasmaActivities/Consumer>
-#include <KWindowSystem>
 #include <KWayland/Client/connection_thread.h>
 #include <KWayland/Client/registry.h>
 #include <KWayland/Client/plasmashell.h>
@@ -671,20 +670,15 @@ void Corona::activateLauncherMenu()
 
 void Corona::windowColorScheme(QString windowIdAndScheme)
 {
-    const auto request = CoronaHelpers::parseWindowIdAndScheme(windowIdAndScheme);
-    const QString schemeStr = request.scheme;
+    const QString scheme = CoronaHelpers::parseWindowIdAndScheme(windowIdAndScheme).scheme;
+    auto *schemes = wm()->schemesTracker();
 
-    if (KWindowSystem::isPlatformWayland()) {
-        QTimer::singleShot(200, [this, schemeStr]() {
-            //! [Wayland Case] - give the time to be informed correctly for the active window id
-            //! otherwise the active window id may not be the same with the one triggered
-            //! the color scheme dbus signal
-            const QString activeWindowIdStr = wm()->activeWindow().toString();
-            wm()->schemesTracker()->setColorSchemeForWindow(activeWindowIdStr.toUInt(), schemeStr);
-        });
-    } else {
-        wm()->schemesTracker()->setColorSchemeForWindow(request.windowId.toUInt(), schemeStr);
-    }
+    //! The window id in the request is not used: the scheme goes to the active window. The delay
+    //! gives the compositor time to report the activation that came with the request, otherwise
+    //! the active window may not be the one that asked.
+    QTimer::singleShot(200, schemes, [schemes, scheme]() {
+        schemes->setColorSchemeForActiveWindow(scheme);
+    });
 }
 
 //! update badge for specific view item

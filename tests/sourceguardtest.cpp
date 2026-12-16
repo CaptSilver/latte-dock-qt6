@@ -227,6 +227,7 @@ private Q_SLOTS:
     void panelBackground_updateShadow_emitsNotify();
     void synchronizer_unloadLayouts_unloadsViewsBeforeContainments();
     void corona_showSettingsWindow_warnsWhenInStartup();
+    void corona_windowColorScheme_forwardsToTheSchemesTracker();
     void deadCompositingBranchesAreCollapsed();
     void synchronizer_runningActivities_usesStatesCache();
     void synchronizer_syncMultipleLayouts_invalidatesStatesCacheOnce();
@@ -535,6 +536,21 @@ void SourceGuardTest::corona_showSettingsWindow_warnsWhenInStartup()
     // true forever; the guard must log rather than silently swallow the request.
     QVERIFY2(s.contains(QStringLiteral("if(m_inStartup){qWarning")),
              "showSettingsWindow must warn, not silently return, while startup is blocked");
+}
+
+void SourceGuardTest::corona_windowColorScheme_forwardsToTheSchemesTracker()
+{
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/lattecorona.cpp")),
+                                            QStringLiteral("void Corona::windowColorScheme(QString windowIdAndScheme)")));
+    QVERIFY2(!s.isEmpty(), "windowColorScheme() not found");
+    // Window ids are strings on Wayland; squeezing one through an unsigned integer files the
+    // scheme under key 0, which nothing reads. The tracker owns the active-window lookup.
+    QVERIFY2(s.contains(QStringLiteral("setColorSchemeForActiveWindow(")),
+             "windowColorScheme must hand the scheme to the tracker's active-window setter");
+    QVERIFY2(!s.contains(QStringLiteral("toUInt")),
+             "windowColorScheme must not convert the window id to an integer");
+    QVERIFY2(!s.contains(QStringLiteral("isPlatformWayland")),
+             "windowColorScheme has no non-Wayland branch");
 }
 
 void SourceGuardTest::deadCompositingBranchesAreCollapsed()

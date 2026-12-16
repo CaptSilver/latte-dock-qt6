@@ -140,6 +140,18 @@ void Schemes::setColorSchemeForWindow(WindowId wid, QString scheme)
     Q_EMIT colorSchemeChanged(wid);
 }
 
+void Schemes::setColorSchemeForActiveWindow(const QString &scheme)
+{
+    const WindowId wid = m_wm->activeWindow();
+
+    if (!wid.isValid() || wid.toString().isEmpty()) {
+        //! a scheme filed under "no window" would never be read or removed
+        return;
+    }
+
+    setColorSchemeForWindow(wid, scheme);
+}
+
 }
 }
 }

@@ -181,7 +181,7 @@ public Q_SLOTS:
     void showAlternativesForApplet(Plasma::Applet *applet);
     void toggleHiddenState(QString layoutName, QString viewName, QString screenName, int screenEdge);
 
-    //! values are separated with a "-" character
+    //! "<window id>-<scheme>"; the window id is ignored and the scheme goes to the active window
     void windowColorScheme(QString windowIdAndScheme);
     void updateDockItemBadge(QString identifier, QString value);
 

@@ -34,6 +34,8 @@ public:
 
     SchemeColors *schemeForWindow(WindowId wId);
     void setColorSchemeForWindow(WindowId wId, QString scheme);
+    //! does nothing when no window is active
+    void setColorSchemeForActiveWindow(const QString &scheme);
 
     SchemeColors *schemeForFile(const QString &scheme);
 

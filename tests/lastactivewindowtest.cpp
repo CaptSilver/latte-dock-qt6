@@ -15,9 +15,13 @@
 #include "wm/tracker/windowstracker.h"
 #include "wm/tracker/trackedgeneralinfo.h"
 #include "wm/tracker/lastactivewindow.h"
+#include "wm/tracker/schemes.h"
+#include "wm/schemecolors.h"
 
+#include <QFile>
 #include <QObject>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QtTest>
 
 using namespace Latte::WindowSystem;
@@ -37,7 +41,7 @@ public:
     void setWindowOnActivities(const WindowId &, const QStringList &) override {}
     void removeViewStruts(QWindow &) override {}
 
-    WindowId activeWindow() override { return WindowId(); }
+    WindowId activeWindow() override { return active; }
     WindowInfoWrap requestInfo(WindowId wid) override { return registry.value(wid, WindowInfoWrap()); }
     WindowInfoWrap requestInfoActive() override { return WindowInfoWrap(); }
 
@@ -68,6 +72,8 @@ public:
     void setFrameExtents(QWindow *, const QMargins &) override {}
     void setInputMask(QWindow *, const QRect &) override {}
 
+    //! what activeWindow() reports
+    WindowId active;
     WindowId lastActivated;
     WindowId lastClosed;
     WindowId lastToggledAllDesktops;
@@ -122,6 +128,9 @@ private Q_SLOTS:
     void historyPrunesToBounds();
     void requestForwardersUseCurrentWindow();
     void canBeDraggedReflectsWm();
+    //! these two leave tracker state behind that they clean up themselves, but keep them last
+    void schemeForTheActiveWindowIsStoredUnderItsWaylandId();
+    void schemeIsDroppedWhenNoWindowIsActive();
 
 private:
     TestWindowInterface *m_wm{nullptr};
@@ -300,6 +309,81 @@ void LastActiveWindowTest::canBeDraggedReflectsWm()
 
     m_wm->draggable[QVariant(99)] = true;
     QVERIFY(law->canBeDragged());
+}
+
+void LastActiveWindowTest::schemeForTheActiveWindowIsStoredUnderItsWaylandId()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString probe = dir.filePath(QStringLiteral("Probe.colors"));
+    QFile f(probe);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write("[General]\nName=Probe\n");
+    f.close();
+
+    auto *schemes = m_wm->schemesTracker();
+    const WindowId uuid(QStringLiteral("{3f0c8a52-6d1e-4b7a-9c2d-0a1b2c3d4e5f}"));
+    m_wm->active = uuid;
+
+    QList<WindowId> recorded;
+    auto conn = connect(schemes, &Tracker::Schemes::colorSchemeChanged, this, [&recorded](const WindowId &wid) {
+        recorded << wid;
+    });
+    QList<WindowId> activeChanges;
+    auto conn2 = connect(m_wm, &AbstractWindowInterface::activeWindowChanged, this, [&activeChanges](const WindowId &wid) {
+        activeChanges << wid;
+    });
+
+    schemes->setColorSchemeForActiveWindow(probe);
+
+    auto *stored = schemes->schemeForWindow(uuid);
+    QVERIFY(stored);
+    QCOMPARE(stored->schemeFile(), probe);
+    QCOMPARE(recorded.size(), 1);
+    QCOMPARE(recorded.first(), uuid);
+    QCOMPARE(recorded.first().userType(), int(QMetaType::QString));
+    QCOMPARE(activeChanges.size(), 1);
+    QCOMPARE(activeChanges.first(), uuid);
+
+    auto *unrelated = schemes->schemeForWindow(WindowId(QStringLiteral("unrelated")));
+    QVERIFY(unrelated != stored);
+    QCOMPARE(schemes->schemeForWindow(WindowId(0u)), unrelated);
+
+    disconnect(conn);
+    disconnect(conn2);
+
+    // leave the shared tracker the way a live window manager does when the window closes
+    m_wm->active = WindowId();
+    schemes->setColorSchemeForWindow(uuid, QStringLiteral("kdeglobals"));
+    Q_EMIT m_wm->windowRemoved(uuid);
+    QCOMPARE(schemes->schemeForWindow(uuid), unrelated);
+}
+
+void LastActiveWindowTest::schemeIsDroppedWhenNoWindowIsActive()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString probe = dir.filePath(QStringLiteral("Probe.colors"));
+    QFile f(probe);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write("[General]\nName=Probe\n");
+    f.close();
+
+    auto *schemes = m_wm->schemesTracker();
+    m_wm->active = WindowId();
+
+    QList<WindowId> recorded;
+    auto conn = connect(schemes, &Tracker::Schemes::colorSchemeChanged, this, [&recorded](const WindowId &wid) {
+        recorded << wid;
+    });
+
+    schemes->setColorSchemeForActiveWindow(probe);
+    disconnect(conn);
+
+    QVERIFY(recorded.isEmpty());
+    auto *unrelated = schemes->schemeForWindow(WindowId(QStringLiteral("unrelated")));
+    QCOMPARE(schemes->schemeForWindow(WindowId()), unrelated);
+    QCOMPARE(schemes->schemeForWindow(WindowId(0u)), unrelated);
 }
 
 QTEST_MAIN(LastActiveWindowTest)
