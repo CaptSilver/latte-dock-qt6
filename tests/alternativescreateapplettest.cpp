@@ -3,7 +3,7 @@
 */
 
 // Pins the Plasma 6 ContainmentItem::createApplet contract that
-// AlternativesHelper::onAlternativesTriggered relies on. Latte swaps an applet
+// AlternativesHelper::loadAlternative relies on. Latte swaps an applet
 // for an alternative via QMetaObject::invokeMethod(containmentItem,
 // "createApplet", ...). Plasma 6 changed the geometry argument from QPoint to a
 // QRectF hint; passing the wrong type makes the invoke fail to resolve and the

@@ -320,6 +320,7 @@ private Q_SLOTS:
     void packageConfigReadsResolveToASchemaEntry();
     void tasksContextMenu_groupingItemFollowsTheGroupingSetting();
     void tasksContextMenu_hasNoShadeEntry();
+    void alternativesHelper_createAppletArgsMatchThePinnedSignature();
 };
 
 void SourceGuardTest::libplasmaVersionIsComparedInOneHeader()
@@ -3361,6 +3362,48 @@ void SourceGuardTest::tasksContextMenu_hasNoShadeEntry()
     QVERIFY2(!src.contains(QStringLiteral("requestToggleShaded")), "libtaskmanager 6 has no requestToggleShaded");
     QVERIFY2(!src.contains(QStringLiteral("IsShadeable")), "libtaskmanager 6 has no IsShadeable role");
     QVERIFY2(!src.contains(QStringLiteral("IsShaded")), "libtaskmanager 6 has no IsShaded role");
+}
+
+void SourceGuardTest::alternativesHelper_createAppletArgsMatchThePinnedSignature()
+{
+    // loadAlternative reaches ContainmentItem::createApplet by name, so the compiler never sees
+    // the argument types: a Q_ARG that disagrees with libplasma fails to resolve at run time and
+    // the applet swap does nothing. alternativescreateapplettest pins the signature libplasma
+    // registers. This ties the helper's arguments to the signature that test looks up, so the
+    // signature is written once and neither side can move without the other.
+    const QString helper = stripped(functionBody(withoutComments(readRepoFile(QStringLiteral("app/alternativeshelper.cpp"))),
+                                                 QStringLiteral("void AlternativesHelper::loadAlternative(const QString &plugin)")));
+    QVERIFY2(!helper.isEmpty(), "AlternativesHelper::loadAlternative() not found");
+
+    const QString invoke = QStringLiteral("QMetaObject::invokeMethod(contItem,\"createApplet\",");
+    const int start = helper.indexOf(invoke);
+    QVERIFY2(start != -1, "loadAlternative no longer invokes createApplet on the containment item");
+    const int end = helper.indexOf(QLatin1Char(';'), start);
+    QVERIFY2(end != -1, "the createApplet invocation has no end");
+    const QString call = helper.mid(start, end - start);
+
+    static const QRegularExpression argType(QStringLiteral("\\bQ_ARG\\(([^,()]+),"));
+    QStringList types;
+    QRegularExpressionMatchIterator args = argType.globalMatch(call);
+    while (args.hasNext()) {
+        types << args.next().captured(1);
+    }
+    QVERIFY2(!types.isEmpty(), "no Q_ARG found in the createApplet invocation");
+    const QString signature = QStringLiteral("createApplet(%1)").arg(types.join(QLatin1Char(',')));
+
+    static const QRegularExpression returnType(QStringLiteral("\\bQ_RETURN_ARG\\(([^,()]+),"));
+    const QRegularExpressionMatch returned = returnType.match(call);
+    QVERIFY2(returned.hasMatch(), "no Q_RETURN_ARG found in the createApplet invocation");
+
+    const QString pinned = stripped(withoutComments(readRepoFile(QStringLiteral("tests/alternativescreateapplettest.cpp"))));
+    QVERIFY2(!pinned.isEmpty(), "alternativescreateapplettest.cpp is unreadable");
+
+    //! anchored on the lookup itself: that test's failure message repeats the signature, and a
+    //! bare search for it would let a stale message vouch for the helper
+    QVERIFY2(pinned.contains(QStringLiteral("indexOfMethod(\"%1\")").arg(signature)),
+             qPrintable(QStringLiteral("loadAlternative invokes %1, which is not the signature alternativescreateapplettest checks libplasma for").arg(signature)));
+    QVERIFY2(pinned.contains(QStringLiteral("returnMetaType().name(),\"%1\")").arg(returned.captured(1))),
+             qPrintable(QStringLiteral("loadAlternative expects %1 back, which is not the return type alternativescreateapplettest checks libplasma for").arg(returned.captured(1))));
 }
 
 QTEST_GUILESS_MAIN(SourceGuardTest)
