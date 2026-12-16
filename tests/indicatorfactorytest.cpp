@@ -16,12 +16,15 @@
 #include <KZip>
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
 
 #include <memory>
+
+#include <unistd.h>
 
 using Latte::Indicator::Factory;
 
@@ -120,12 +123,15 @@ private Q_SLOTS:
     void pluginTypeQueries();
     void metadataFileAbsolutePath_prefersJson();
     void staticMetadataValidity();
+    void commandSucceeded_reportsOnlyACleanExit_data();
+    void commandSucceeded_reportsOnlyACleanExit();
 
     //! Declared last: a successful import adds an indicator to the data tree, which
     //! would throw off discoversAndSortsCustomIndicators()'s exact count.
     void metadataAreValidRejectsUnsafeIds();
     void importRejectsTraversingPluginId();
     void importCreatesMissingIndicatorsRoot();
+    void importFailsWhenThePackageCannotBeMoved();
     void importAcceptsTarArchives();
     void importFailsCleanlyWithUnusableTmpdir();
 };
@@ -229,6 +235,35 @@ void IndicatorFactoryTest::staticMetadataValidity()
     QVERIFY(!Factory::metadataAreValid(wrongCategory));
 }
 
+void IndicatorFactoryTest::commandSucceeded_reportsOnlyACleanExit_data()
+{
+    QTest::addColumn<QString>("program");
+    QTest::addColumn<QStringList>("arguments");
+    QTest::addColumn<int>("timeoutMsecs");
+    QTest::addColumn<bool>("expected");
+
+    QTest::newRow("clean exit") << QStringLiteral("true") << QStringList() << 30000 << true;
+    QTest::newRow("non-zero exit") << QStringLiteral("false") << QStringList() << 30000 << false;
+    // An absolute path under the scratch dir, so PATH cannot make it exist.
+    QTest::newRow("never started") << (m_scratch.path() + QStringLiteral("/no-such-program")) << QStringList() << 30000 << false;
+    // sleep itself, not sh -c: killing a shell would orphan the sleep.
+    QTest::newRow("timed out") << QStringLiteral("sleep") << QStringList{QStringLiteral("30")} << 200 << false;
+}
+
+void IndicatorFactoryTest::commandSucceeded_reportsOnlyACleanExit()
+{
+    QFETCH(QString, program);
+    QFETCH(QStringList, arguments);
+    QFETCH(int, timeoutMsecs);
+    QFETCH(bool, expected);
+
+    QElapsedTimer timer;
+    timer.start();
+    QCOMPARE(Factory::commandSucceeded(program, arguments, timeoutMsecs), expected);
+    // The timed-out row must return near its timeout, not when the child ends.
+    QVERIFY2(timer.elapsed() < 10000, qPrintable(QStringLiteral("took %1 ms").arg(timer.elapsed())));
+}
+
 void IndicatorFactoryTest::metadataAreValidRejectsUnsafeIds()
 {
     // The id ends up as a directory name under the indicators tree and as the argument
@@ -295,6 +330,38 @@ void IndicatorFactoryTest::importCreatesMissingIndicatorsRoot()
     QVERIFY(!archivePath.isEmpty());
     QCOMPARE(state, Latte::ImportExport::InstalledState);
     QVERIFY(QFile::exists(fresh.path() + QStringLiteral("/latte/indicators/org.kde.latte.custom.fresh/metadata.json")));
+}
+
+void IndicatorFactoryTest::importFailsWhenThePackageCannotBeMoved()
+{
+    // mv into a read-only indicators directory exits non-zero; the import must say so.
+    if (geteuid() == 0) {
+        QSKIP("root ignores directory mode bits, so mv would succeed");
+    }
+
+    QTemporaryDir fresh;
+    QVERIFY(fresh.isValid());
+    const QString indicatorsDir = fresh.path() + QStringLiteral("/latte/indicators");
+    QVERIFY(QDir().mkpath(indicatorsDir));
+
+    const QString archivePath = writeIndicatorArchive(QStringLiteral("unmovable.indicator.latte"),
+                                                      QStringLiteral("pkg"),
+                                                      QStringLiteral("org.kde.latte.custom.unmovable"));
+    QVERIFY(!archivePath.isEmpty());
+
+    // No QVERIFY/QCOMPARE between here and the restore: an early return would leave a
+    // read-only directory the QTemporaryDir cannot delete and a stale XDG_DATA_HOME.
+    const QByteArray previousDataHome = qgetenv("XDG_DATA_HOME");
+    qputenv("XDG_DATA_HOME", fresh.path().toLocal8Bit());
+    QFile::setPermissions(indicatorsDir, QFileDevice::ReadOwner | QFileDevice::ExeOwner);
+
+    const Latte::ImportExport::State state = Factory::importIndicatorFile(archivePath);
+
+    QFile::setPermissions(indicatorsDir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    qputenv("XDG_DATA_HOME", previousDataHome);
+
+    QCOMPARE(state, Latte::ImportExport::FailedState);
+    QVERIFY(!QDir(indicatorsDir + QStringLiteral("/org.kde.latte.custom.unmovable")).exists());
 }
 
 void IndicatorFactoryTest::importAcceptsTarArchives()

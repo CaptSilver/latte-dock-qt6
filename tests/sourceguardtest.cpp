@@ -1399,14 +1399,18 @@ void SourceGuardTest::notifyrcEventsMatchTheirEmitters()
 
 void SourceGuardTest::factory_removeIndicator_reportsAFailedRemoval()
 {
-    // removeIndicator() shells out to kpackagetool6 behind a modal confirmation, so there is no
-    // headless repro. What matters is that both outcomes speak: a bare `if (exitCode == 0)` leaves
-    // the user staring at an indicator they just told the dialog to delete, with no message at all.
+    // removeIndicator() sits behind a modal confirmation and would run the real kpackagetool6, so
+    // there is no headless repro; its wiring is checked here. What commandSucceeded() returns is
+    // tested for real in indicatorfactorytest.
     const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/indicator/factory.cpp")),
                                             QStringLiteral("void Factory::removeIndicator(QString id)")));
     QVERIFY2(!s.isEmpty(), "Factory::removeIndicator() not found");
-    QVERIFY2(s.contains(QStringLiteral("if(process.exitCode()==0){showRemovedSucceed(pluginName);}else{showRemovedFailed(pluginName);}")),
+    QVERIFY2(s.contains(QStringLiteral("constboolremoved=commandSucceeded(QStringLiteral(\"kpackagetool6\"),")),
+             "the removal must go through commandSucceeded() so a missing or hung kpackagetool6 counts as failed");
+    QVERIFY2(s.contains(QStringLiteral("if(removed){showRemovedSucceed(pluginName);}else{showRemovedFailed(pluginName);}")),
              "a kpackagetool6 removal that fails must report it, not return silently");
+    QVERIFY2(!s.contains(QStringLiteral("process.exitCode()")),
+             "a bare exitCode() test reads 0 for a process still running when the wait gives up");
 }
 
 void SourceGuardTest::dialog_dropsCommentedOutAdjustGeometry()

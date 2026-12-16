@@ -12,6 +12,7 @@
 // Qt
 #include <QHash>
 #include <QObject>
+#include <QStringList>
 #include <QWidget>
 
 class KPluginMetaData;
@@ -51,6 +52,10 @@ public:
 
     //! imports an indicator compressed file
     static Latte::ImportExport::State importIndicatorFile(QString compressedFile);
+
+    //! runs a command to its end; true only when it started, exited by itself
+    //! inside the timeout and returned 0
+    static bool commandSucceeded(const QString &program, const QStringList &arguments, int timeoutMsecs = 30000);
 Q_SIGNALS:
     void indicatorChanged(const QString &indicatorId);
     void indicatorRemoved(const QString &indicatorId);

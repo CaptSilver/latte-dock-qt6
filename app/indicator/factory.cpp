@@ -294,6 +294,26 @@ QString Factory::metadataFileAbsolutePath(const QString &directoryPath)
     return QString();
 }
 
+bool Factory::commandSucceeded(const QString &program, const QStringList &arguments, int timeoutMsecs)
+{
+    QProcess process;
+    process.start(program, arguments);
+
+    if (!process.waitForFinished(timeoutMsecs)) {
+        //! never started, or still running: exitCode() cannot be trusted in either
+        //! case. A child left running is stopped here rather than by the destructor,
+        //! which would do the same and warn about it
+        if (process.state() != QProcess::NotRunning) {
+            process.kill();
+            process.waitForFinished();
+        }
+
+        return false;
+    }
+
+    return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+}
+
 Latte::ImportExport::State Factory::importIndicatorFile(QString compressedFile)
 {
     auto showNotificationError = []() {
@@ -399,11 +419,7 @@ Latte::ImportExport::State Factory::importIndicatorFile(QString compressedFile)
         //! import on a profile that never downloaded one has nowhere to move to
         QDir().mkpath(indicatorsPath);
 
-        QProcess process;
-        process.start(QStringLiteral("mv"), {packagePath, installPath});
-
-        //! exitCode() is 0 when the process never started at all
-        if (!process.waitForFinished() || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        if (!commandSucceeded(QStringLiteral("mv"), {packagePath, installPath})) {
             showNotificationError();
             return Latte::ImportExport::FailedState;
         }
@@ -452,11 +468,9 @@ void Factory::removeIndicator(QString id)
             };
 
             qDebug() << "Trying to remove indicator :: " << id;
-            QProcess process;
-            process.start(QStringLiteral("kpackagetool6"), {QStringLiteral("-r"), id, QStringLiteral("-t"), QStringLiteral("Latte/Indicator")});
-            process.waitForFinished();
+            const bool removed = commandSucceeded(QStringLiteral("kpackagetool6"), {QStringLiteral("-r"), id, QStringLiteral("-t"), QStringLiteral("Latte/Indicator")});
 
-            if (process.exitCode() == 0) {
+            if (removed) {
                 showRemovedSucceed(pluginName);
             } else {
                 showRemovedFailed(pluginName);
