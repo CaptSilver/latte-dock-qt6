@@ -79,7 +79,7 @@ QWidget *Activities::createEditor(QWidget *parent, const QStyleOptionViewItem &o
         bool inCurrentActivity = (activitydata.id == QLatin1String(Data::Layout::CURRENTACTIVITYID) && assignedActivities.contains(currentrealactivityid));
         bool ischecked = assignedActivities.contains(activitydata.id) || inCurrentActivity;
 
-        QAction *action = new QAction(activitydata.name);
+        QAction *action = new QAction(activitydata.name, menu);
         action->setData(activitydata.id);
         action->setIcon(QIcon::fromTheme(activitydata.icon));
         action->setCheckable(true);

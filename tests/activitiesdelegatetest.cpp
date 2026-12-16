@@ -26,6 +26,7 @@
 #include <QAction>
 #include <QDialogButtonBox>
 #include <QMenu>
+#include <QPointer>
 #include <QPushButton>
 #include <QStyleOptionViewItem>
 #include <QtTest>
@@ -99,6 +100,7 @@ private Q_SLOTS:
     void resetRestoresTheCurrentActivityRow();
     void resetRestoresTheAssignedActivityWhenSomeRowsAreSkipped();
     void separatorFollowsTheCurrentActivityRow();
+    void deletingTheEditorDeletesItsActivityActions();
 
 private:
     //! The three pseudo rows the layouts model always puts in front of the real
@@ -328,6 +330,44 @@ void ActivitiesDelegateTest::separatorFollowsTheCurrentActivityRow()
     QVERIFY(actions.at(3)->isSeparator());
     QCOMPARE(actions.at(4)->data().toString(), QStringLiteral("act-A"));
     QCOMPARE(actions.at(5)->data().toString(), QStringLiteral("act-B"));
+}
+
+//! The view deletes the editor when the cell closes. The activity actions have
+//! to go with it: addAction() does not hand them to the menu, so they only die
+//! with the editor if the delegate gave them an owner.
+void ActivitiesDelegateTest::deletingTheEditorDeletesItsActivityActions()
+{
+    FakeLayoutsModel model;
+    fillModel(model);
+    model.assignedActivities = QStringList{QStringLiteral("act-B")};
+
+    Settings::Layout::Delegate::Activities delegate(nullptr);
+
+    QWidget parent;
+    QStyleOptionViewItem option;
+    option.rect = QRect(0, 0, 200, 24);
+
+    QPushButton *button = qobject_cast<QPushButton *>(delegate.createEditor(&parent, option, model.index(0, 0)));
+    QVERIFY(button);
+    QVERIFY(button->menu());
+
+    QList<QPointer<QAction>> activityActions;
+
+    const auto actions = button->menu()->actions();
+    for (QAction *action : actions) {
+        if (action->isCheckable()) {
+            activityActions << QPointer<QAction>(action);
+        }
+    }
+
+    //! three pseudo rows and two real activities
+    QCOMPARE(activityActions.count(), 5);
+
+    delete button;
+
+    for (const QPointer<QAction> &action : activityActions) {
+        QVERIFY2(action.isNull(), "An activity action outlived the editor it was built for.");
+    }
 }
 
 QTEST_MAIN(ActivitiesDelegateTest)
