@@ -13,10 +13,14 @@
 # class without a live Wayland session.
 #
 # One class of file is skipped (and reported) because a standalone engine can't
-# judge it; it is instead covered by qml_load_gate.sh, which runs the real dock:
-#   * files importing org.kde.latte.private.app — that module is registered in
-#     the latte-dock binary (lattecorona.cpp), so it only exists inside the
-#     running app, never in qmltestrunner. These all load at startup anyway.
+# judge it: files importing org.kde.latte.private.app. That module is registered in
+# the latte-dock binary (lattecorona.cpp), so it only exists inside the running app,
+# never in qmltestrunner, and nothing here compiles those files. What looks at them:
+#   * layouts/LayoutsContainer.qml is loaded by tests/qml/tst_layoutscontainer_*.qml
+#     through the stand-in module in tests/qml/org/kde/latte/private/app.
+#   * the containment's main.qml and colorizer/Manager.qml load when the dock starts,
+#     so qml_load_gate.sh sees them; that script is run by hand, not by ctest.
+#   * CanvasConfiguration.qml loads only in edit mode and has no check at all.
 #
 # Usage:
 #   ctest -R qmlloadcompile
@@ -68,7 +72,7 @@ for f in "${ALL[@]}"; do
     if grep -q 'org.kde.latte.private.app' "$f"; then skipped_app=$((skipped_app+1)); continue; fi
     FILES+=("$f")
 done
-echo "skipped $skipped_app app-module-dependent files (covered by qml_load_gate.sh)"
+echo "skipped $skipped_app files that import org.kde.latte.private.app: not compile-checked here (see the header)"
 
 if [ "${#FILES[@]}" -eq 0 ]; then echo "nothing left to compile"; exit 2; fi
 

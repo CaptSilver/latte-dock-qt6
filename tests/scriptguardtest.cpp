@@ -126,6 +126,11 @@ private Q_SLOTS:
     void vulkanIcd_failsLoudlyWithNoManifest();
     void renderGateScenes_pinTheirFontSize();
     void dockCtl_refusesTheRealSessionBus();
+    void loadGate_refusesToStartTheDockOutsideANestedSession();
+    void loadGate_startsNoDockInTheCallersSession();
+    void loadGate_judgesTheRun_data();
+    void loadGate_judgesTheRun();
+    void loadCompile_reportsItsSkippedFilesAsUnchecked();
     void sandboxHome_overridesInheritedXdgPaths();
     void nestedKwinCallers_doNotSeedAHomeOfTheirOwn();
     void nestedKwinLauncher_doesNotForceTheVulkanRhi();
@@ -634,6 +639,185 @@ void ScriptGuardTest::nestedKwinCallers_doNotSeedAHomeOfTheirOwn()
     // what left the XDG variables pointing at the real config in the first place.
     verifyOnlyOwnerHas(QStringLiteral("seed_sandbox_home"), QStringLiteral("tests/lib/nested_kwin.sh"));
     verifyOnlyOwnerHas(QStringLiteral("export HOME="), QStringLiteral("tests/lib/nested_kwin.sh"));
+}
+
+struct GateRun {
+    int exitCode = -1;
+    QString out;
+    bool dockRan = false;
+    bool launcherRan = false;
+};
+
+//! Runs tests/manual/qml_load_gate.sh with a fake `latte-dock` first on PATH. The fake is chosen
+//! by FAKE_DOCK_MODE and records that it started. A fake `dbus-run-session` that only records
+//! itself and exits 7 stands in for the compositor, so the plain invocation never starts one.
+//! The caller's display and bus are removed so a test bug that lets a real dock through still has
+//! nothing to reach.
+static GateRun runLoadGate(const QString &tmp, const QStringList &args, bool nested, const QString &mode)
+{
+    GateRun run;
+    const QString bin = tmp + QStringLiteral("/bin");
+    if (!QDir().mkpath(bin)) {
+        run.out = QStringLiteral("could not create the fake tool directory");
+        return run;
+    }
+
+    const QString dock = writeExecutable(bin, QStringLiteral("latte-dock"), QStringLiteral(
+        "#!/bin/bash\n"
+        "touch \"$FAKE_DOCK_RAN\"\n"
+        "log=\"\"\n"
+        "while [ $# -gt 0 ]; do [ \"$1\" = --log-file ] && log=\"$2\"; shift; done\n"
+        "case \"$FAKE_DOCK_MODE\" in\n"
+        "    crash)    echo 'LATTE-DBG started' > \"$log\"; exit 139;;\n"
+        "    exits)    echo 'LATTE-DBG started' > \"$log\"; exit 0;;\n"
+        "    missing)  exit 127;;\n"
+        "    nolog)    exec sleep 30;;\n"
+        "    emptylog) : > \"$log\"; exec sleep 30;;\n"
+        "    qmlerror) echo 'LATTE-DBG file:///x/main.qml:3 Foo is not a type' > \"$log\"; exec sleep 30;;\n"
+        "    healthy)  echo 'LATTE-DBG started' > \"$log\"; exec sleep 30;;\n"
+        "esac\n"));
+    const QString launcher = writeExecutable(bin, QStringLiteral("dbus-run-session"), QStringLiteral(
+        "#!/bin/bash\ntouch \"$FAKE_LAUNCHER_RAN\"\nexit 7\n"));
+    if (dock.isEmpty() || launcher.isEmpty() || !QFileInfo(dock).isExecutable() || !QFileInfo(launcher).isExecutable()) {
+        run.out = QStringLiteral("could not write the fake tools");
+        return run;
+    }
+    seedIcd(tmp, QStringLiteral("lvp_icd.json"));
+
+    const QString dockMarker = tmp + QStringLiteral("/dock-ran");
+    const QString launcherMarker = tmp + QStringLiteral("/launcher-ran");
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("PATH"), bin + QLatin1Char(':') + env.value(QStringLiteral("PATH")));
+    env.insert(QStringLiteral("FAKE_DOCK_RAN"), dockMarker);
+    env.insert(QStringLiteral("FAKE_LAUNCHER_RAN"), launcherMarker);
+    env.insert(QStringLiteral("FAKE_DOCK_MODE"), mode);
+    env.insert(QStringLiteral("LATTE_GATE_SECONDS"), QStringLiteral("1"));
+    env.insert(QStringLiteral("VULKAN_ICD_DIR"), tmp);
+    env.insert(QStringLiteral("TMPDIR"), tmp);
+    env.insert(QStringLiteral("DBUS_SESSION_BUS_ADDRESS"), QStringLiteral("unix:path=/nonexistent"));
+    env.remove(QStringLiteral("DISPLAY"));
+    env.remove(QStringLiteral("WAYLAND_DISPLAY"));
+    if (nested) {
+        env.insert(QStringLiteral("LATTE_NESTED_SESSION"), QStringLiteral("1"));
+    } else {
+        env.remove(QStringLiteral("LATTE_NESTED_SESSION"));
+    }
+
+    QProcess p;
+    p.setProcessEnvironment(env);
+    p.setWorkingDirectory(tmp);
+    p.setProcessChannelMode(QProcess::MergedChannels);
+    p.start(QStringLiteral("bash"), QStringList{repoPath(QStringLiteral("tests/manual/qml_load_gate.sh"))} + args);
+    if (!p.waitForFinished(60000)) {
+        p.kill();
+        p.waitForFinished();
+        run.out = QStringLiteral("qml_load_gate.sh did not terminate");
+        return run;
+    }
+    run.exitCode = p.exitCode();
+    run.out = QString::fromUtf8(p.readAll());
+    run.dockRan = QFileInfo::exists(dockMarker);
+    run.launcherRan = QFileInfo::exists(launcherMarker);
+    return run;
+}
+
+void ScriptGuardTest::loadGate_refusesToStartTheDockOutsideANestedSession()
+{
+    // The half of the gate that starts the dock must not run on the caller's own desktop: a dock
+    // there is the developer's dock, and its lock file is the live one.
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+
+    const GateRun run = runLoadGate(tmp.path(), {QStringLiteral("--in-session"), tmp.path() + QStringLiteral("/gate.log")},
+                                    false, QStringLiteral("exits"));
+
+    QVERIFY2(run.exitCode != 0, qPrintable(run.out));
+    QVERIFY2(run.out.contains(QStringLiteral("LATTE_NESTED_SESSION")), qPrintable(run.out));
+    QVERIFY2(!run.dockRan, "latte-dock was started outside a nested session");
+}
+
+void ScriptGuardTest::loadGate_startsNoDockInTheCallersSession()
+{
+    // What a maintainer types. The dock may only start inside the session the launcher makes, so
+    // with the launcher faked out nothing may start, and the launcher's status is the answer.
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+
+    const GateRun run = runLoadGate(tmp.path(), {tmp.path() + QStringLiteral("/gate.log")}, false, QStringLiteral("exits"));
+
+    QVERIFY2(!run.dockRan, qPrintable(QStringLiteral("latte-dock started in the caller's session: %1").arg(run.out)));
+    QVERIFY2(run.launcherRan, qPrintable(QStringLiteral("the gate never went through launch_nested_kwin: %1").arg(run.out)));
+    QVERIFY2(run.exitCode == 7, qPrintable(QStringLiteral("exit code %1: %2").arg(run.exitCode).arg(run.out)));
+}
+
+void ScriptGuardTest::loadGate_judgesTheRun_data()
+{
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<bool>("expectPass");
+
+    QTest::newRow("the dock crashes") << QStringLiteral("crash") << false;
+    QTest::newRow("the dock exits cleanly at once") << QStringLiteral("exits") << false;
+    QTest::newRow("the dock binary is missing") << QStringLiteral("missing") << false;
+    QTest::newRow("the dock never writes a log") << QStringLiteral("nolog") << false;
+    QTest::newRow("the dock writes an empty log") << QStringLiteral("emptylog") << false;
+    QTest::newRow("the log names a QML load error") << QStringLiteral("qmlerror") << false;
+    QTest::newRow("the dock runs clean until stopped") << QStringLiteral("healthy") << true;
+}
+
+void ScriptGuardTest::loadGate_judgesTheRun()
+{
+    // A dock that dies, never logs, or logs a load error must not pass; only one that survives
+    // the whole run with a log free of the signatures may.
+    QFETCH(QString, mode);
+    QFETCH(bool, expectPass);
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+
+    const GateRun run = runLoadGate(tmp.path(), {QStringLiteral("--in-session"), tmp.path() + QStringLiteral("/gate.log")},
+                                    true, mode);
+
+    if (expectPass) {
+        QVERIFY2(run.exitCode == 0, qPrintable(run.out));
+        QVERIFY2(run.out.contains(QStringLiteral("QML LOAD GATE: PASS")), qPrintable(run.out));
+    } else {
+        QVERIFY2(run.exitCode != 0, qPrintable(run.out));
+        QVERIFY2(run.out.contains(QStringLiteral("QML LOAD GATE: FAIL")), qPrintable(run.out));
+        QVERIFY2(!run.out.contains(QStringLiteral("QML LOAD GATE: PASS")), qPrintable(run.out));
+    }
+}
+
+void ScriptGuardTest::loadCompile_reportsItsSkippedFilesAsUnchecked()
+{
+    // The files qml_load_compile.sh cannot judge are not all seen by the hand-run gate, so the
+    // run-time message must not claim they are covered.
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+
+    const QString shell = tmp.path() + QStringLiteral("/usr/share/plasma/shells/org.kde.latte.shell");
+    QVERIFY(QDir().mkpath(shell));
+    QVERIFY(!writeExecutable(shell, QStringLiteral("Skipped.qml"), QStringLiteral("import org.kde.latte.private.app 0.1 as LatteApp\n")).isEmpty());
+    QVERIFY(!writeExecutable(shell, QStringLiteral("Kept.qml"), QStringLiteral("import QtQuick\n")).isEmpty());
+
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("STAGE"), tmp.path());
+    env.insert(QStringLiteral("QMLTESTRUNNER"), QStringLiteral("/bin/true"));
+    env.insert(QStringLiteral("TMPDIR"), tmp.path());
+
+    QProcess p;
+    p.setProcessEnvironment(env);
+    p.setProcessChannelMode(QProcess::MergedChannels);
+    p.start(QStringLiteral("bash"), {repoPath(QStringLiteral("tests/manual/qml_load_compile.sh"))});
+    QVERIFY2(p.waitForFinished(60000), "qml_load_compile.sh did not terminate");
+    const QString out = QString::fromUtf8(p.readAll());
+
+    QVERIFY2(p.exitCode() == 0, qPrintable(out));
+    QVERIFY2(out.contains(QStringLiteral("skipped 1 ")), qPrintable(out));
+    QVERIFY2(out.contains(QStringLiteral("not compile-checked")), qPrintable(out));
+    QVERIFY2(!out.contains(QStringLiteral("covered by")), qPrintable(out));
+
+    QVERIFY2(!readFile(repoPath(QStringLiteral("tests/manual/qml_load_compile.sh"))).contains(QStringLiteral("covered by qml_load_gate.sh")),
+             "the header still says the skipped files are covered by the gate");
 }
 
 void ScriptGuardTest::dockCtl_refusesTheRealSessionBus()
