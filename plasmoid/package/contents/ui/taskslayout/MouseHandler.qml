@@ -75,15 +75,16 @@ Item {
         }
 
         function isDroppingOnlyLaunchers(event) {
-            if (event.mimeData.hasUrls || (event.mimeData.formats.indexOf("text/x-plasmoidservicename") !== 0)) {
-                var onlyLaunchers = event.mimeData.urls.every(function (item) {
-                    return backend.isApplication(item)
-                });
-
-                return onlyLaunchers;
+            // every() over an empty list is true, so a drag without urls (plain
+            // text) has to be rejected before it.
+            var urls = event.mimeData.urls;
+            if (!urls || urls.length === 0) {
+                return false;
             }
 
-            return false;
+            return urls.every(function (item) {
+                return backend.isApplication(item)
+            });
         }
 
         function isMovingTask(event) {

@@ -59,15 +59,16 @@ DragDrop.DropArea {
             return
         }
 
-        if (event.mimeData.hasUrls || (event.mimeData.formats.indexOf("text/x-plasmoidservicename") !== 0)) {
-            var onlyLaunchers = event.mimeData.urls.every(function (item) {
-                return latteView.extendedInterface.isApplication(item);
-            });
-
-            return onlyLaunchers;
+        // every() over an empty list is true, so a drag without urls (plain
+        // text) has to be rejected before it.
+        var urls = event.mimeData.urls;
+        if (!urls || urls.length === 0) {
+            return false;
         }
 
-        return false;
+        return urls.every(function (item) {
+            return latteView.extendedInterface.isApplication(item);
+        });
     }
 
     //! Give the time when an applet is dropped to be positioned properly

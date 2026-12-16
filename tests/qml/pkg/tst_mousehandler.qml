@@ -203,6 +203,20 @@ TestCase {
         })));
     }
 
+    // A drag that carries no urls (plain text, an empty format list) is not a
+    // launcher drop: every() over an empty list is true, so the classifier has to
+    // reject the empty case itself and never ask the backend anything.
+    function test_isDroppingOnlyLaunchers_rejectsDragWithoutUrls() {
+        const m = make();
+        const dh = dropHandlerOf(m);
+
+        backend.asked = [];
+        backend.isAppAnswer = true;
+        verify(!dh.isDroppingOnlyLaunchers(mockEvent({ hasUrls: false, formats: ["text/plain"] })));
+        verify(!dh.isDroppingOnlyLaunchers(mockEvent({ hasUrls: false, formats: [] })));
+        compare(backend.asked.length, 0);
+    }
+
     // clearDroppingFlags zeroes the four inDropping* flags. Seed them via the
     // public read-only aliases' backing (set on the DropArea) then clear.
     function test_clearDroppingFlags() {

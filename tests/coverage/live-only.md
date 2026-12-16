@@ -91,3 +91,7 @@ curation/expansion instead of gaming a headless test.
   `hasOrphanedParentAppletOfSubContainment`, `hasOrphanedSubContainments`) — the active
   path walks live `Plasma::Containment`/`Plasma::Applet` objects from a running Corona.
   No headless test can construct these; exercised only under live capture.
+
+## Added with the drag-without-urls fix
+
+- containment/package/contents/ui/DragDropArea.qml::onDragEnter / onDragMove / onDrop — arrow-function handlers, NOT instrumented by the coverage tool (no Cov.tick injected), so they earn no counted unit; their bodies dereference a real DeclarativeDragDropEvent (mimeData, accept/ignore, drop position) and call latteView.mimeContainsPlasmoid on a live view. Only the pure isDroppingOnlyLaunchers helper they call is tested (tst_dragdroparea.qml).
