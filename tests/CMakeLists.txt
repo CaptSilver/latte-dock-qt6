@@ -806,6 +806,25 @@ target_include_directories(indicatorfactorytest PRIVATE
     ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/app/indicator ${CMAKE_BINARY_DIR}/app)
 set_tests_properties(indicatorfactorytest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# Drives the settings window's indicator page cache with a real Factory over a temp
+# XDG tree and real QmlObjectLoader pages, through the prebuilt application objects.
+# QML_DISABLE_DISK_CACHE keeps a same-second rewrite of config.qml from being answered
+# by an on-disk compiled unit.
+ecm_add_test(indicatoruimanagertest.cpp
+    TEST_NAME indicatoruimanagertest
+    LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::DBus Qt6::Network
+        Plasma::Activities KF6::Archive KF6::CoreAddons KF6::Crash KF6::DBusAddons
+        KF6::ConfigQml KF6::ConfigCore KF6::GuiAddons KF6::GlobalAccel KF6::I18n
+        KF6::IconThemes KF6::IconWidgets KF6::KIOWidgets KF6::Notifications
+        KF6::NewStuffWidgets KF6::WidgetsAddons Plasma::Plasma KF6::Svg KF6::Package Plasma::PlasmaQuick
+        Plasma::KWaylandClient LayerShellQt::Interface KF6::XmlGui KF6::WindowSystem
+        KF6::Service Wayland::Client
+)
+target_link_libraries(indicatoruimanagertest lattedock-objs)
+target_include_directories(indicatoruimanagertest PRIVATE
+    ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/app/view/settings ${CMAKE_BINARY_DIR}/app)
+set_tests_properties(indicatoruimanagertest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QML_DISABLE_DISK_CACHE=1")
+
 # lastactivewindow.cpp's header pulls in the tracker graph and its .cpp includes
 # view/view.h -> the full Corona object graph, so the prebuilt-objects trick links
 # the real compiled wm/tracker/*.cpp.o (minus main.cpp) and drives the real
@@ -1180,7 +1199,7 @@ if(LATTE_COVERAGE)
         addviewdecisiontest viewcontainertransitiontest activitysetalgebratest qmlinvoketest itemhittest
         settingsnameutilstest iconsourceclassifiertest windowtrackingpredicatestest extraviewhintstest
         positionergeometrytest storagevalidatortest backgroundimageinfotest
-        windowgeometrypredicatestest indicatorfactorytest panelshadowstest
+        windowgeometrypredicatestest indicatorfactorytest indicatoruimanagertest panelshadowstest
         screengeometrycalculatortest coronahelperstest startuplayoutplannertest
         validviewsmapbuildertest viewsyncplantest viewedgestest
         # GLOB-behavioral tests link the (now instrumented) app objects; listing them

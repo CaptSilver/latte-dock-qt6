@@ -17,6 +17,7 @@
 // Qt
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QQmlEngine>
 #include <QTimer>
 
 // KDE
@@ -28,10 +29,20 @@ namespace ViewPart {
 namespace Config {
 
 IndicatorUiManager::IndicatorUiManager(ViewPart::PrimaryConfigView *parent)
+    : IndicatorUiManager(parent->corona() ? parent->corona()->indicatorFactory() : nullptr, parent)
+{
+}
+
+IndicatorUiManager::IndicatorUiManager(Latte::Indicator::Factory *factory, QObject *parent)
     : QObject(parent),
-      m_primary(parent)
+      m_factory(factory)
 {
     qmlRegisterAnonymousType<Latte::ViewPart::Config::IndicatorUiManager>("latte-dock", 1);
+
+    if (m_factory) {
+        connect(m_factory, &Latte::Indicator::Factory::indicatorChanged, this, &IndicatorUiManager::onIndicatorChanged);
+        connect(m_factory, &Latte::Indicator::Factory::indicatorRemoved, this, &IndicatorUiManager::onIndicatorRemoved);
+    }
 }
 
 IndicatorUiManager::~IndicatorUiManager()
@@ -53,6 +64,52 @@ int IndicatorUiManager::index(const QString &type)
     }
 
     return -1;
+}
+
+void IndicatorUiManager::onIndicatorChanged(const QString &type)
+{
+    //! the page may be the one on screen, and only the next request runs the QML that
+    //! swaps pages, so it is replaced then instead of deleted here
+    const int i = index(type);
+
+    if (i > -1) {
+        m_uidata[i].stale = true;
+    }
+}
+
+void IndicatorUiManager::onIndicatorRemoved(const QString &type)
+{
+    //! the factory reports a removal a second late and also after an update, when the
+    //! id is registered again and its page is about to be rebuilt
+    if (m_factory && !m_factory->pluginExists(type)) {
+        dropUi(type);
+    }
+}
+
+void IndicatorUiManager::dropUi(const QString &type)
+{
+    const int i = index(type);
+
+    if (i < 0) {
+        return;
+    }
+
+    QPointer<Latte::QmlObjectLoader> loader = m_uidata.takeAt(i).ui;
+
+    if (loader) {
+        //! the engine answers a load by url from its component cache, so a page rebuilt from an
+        //! edited file would still come from the old one. trimComponentCache() only drops
+        //! property metadata and left the stale page in place; clearing drops the cached
+        //! components, except those a live object still uses, so other docks keep theirs.
+        //! The page goes first because a component in use survives the clear. The loader can
+        //! hold the last reference on the engine, hence the guard.
+        QPointer<QQmlEngine> engine = loader->engine();
+        delete loader;
+
+        if (engine) {
+            engine->clearComponentCache();
+        }
+    }
 }
 
 void IndicatorUiManager::setParentItem(QQuickItem *parentItem)
@@ -88,15 +145,26 @@ void IndicatorUiManager::showNextIndicator()
 
 void IndicatorUiManager::ui(const QString &type, Latte::View *view)
 {
-    if (!m_parentItem) {
+    showUi(type, view->indicator(), [view](const QString &t) {
+        return view->indicator()->index(t);
+    });
+}
+
+void IndicatorUiManager::showUi(const QString &type, QObject *indicator, const std::function<int(const QString &)> &typeOrder)
+{
+    if (!m_parentItem || !m_factory) {
         return;
     }
 
     int typeIndex = index(type);
 
+    if (typeIndex > -1 && m_uidata[typeIndex].stale) {
+        dropUi(type);
+        typeIndex = -1;
+    }
+
     if (typeIndex > -1 && m_uidata[typeIndex].ui) {
-        m_uidata[typeIndex].ui->rootContext()->setContextProperty(QStringLiteral("indicator"), view->indicator());
-        m_uidata[typeIndex].view = view;
+        m_uidata[typeIndex].ui->rootContext()->setContextProperty(QStringLiteral("indicator"), indicator);
 
         //! config ui has already been created and can be provided again
         QQuickItem *qmlItem = qobject_cast<QQuickItem*>(m_uidata[typeIndex].ui->rootObject());
@@ -108,7 +176,7 @@ void IndicatorUiManager::ui(const QString &type, Latte::View *view)
     }
 
     //! type needs to be created again
-    KPluginMetaData metadata = m_primary->corona()->indicatorFactory()->metadata(type);
+    KPluginMetaData metadata = m_factory->metadata(type);
 
     if (metadata.isValid()) {
         QString uiPath = metadata.value(QStringLiteral("X-Latte-ConfigUi"));
@@ -119,11 +187,10 @@ void IndicatorUiManager::ui(const QString &type, Latte::View *view)
             uidata.ui = new QmlObjectLoader(this);
             uidata.pluginPath = QFileInfo(metadata.fileName()).absolutePath();
             uidata.type = type;
-            uidata.view = view;
 
             uidata.ui->setTranslationDomain(QStringLiteral("latte_indicator_") + metadata.pluginId());
             uidata.ui->rootContext()->setContextProperty(QStringLiteral("dialog"), m_parentItem);
-            uidata.ui->rootContext()->setContextProperty(QStringLiteral("indicator"), view->indicator());
+            uidata.ui->rootContext()->setContextProperty(QStringLiteral("indicator"), indicator);
             uiPath = uidata.pluginPath + QStringLiteral("/package/") + uiPath;
 
             if (!uidata.ui->load(QUrl::fromLocalFile(uiPath))) {
@@ -131,11 +198,11 @@ void IndicatorUiManager::ui(const QString &type, Latte::View *view)
                 return;
             }
 
-            int newTypeIndex = view->indicator()->index(type);
+            int newTypeIndex = typeOrder(type);
             int newPos = -1;
 
             for (int i=0; i<m_uidata.count(); ++i) {
-                int oldTypeIndex = view->indicator()->index(m_uidata[i].type);
+                int oldTypeIndex = typeOrder(m_uidata[i].type);
 
                 if (oldTypeIndex > newTypeIndex) {
                     newPos = i;
@@ -177,7 +244,7 @@ void IndicatorUiManager::addIndicator()
 
     connect(fileDialog, &QFileDialog::fileSelected, this, [&](const QString & file) {
         qDebug() << "Trying to import indicator file ::: " << file;
-        m_primary->corona()->indicatorFactory()->importIndicatorFile(file);
+        Latte::Indicator::Factory::importIndicatorFile(file);
     });
 
     fileDialog->open();
@@ -187,16 +254,20 @@ void IndicatorUiManager::downloadIndicator()
 {
     //! call asynchronously in order to not crash when view settings window
     //! loses focus and it closes
-    QTimer::singleShot(0, [this]() {
-        m_primary->corona()->indicatorFactory()->downloadIndicator();
+    QTimer::singleShot(0, [factory = m_factory]() {
+        if (factory) {
+            factory->downloadIndicator();
+        }
     });
 }
 
 void IndicatorUiManager::removeIndicator(QString pluginId)
 {    //! call asynchronously in order to not crash when view settings window
     //! loses focus and it closes
-    QTimer::singleShot(0, [this, pluginId]() {
-        m_primary->corona()->indicatorFactory()->removeIndicator(pluginId);
+    QTimer::singleShot(0, [factory = m_factory, pluginId]() {
+        if (factory) {
+            factory->removeIndicator(pluginId);
+        }
     });
 }
 

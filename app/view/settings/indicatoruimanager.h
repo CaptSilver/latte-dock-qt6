@@ -7,6 +7,8 @@
 #define INDICATORUIMANAGER_H
 
 //Qt
+#include <functional>
+
 #include <QList>
 #include <QObject>
 #include <QQuickItem>
@@ -18,6 +20,12 @@ Q_MOC_INCLUDE("view/view.h")
 namespace Latte {
 class QmlObjectLoader;
 class View;
+}
+
+namespace Latte {
+namespace Indicator {
+class Factory;
+}
 }
 
 namespace Latte {
@@ -34,9 +42,8 @@ struct IndicatorUiData
 {
     QString type;
     QString pluginPath;
-    QString name;
-    QPointer<Latte::View> view;
     QPointer<Latte::QmlObjectLoader> ui;
+    bool stale{false};
 };
 
 class IndicatorUiManager : public QObject
@@ -45,7 +52,13 @@ class IndicatorUiManager : public QObject
 
 public:
     IndicatorUiManager(ViewPart::PrimaryConfigView *parent);
+    IndicatorUiManager(Latte::Indicator::Factory *factory, QObject *parent = nullptr);
     ~IndicatorUiManager() override;
+
+    //! ui() without the Latte::View: the settings window cannot be built without a real
+    //! containment, so this is what a test drives. 'indicator' is what the page sees as its
+    //! 'indicator' context property, 'typeOrder' is a type's position among the indicator tabs.
+    void showUi(const QString &type, QObject *indicator, const std::function<int(const QString &)> &typeOrder);
 
 public Q_SLOTS:
     Q_INVOKABLE void addIndicator();
@@ -58,12 +71,16 @@ public Q_SLOTS:
 private:
     bool contains(const QString &type);
 
+    void onIndicatorChanged(const QString &type);
+    void onIndicatorRemoved(const QString &type);
+    void dropUi(const QString &type);
+
     void hideAllUi();
     void showNextIndicator();
 
 private:
     QQuickItem *m_parentItem{nullptr};
-    PrimaryConfigView *m_primary{nullptr};
+    QPointer<Latte::Indicator::Factory> m_factory;
 
     QList<IndicatorUiData> m_uidata;
 
