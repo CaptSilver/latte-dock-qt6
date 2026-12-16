@@ -11,7 +11,9 @@
 // trick layoutsmodeltest/viewsmodeltest use), so we construct one, take its
 // real layoutsManager(), and drive the surface that needs no live shell: the
 // object accessors, the memory-usage round-trip, iconForLayout()'s user-icon /
-// background-file / empty branches, moveView()'s argument guards, and the
+// background-file / empty branches, the package canvas images that
+// iconForLayout(), GenericLayout::background() and the colours model point at,
+// moveView()'s argument guards, and the
 // empty-state delegations to the Synchronizer. The private startup/cleanup
 // helpers and the settings/about dialogs only run against a live dock and are
 // left to the live capture.
@@ -23,13 +25,28 @@
 #include "../app/layout/abstractlayout.h"
 #include "../app/data/layoutdata.h"
 #include "../app/data/layouticondata.h"
+#include "../app/layout/centrallayout.h"
+#include "../app/package/lattepackage.h"
+#include "../app/settings/detailsdialog/colorsmodel.h"
 #include "../app/settings/universalsettings.h"
 
 #include <QFile>
+#include <QFileInfo>
+#include <QStandardPaths>
 #include <QStringList>
 #include <QtTest>
 
+#include <KPackage/Package>
+
 using namespace Latte;
+
+//! where the staged package really keeps a canvas image, found without KPackage
+static QString stagedCanvasImage(const QString &fileName)
+{
+    return QFileInfo(QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+                                            QStringLiteral("plasma/shells/org.kde.latte.shell/contents/images/canvas/") + fileName))
+        .canonicalFilePath();
+}
 
 class LayoutsManagerTest : public QObject
 {
@@ -46,6 +63,10 @@ private Q_SLOTS:
     void iconForLayoutIsEmptyWhenBackgroundMissing();
     void iconForLayoutByNameMatchesEmptyLayout();
     void iconForLayoutPatternBackgroundBranch();
+    void iconForLayoutColorBranchFindsThePackageImage();
+    void layoutBackgroundPointsIntoThePackage();
+    void colorsModelBuiltFromTheCoronaPointsIntoThePackage();
+    void canvasImagesPathHoldsTheShippedImages();
     void moveViewIgnoresInvalidArguments();
     void delegationsAreEmptyWithoutLoadedLayouts();
     void viewTemplateNamesAndIdsAlign();
@@ -152,15 +173,79 @@ void LayoutsManagerTest::iconForLayoutByNameMatchesEmptyLayout()
 void LayoutsManagerTest::iconForLayoutPatternBackgroundBranch()
 {
     // A pattern-style layout with no explicit background takes the
-    // "defaultcustomprint.jpg" package-image branch. Whether that asset ships
-    // decides background-file vs empty, but either way the branch executes and
-    // the result stays internally consistent.
+    // "defaultcustomprint.jpg" package-image branch, which must land on the
+    // image the shell package ships.
+    const QString expected = stagedCanvasImage(QStringLiteral("defaultcustomprint.jpg"));
+    QVERIFY(!expected.isEmpty());
+
     Data::Layout layout;
     layout.backgroundStyle = Layout::PatternBackgroundStyle;
 
     Data::LayoutIcon icon = m_manager->iconForLayout(layout);
 
-    QVERIFY(icon.isEmpty() || (icon.isBackgroundFile && !icon.name.isEmpty()));
+    QVERIFY(icon.isBackgroundFile);
+    QCOMPARE(QFileInfo(icon.name).canonicalFilePath(), expected);
+}
+
+void LayoutsManagerTest::iconForLayoutColorBranchFindsThePackageImage()
+{
+    const QString expected = stagedCanvasImage(QStringLiteral("blueprint.jpg"));
+    QVERIFY(!expected.isEmpty());
+
+    Data::Layout layout;
+    layout.color = QStringLiteral("blue");
+
+    Data::LayoutIcon icon = m_manager->iconForLayout(layout);
+
+    QVERIFY(icon.isBackgroundFile);
+    QCOMPARE(QFileInfo(icon.name).canonicalFilePath(), expected);
+}
+
+void LayoutsManagerTest::layoutBackgroundPointsIntoThePackage()
+{
+    const QString blue = stagedCanvasImage(QStringLiteral("blueprint.jpg"));
+    const QString pattern = stagedCanvasImage(QStringLiteral("defaultcustomprint.jpg"));
+    QVERIFY(!blue.isEmpty());
+    QVERIFY(!pattern.isEmpty());
+
+    // the colour default is applied while loading an existing file, so the file has to exist
+    const QString file = m_sandbox.configHome() + QStringLiteral("/background.layout.latte");
+    QFile created(file);
+    QVERIFY(created.open(QIODevice::WriteOnly));
+    created.close();
+
+    CentralLayout layout(nullptr, file, QStringLiteral("background"));
+    layout.setCorona(m_corona);
+    QCOMPARE(layout.color(), QStringLiteral("blue"));
+
+    QCOMPARE(QFileInfo(layout.background()).canonicalFilePath(), blue);
+
+    layout.setBackgroundStyle(Layout::PatternBackgroundStyle);
+    QCOMPARE(QFileInfo(layout.background()).canonicalFilePath(), pattern);
+}
+
+void LayoutsManagerTest::colorsModelBuiltFromTheCoronaPointsIntoThePackage()
+{
+    const QString expected = stagedCanvasImage(QStringLiteral("blueprint.jpg"));
+    QVERIFY(!expected.isEmpty());
+
+    Settings::Model::Colors colors(nullptr, m_corona);
+
+    QCOMPARE(QFileInfo(colors.colorPath(QStringLiteral("blue"))).canonicalFilePath(), expected);
+}
+
+void LayoutsManagerTest::canvasImagesPathHoldsTheShippedImages()
+{
+    const QString dir = Latte::Package::canvasImagesPath(m_corona->kPackage());
+
+    QVERIFY(dir.endsWith(QLatin1Char('/')));
+    QVERIFY(!dir.contains(QLatin1String("..")));
+    QVERIFY(QFileInfo::exists(dir + QStringLiteral("blueprint.jpg")));
+    QVERIFY(QFileInfo::exists(dir + QStringLiteral("defaultcustomprint.jpg")));
+
+    // a package that resolved to nothing must stay empty, never "/"
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("has no canvas image directory")));
+    QVERIFY(Latte::Package::canvasImagesPath(KPackage::Package()).isEmpty());
 }
 
 void LayoutsManagerTest::moveViewIgnoresInvalidArguments()

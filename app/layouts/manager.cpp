@@ -17,6 +17,7 @@
 #include "../layout/abstractlayout.h"
 #include "../layout/centrallayout.h"
 #include "../layouts/storage.h"
+#include "../package/lattepackage.h"
 #include "../settings/universalsettings.h"
 #include "../templates/templatesmanager.h"
 #include "../tools/commontools.h"
@@ -202,7 +203,7 @@ Latte::Data::LayoutIcon Manager::iconForLayout(const Data::Layout &layout) const
 
     //! fallback icon: background image
     if (_icon.isEmpty()) {
-        QString colorPath = m_corona->kPackage().path() + QStringLiteral("../../shells/org.kde.latte.shell/contents/images/canvas/");
+        QString colorPath = Latte::Package::canvasImagesPath(m_corona->kPackage());
 
         if (layout.backgroundStyle == Layout::PatternBackgroundStyle && layout.background.isEmpty()) {
             colorPath += QStringLiteral("defaultcustomprint.jpg");

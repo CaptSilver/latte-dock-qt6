@@ -16,6 +16,9 @@
 
 namespace Latte {
 
+//! one key for the definition and its lookup so they cannot drift apart
+static const QByteArray CANVASIMAGES = QByteArrayLiteral("canvasimages");
+
 Package::Package(QObject *parent, const QVariantList &args)
     : KPackage::PackageStructure(parent, args)
 {
@@ -41,6 +44,7 @@ void Package::initPackage(KPackage::Package *package)
     package->addFileDefinition(QByteArrayLiteral("splitter"), QStringLiteral("images/splitter.svgz"));
     package->addFileDefinition(QByteArrayLiteral("trademark"), QStringLiteral("images/trademark.svgz"));
     package->addFileDefinition(QByteArrayLiteral("trademarkicon"), QStringLiteral("images/trademarkicon.svgz"));
+    package->addFileDefinition(CANVASIMAGES, QStringLiteral("images/canvas"));
     package->addFileDefinition(QByteArrayLiteral("infoviewui"), QStringLiteral("views/InfoView.qml"));
 
     package->addFileDefinition(QByteArrayLiteral("layout1"), QStringLiteral("layouts/Default.latterc"));
@@ -61,6 +65,18 @@ void Package::initPackage(KPackage::Package *package)
 
     package->setFallbackPackage(fallback);
     qDebug() << "package is valid" << package->isValid();
+}
+
+QString Package::canvasImagesPath(const KPackage::Package &package)
+{
+    const QString dir = package.filePath(CANVASIMAGES);
+
+    if (dir.isEmpty()) {
+        qWarning() << "the shell package" << package.path() << "has no canvas image directory";
+        return QString();
+    }
+
+    return dir.endsWith(QLatin1Char('/')) ? dir : dir + QLatin1Char('/');
 }
 
 void Package::pathChanged(KPackage::Package *package)

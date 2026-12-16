@@ -393,6 +393,7 @@ private Q_SLOTS:
     void qmlInvocationsRouteThroughTheSharedHelper();
     void latteFileExtensions_areSpelledOnce();
     void templatesUserDir_isSpelledOnce();
+    void canvasImagesDir_isSpelledOnce();
     void abstractLayout_layoutName_delegatesToTheSharedStrip();
     void templatesManager_templateName_delegatesToTheSharedStrip();
     void viewsHandler_importView_stripsTheSuffixNotEveryOccurrence();
@@ -3413,6 +3414,39 @@ void SourceGuardTest::templatesUserDir_isSpelledOnce()
     const QString importer = withoutComments(readRepoFile(QStringLiteral("app/layouts/importer.cpp")));
     QVERIFY2(!importer.isEmpty(), "importer.cpp not found");
     QCOMPARE(importer.count(QStringLiteral("\"/templates\"")), 1);
+}
+
+void SourceGuardTest::canvasImagesDir_isSpelledOnce()
+{
+    // The layout colour images used to be reached by climbing out of the shell package and back
+    // in (".../../shells/<package id>/contents/images/canvas/") at every site, which repeats the
+    // package id and its internal layout. Latte::Package registers the directory and
+    // Latte::Package::canvasImagesPath() is the one name for it.
+    const QHash<QString, int> allowedDirSpellings{{QStringLiteral("app/package/lattepackage.cpp"), 1}};
+
+    QStringList sources = sourcesUnder({QStringLiteral("app")}, QStringLiteral("*.cpp"));
+    sources += sourcesUnder({QStringLiteral("app")}, QStringLiteral("*.h"));
+    QVERIFY2(!sources.isEmpty(), "no app sources found");
+
+    QStringList offenders;
+
+    for (const QString &abs : sources) {
+        const QString rel = relativeToRepo(abs);
+        const QString src = withoutComments(readFile(abs));
+
+        if (src.contains(QStringLiteral("../../shells/"))) {
+            offenders << QStringLiteral("%1 climbs out of the shell package with ../../shells/ -- use Latte::Package::canvasImagesPath()").arg(rel);
+        }
+
+        const int found = src.count(QStringLiteral("images/canvas"));
+        const int expected = allowedDirSpellings.value(rel, 0);
+
+        if (found != expected) {
+            offenders << QStringLiteral("%1 spells the canvas images directory %2 times, expected %3 -- use Latte::Package::canvasImagesPath()").arg(rel).arg(found).arg(expected);
+        }
+    }
+
+    QVERIFY2(offenders.isEmpty(), qPrintable(offenders.join(QLatin1Char('\n'))));
 }
 
 void SourceGuardTest::abstractLayout_layoutName_delegatesToTheSharedStrip()

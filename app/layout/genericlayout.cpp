@@ -22,6 +22,7 @@
 #include "../layouts/manager.h"
 #include "../layouts/storage.h"
 #include "../layouts/synchronizer.h"
+#include "../package/lattepackage.h"
 #include "../shortcuts/shortcutstracker.h"
 #include "../templates/templatesmanager.h"
 #include "../view/originalview.h"
@@ -172,7 +173,7 @@ Layout::IViewFactory *GenericLayout::viewFactory()
 
 QString GenericLayout::background() const
 {
-    QString colorsPath = m_corona->kPackage().path() + QStringLiteral("../../shells/org.kde.latte.shell/contents/images/canvas/");
+    QString colorsPath = Latte::Package::canvasImagesPath(m_corona->kPackage());
 
     if (backgroundStyle() == Layout::PatternBackgroundStyle) {
         if (customBackground().isEmpty()) {

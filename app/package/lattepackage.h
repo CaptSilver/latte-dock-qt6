@@ -10,8 +10,10 @@
 
 // Qt
 #include <QObject>
+#include <QString>
 
 // KDE
+#include <KPackage/Package>
 #include <KPackage/PackageStructure>
 
 namespace Latte {
@@ -25,6 +27,9 @@ public:
     ~Package() override;
     void initPackage(KPackage::Package *package) override;
     void pathChanged(KPackage::Package *package) override;
+
+    //! directory of the layout colour images, with a trailing slash; empty when the package has none
+    static QString canvasImagesPath(const KPackage::Package &package);
 };
 
 }

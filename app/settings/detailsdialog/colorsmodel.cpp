@@ -7,6 +7,7 @@
 
 // local
 #include "../../layout/abstractlayout.h"
+#include "../../package/lattepackage.h"
 
 // KDE
 #include <KLocalizedString>
@@ -17,7 +18,7 @@ namespace Settings {
 namespace Model {
 
 Colors::Colors(QObject *parent, Latte::Corona *corona)
-    : Colors(parent, corona->kPackage().path() + QStringLiteral("../../shells/org.kde.latte.shell/contents/images/canvas/"))
+    : Colors(parent, Latte::Package::canvasImagesPath(corona->kPackage()))
 {
     m_corona = corona;
 }

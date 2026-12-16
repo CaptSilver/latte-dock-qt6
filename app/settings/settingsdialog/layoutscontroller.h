@@ -139,8 +139,6 @@ private:
 
     bool m_hasShownInitialErrorWarningMessages{false};
 
-    QString m_iconsPath;
-
     QTableView *m_view{nullptr};
     Settings::Layouts::HeaderView *m_headerView{nullptr};
 

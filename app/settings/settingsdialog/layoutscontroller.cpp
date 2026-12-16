@@ -41,7 +41,6 @@
 #include <KArchiveEntry>
 #include <KArchiveDirectory>
 #include <KMessageWidget>
-#include <KPackage/Package>
 
 namespace Latte {
 namespace Settings {
@@ -133,21 +132,6 @@ void Layouts::initView()
     m_proxyModel->setSortCaseSensitivity(Qt::CaseInsensitive);
 
     m_view->sortByColumn(m_viewSortColumn, m_viewSortOrder);
-
-    //!find the available colors
-    m_iconsPath = m_handler->corona()->kPackage().path() + QStringLiteral("../../shells/org.kde.latte.shell/contents/images/canvas/");
-
-    QDir layoutDir(m_iconsPath);
-    QStringList filter;
-    filter.append(QStringLiteral("*print.jpg"));
-    QStringList files = layoutDir.entryList(filter, QDir::Files | QDir::NoSymLinks);
-    QStringList colors;
-
-    for (auto &file : files) {
-        int colorEnd = file.lastIndexOf(QStringLiteral("print.jpg"));
-        QString color = file.remove(colorEnd, 9);
-        colors.append(color);
-    }
 
     m_view->setItemDelegateForColumn(Model::Layouts::NAMECOLUMN, new Settings::Layout::Delegate::LayoutName(this));
     m_view->setItemDelegateForColumn(Model::Layouts::BACKGROUNDCOLUMN, new Settings::Layout::Delegate::BackgroundDelegate(this));
