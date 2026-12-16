@@ -5,7 +5,9 @@
 // Memoization contract for ActivitiesInfo::StatesCache: a cold read fetches once,
 // repeated reads reuse the cached records, and invalidate() forces a refetch. The
 // fetch callback counts calls, so "one activity-manager query per sync" is asserted
-// without a live DBus activity manager.
+// without a live DBus activity manager. A fetch that fails (std::nullopt) is
+// memoized like an answer, keeps the records of the last answer, and reads as
+// not known() so callers can tell "no activity runs" from "the manager is silent".
 
 #include "../app/data/activitystatescache.h"
 #include "../app/data/activitiesinfo.h"
@@ -13,6 +15,8 @@
 
 #include <QObject>
 #include <QtTest>
+
+#include <optional>
 
 using namespace Latte;
 
@@ -34,7 +38,13 @@ private Q_SLOTS:
     void repeatedReadsReuseCache();
     void invalidateForcesRefetch();
     void runningActivitiesFiltersCachedRecords();
+    void failedFetchIsUnknownAndFetchedOnce();
+    void failedRefreshKeepsLastGoodRecords();
+    void successAfterFailureIsKnown();
+    void emptyReplyIsKnown();
 };
+
+using MaybeRecords = std::optional<QVector<ActivitiesInfo::Record>>;
 
 void ActivityStatesCacheTest::coldReadFetchesOnce()
 {
@@ -77,6 +87,56 @@ void ActivityStatesCacheTest::runningActivitiesFiltersCachedRecords()
 
     QCOMPARE(cache.runningActivities(),
              QStringList({QStringLiteral("a"), QStringLiteral("c")}));
+}
+
+void ActivityStatesCacheTest::failedFetchIsUnknownAndFetchedOnce()
+{
+    int calls = 0;
+    ActivitiesInfo::StatesCache cache([&calls]() -> MaybeRecords { ++calls; return std::nullopt; });
+
+    QVERIFY(!cache.known());
+    QVERIFY(cache.records().isEmpty());
+    QVERIFY(cache.runningActivities().isEmpty());
+
+    // a failure is memoized like an answer: three reads, one call
+    QCOMPARE(calls, 1);
+}
+
+void ActivityStatesCacheTest::failedRefreshKeepsLastGoodRecords()
+{
+    int calls = 0;
+    ActivitiesInfo::StatesCache cache([&calls]() -> MaybeRecords {
+        return ++calls == 1 ? MaybeRecords(sample()) : std::nullopt;
+    });
+
+    QVERIFY(cache.known());
+    cache.invalidate();
+
+    QVERIFY(!cache.known());
+    QCOMPARE(cache.runningActivities(),
+             QStringList({QStringLiteral("a"), QStringLiteral("c")}));
+}
+
+void ActivityStatesCacheTest::successAfterFailureIsKnown()
+{
+    int calls = 0;
+    ActivitiesInfo::StatesCache cache([&calls]() -> MaybeRecords {
+        return ++calls == 1 ? std::nullopt : MaybeRecords(sample());
+    });
+
+    QVERIFY(!cache.known());
+    cache.invalidate();
+
+    QVERIFY(cache.known());
+    QCOMPARE(cache.records().size(), 3);
+}
+
+void ActivityStatesCacheTest::emptyReplyIsKnown()
+{
+    ActivitiesInfo::StatesCache cache([]() { return QVector<ActivitiesInfo::Record>(); });
+
+    QVERIFY(cache.known());
+    QVERIFY(cache.records().isEmpty());
 }
 
 QTEST_GUILESS_MAIN(ActivityStatesCacheTest)

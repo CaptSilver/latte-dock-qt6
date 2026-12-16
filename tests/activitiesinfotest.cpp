@@ -6,12 +6,14 @@
 // KActivities 6 removed Consumer::runningActivities()/Info::State, so Latte reads
 // the running/stopped distinction from org.kde.ActivityManager. The state mapping
 // (Running == 2; a stopped activity == 4 must be excluded from the running set)
-// is the bit that was previously lost, so it gets a deterministic test. The live
-// The DBus query is exercised against a live session, not here.
+// is the bit that was previously lost, so it gets a deterministic test. The query
+// itself needs a live activity manager for its success path; only its failure path
+// (the manager does not answer) is exercised here, against an unreachable bus.
 
 #include "../app/data/activitiesinfo.h"
 #include "../app/data/activitydata.h"
 
+#include <QDBusConnection>
 #include <QObject>
 #include <QtTest>
 
@@ -22,11 +24,19 @@ class ActivitiesInfoTest : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase();
     void stateFromManager_data();
     void stateFromManager();
     void runningExcludesStopped();
     void runningPreservesManagerOrder();
+    void listReportsFailureWhenTheManagerIsUnreachable();
 };
+
+void ActivitiesInfoTest::initTestCase()
+{
+    // Nothing here may reach the developer's live activity manager.
+    qputenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent");
+}
 
 void ActivitiesInfoTest::stateFromManager_data()
 {
@@ -76,6 +86,17 @@ void ActivitiesInfoTest::runningPreservesManagerOrder()
 
     QCOMPARE(ActivitiesInfo::runningActivitiesFrom(records),
              QStringList({QStringLiteral("z"), QStringLiteral("m"), QStringLiteral("a")}));
+}
+
+void ActivitiesInfoTest::listReportsFailureWhenTheManagerIsUnreachable()
+{
+    QVERIFY(!QDBusConnection::sessionBus().isConnected());
+
+    QVERIFY(!ActivitiesInfo::list().has_value());
+
+    // the convenience readers keep degrading to empty
+    QVERIFY(ActivitiesInfo::runningActivities().isEmpty());
+    QVERIFY(ActivitiesInfo::states().isEmpty());
 }
 
 QTEST_GUILESS_MAIN(ActivitiesInfoTest)

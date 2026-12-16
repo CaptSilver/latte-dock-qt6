@@ -14,8 +14,9 @@
 // detection, data()/layouts()/menuLayouts()/layoutExists() lookups, the
 // empty-active-state accessors, and the activity-set algebra
 // (activities/validActivities/freeActivities/runningActivities). The
-// switch/sync/init orchestrators mutate live views and are left to the live
-// capture.
+// switch/init orchestrators mutate live views and are left to the live capture;
+// the sync is driven here only through its refusal to act while the activity
+// manager does not answer (the fixture's session bus is unreachable).
 
 #include "../app/lattecorona.h"
 #include "coronafixture.h"
@@ -25,6 +26,8 @@
 #include "../app/layouts/synchronizer.h"
 #include "../app/data/layoutdata.h"
 #include "../app/data/layoutstable.h"
+
+#include <PlasmaActivities/Consumer>
 
 #include <QSignalSpy>
 #include <QStringList>
@@ -51,6 +54,11 @@ private Q_SLOTS:
     void moreEmptyStateAccessors();
     void activitySetAlgebra();
     void updateLayoutsTableKeepsCleanRows();
+
+    //! Keep these last: the shared synchronizer is left with a deferred sync and
+    //! the memory usage switched, so nothing after them may assume it is idle.
+    void syncLeavesLayoutsAloneWhenRunningActivitiesAreUnknown();
+    void deferredSyncRunsAgainWhenTheActivityManagerReturns();
 
 private:
     static Data::LayoutsTable makeTable();
@@ -225,6 +233,44 @@ void LayoutsSynchronizerTest::updateLayoutsTableKeepsCleanRows()
     m_sync->updateLayoutsTable();
     QCOMPARE(m_sync->data(QStringLiteral("Zebra")).name, QStringLiteral("Zebra"));
     QCOMPARE(m_sync->layouts().size(), 3);
+}
+
+void LayoutsSynchronizerTest::syncLeavesLayoutsAloneWhenRunningActivitiesAreUnknown()
+{
+    // The bus is unreachable, so the activity manager cannot answer. That must not
+    // read as "no activity is running": nothing is queued for unload and no layout
+    // is created or loaded. (The forced Default layout is covered only through the
+    // shared early return: the fixture has no templates, so that branch yields an
+    // empty layout name and its newLayoutAdded emission is gated off either way.)
+    QSignalSpy switching(m_sync, &Layouts::Synchronizer::currentLayoutIsSwitching);
+    QSignalSpy added(m_sync, &Layouts::Synchronizer::newLayoutAdded);
+    QSignalSpy centralChanged(m_sync, &Layouts::Synchronizer::centralLayoutsChanged);
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("running activities are unknown")));
+
+    m_sync->syncMultipleLayoutsToActivities({QStringLiteral("Zebra")});
+
+    QCOMPARE(switching.count(), 0);
+    QCOMPARE(added.count(), 0);
+    QCOMPARE(centralChanged.count(), 0);
+    QVERIFY(m_sync->currentLayouts().isEmpty());
+}
+
+void LayoutsSynchronizerTest::deferredSyncRunsAgainWhenTheActivityManagerReturns()
+{
+    // The previous slot left a sync deferred. Emitting the consumer's signal also
+    // reaches Corona::load(), which stays connected on a bus that never answers;
+    // it re-reads the real service status and returns early, so it is harmless here.
+    m_corona->layoutsManager()->setMemoryUsage(MemoryUsage::MultipleLayouts);
+
+    // A status that is not Running must not sync.
+    QTest::failOnWarning(QRegularExpression(QStringLiteral("running activities are unknown")));
+    Q_EMIT m_corona->activitiesConsumer()->serviceStatusChanged(KActivities::Consumer::NotRunning);
+
+    // Running re-runs it; the bus is still dead, so it defers again and warns again.
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("running activities are unknown")));
+    Q_EMIT m_corona->activitiesConsumer()->serviceStatusChanged(KActivities::Consumer::Running);
+
+    m_corona->layoutsManager()->setMemoryUsage(MemoryUsage::SingleLayout);
 }
 
 QTEST_MAIN(LayoutsSynchronizerTest)

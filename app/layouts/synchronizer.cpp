@@ -77,6 +77,15 @@ Synchronizer::Synchronizer(QObject *parent)
             syncMultipleLayoutsToActivities();
         }
     });
+
+    //! a sync skipped because the activity manager did not answer is retried when it is back
+    connect(m_manager->corona()->activitiesConsumer(), &KActivities::Consumer::serviceStatusChanged,
+            this, [&](KActivities::Consumer::ServiceStatus status) {
+        if (status == KActivities::Consumer::Running && m_syncDeferred
+                && m_manager->memoryUsage() == MemoryUsage::MultipleLayouts) {
+            syncMultipleLayoutsToActivities();
+        }
+    });
 }
 
 Synchronizer::~Synchronizer()
@@ -586,6 +595,11 @@ void Synchronizer::unloadLayouts()
         unloadCentralLayout(layout);
     }
 
+    //! A deferred sync refers to containments that are gone now. Runs on a mode
+    //! (re)init and from Manager::unload() when the Corona unloads.
+    m_deferredPreloadedLayouts.clear();
+    m_syncDeferred = false;
+
     m_multipleModeInitialized = false;
 }
 
@@ -894,6 +908,21 @@ void Synchronizer::syncMultipleLayoutsToActivities(QStringList preloadedLayouts)
 
     //! refresh the activity-states cache once; the discovery passes below reuse it
     m_activityStates.invalidate();
+
+    preloadedLayouts << m_deferredPreloadedLayouts;
+    preloadedLayouts.removeDuplicates();
+
+    if (!m_activityStates.known()) {
+        //! Unloading or forcing a Default layout on a failed query would act on "no activity is
+        //! running", which nobody said. Leave the loaded layouts alone until a query answers.
+        qWarning() << "syncMultipleLayoutsToActivities: running activities are unknown, the activity manager did not answer; keeping the loaded layouts";
+        m_deferredPreloadedLayouts = preloadedLayouts;
+        m_syncDeferred = true;
+        return;
+    }
+
+    m_deferredPreloadedLayouts.clear();
+    m_syncDeferred = false;
 
     QStringList layoutNamesToUnload;
     QStringList layoutNamesToLoad;

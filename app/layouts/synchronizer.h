@@ -175,7 +175,18 @@ private:
     //! fresh only within a sync; today's other readers all run during a sync or
     //! ride centralLayoutsChanged (which a sync emits). A new reader off that path
     //! must invalidate first or read ActivitiesInfo::states() directly.
+    //! A failed query leaves the last good records in place with known() false;
+    //! the sync is the reader that must check it before unloading or creating anything.
     ActivitiesInfo::StatesCache m_activityStates{&ActivitiesInfo::list};
+
+    //! Layouts preloaded from the linked file whose sync was skipped for want of an
+    //! activity-manager answer. Kept so the sync that finally runs does not import
+    //! their containments a second time.
+    QStringList m_deferredPreloadedLayouts;
+
+    //! A sync was skipped because the running activities were unknown and is
+    //! re-run when the activity manager reports it is Running again.
+    bool m_syncDeferred{false};
 };
 
 }

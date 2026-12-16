@@ -42,10 +42,8 @@ QStringList runningActivitiesFrom(const QVector<Record> &records)
     return ids;
 }
 
-QVector<Record> list()
+std::optional<QVector<Record>> list()
 {
-    QVector<Record> records;
-
     QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.kde.ActivityManager"),
                                                        QStringLiteral("/ActivityManager/Activities"),
                                                        QStringLiteral("org.kde.ActivityManager.Activities"),
@@ -54,8 +52,10 @@ QVector<Record> list()
     const QDBusMessage reply = QDBusConnection::sessionBus().call(call);
 
     if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
-        return records;
+        return std::nullopt;
     }
+
+    QVector<Record> records;
 
     const QDBusArgument arg = reply.arguments().constFirst().value<QDBusArgument>();
 
@@ -80,14 +80,14 @@ QVector<Record> list()
 
 QStringList runningActivities()
 {
-    return runningActivitiesFrom(list());
+    return runningActivitiesFrom(list().value_or(QVector<Record>()));
 }
 
 QHash<QString, Data::Activity::State> states()
 {
     QHash<QString, Data::Activity::State> result;
 
-    const QVector<Record> records = list();
+    const QVector<Record> records = list().value_or(QVector<Record>());
     for (const auto &record : records) {
         result.insert(record.id, record.state);
     }

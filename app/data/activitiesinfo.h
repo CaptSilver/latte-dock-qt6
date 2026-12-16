@@ -15,6 +15,9 @@
 #include <QStringList>
 #include <QVector>
 
+// C++
+#include <optional>
+
 namespace Latte {
 
 //! KActivities 6 dropped Consumer::runningActivities() and Info::State, collapsing
@@ -31,13 +34,16 @@ struct Record
     Data::Activity::State state{Data::Activity::Invalid};
 };
 
-//! Live, ordered query of every activity and its state.
-QVector<Record> list();
+//! Live, ordered query of every activity and its state. std::nullopt means the
+//! manager did not answer; an empty vector means it answered with no activities.
+std::optional<QVector<Record>> list();
 
-//! Live running activity ids in manager order.
+//! Live running activity ids in manager order. A failed query reads as empty, so
+//! callers that unload or persist on the answer must use StatesCache::known().
 QStringList runningActivities();
 
-//! Live id -> state map for per-activity lookups.
+//! Live id -> state map for per-activity lookups. A failed query reads as empty,
+//! the same caveat as runningActivities().
 QHash<QString, Data::Activity::State> states();
 
 //! Running ids from records, order preserved. Pure, so the running/stopped
