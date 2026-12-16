@@ -9,13 +9,15 @@ BridgeItem {
     id: shortcutsBridge
     readonly property bool isConnected: host && client
 
-    onIsConnectedChanged: {
-        if (isConnected) {
-            host.sglActivateEntryAtIndex.connect(client.sglActivateEntryAtIndex);
-            host.sglNewInstanceForEntryAtIndex.connect(client.sglNewInstanceForEntryAtIndex);
-        } else {
-            host.sglActivateEntryAtIndex.disconnect(client.sglActivateEntryAtIndex);
-            host.sglNewInstanceForEntryAtIndex.disconnect(client.sglNewInstanceForEntryAtIndex);
+    // The target exists only while both ends do, so a peer that is cleared, replaced or
+    // destroyed stops being forwarded to without anyone having to disconnect it.
+    Connections {
+        target: shortcutsBridge.isConnected ? shortcutsBridge.host : null
+        function onSglActivateEntryAtIndex(entryIndex) {
+            shortcutsBridge.client.sglActivateEntryAtIndex(entryIndex);
+        }
+        function onSglNewInstanceForEntryAtIndex(entryIndex) {
+            shortcutsBridge.client.sglNewInstanceForEntryAtIndex(entryIndex);
         }
     }
 
@@ -41,13 +43,6 @@ BridgeItem {
             if (appletIndex !== id && client) {
                 client.disabledIsStealingGlobalPositionShortcuts();
             }
-        }
-    }
-
-    Component.onDestruction: {
-        if (isConnected) {
-            host.sglActivateEntryAtIndex.disconnect(client.sglActivateEntryAtIndex);
-            host.sglNewInstanceForEntryAtIndex.disconnect(client.sglNewInstanceForEntryAtIndex);
         }
     }
 }

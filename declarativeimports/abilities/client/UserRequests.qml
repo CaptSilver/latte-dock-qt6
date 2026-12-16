@@ -12,13 +12,12 @@ AbilityDefinition.UserRequests {
     property Item bridge: null
     readonly property bool isActive: bridge !== null
 
-    function updateSignals() {
-        if (isActive) {
-            bridge.userRequests.sglViewType.connect(_userRequests.sglViewType);
+    // Follows whichever bridge is current, and whatever that bridge currently exposes as
+    // its userRequests, including neither.
+    Connections {
+        target: _userRequests.bridge ? _userRequests.bridge.userRequests : null
+        function onSglViewType(viewType) {
+            _userRequests.sglViewType(viewType);
         }
     }
-
-    onIsActiveChanged: updateSignals()
-    Component.onCompleted: updateSignals()
-    Component.onDestruction: updateSignals()
 }
