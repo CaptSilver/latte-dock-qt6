@@ -168,6 +168,53 @@ private:
         return sourcesUnder(relDirs, QStringLiteral("*.qml"));
     }
 
+    // Absolute paths of the scripts a QML file imports, resolved against the file's own directory.
+    static QStringList importedScripts(const QString &qmlPath, const QString &qmlSource)
+    {
+        static const QRegularExpression jsImport(QStringLiteral("^[ \\t]*import\\s+\"([^\"]+\\.js)\""),
+                                                 QRegularExpression::MultilineOption);
+
+        QStringList out;
+        const QString dir = QFileInfo(qmlPath).absolutePath();
+        QRegularExpressionMatchIterator it = jsImport.globalMatch(qmlSource);
+        while (it.hasNext()) {
+            out << QDir::cleanPath(QStringLiteral("%1/%2").arg(dir, it.next().captured(1)));
+        }
+        return out;
+    }
+
+    // Aliases a QML source imports and never reads. `sharedScripts` is the text of every script the
+    // file imports that has no `.pragma library`: such a script resolves names through its
+    // importer, so an alias read only there is still in use.
+    static QStringList unreadImportAliases(const QString &qmlSource, const QString &sharedScripts)
+    {
+        static const QRegularExpression aliasedImport(
+            QStringLiteral("^[ \\t]*import[ \\t]+[^\\n]+?[ \\t]+as[ \\t]+([A-Za-z_]\\w*)[ \\t]*;?[ \\t]*$"),
+            QRegularExpression::MultilineOption);
+        static const QRegularExpression anyImport(QStringLiteral("^[ \\t]*import\\b[^\\n]*$"),
+                                                  QRegularExpression::MultilineOption);
+
+        const QString live = withoutComments(qmlSource);
+
+        // Every import line goes, aliased or not: `import QtQuick.Controls.Material` must not vouch
+        // for an alias named `Controls`. Strings are left alone on purpose, a stray quote can
+        // desynchronise the stripper and hide live code.
+        QString body = live;
+        body.remove(anyImport);
+        body += QLatin1Char('\n') + withoutComments(sharedScripts);
+
+        QStringList unread;
+        QRegularExpressionMatchIterator it = aliasedImport.globalMatch(live);
+        while (it.hasNext()) {
+            const QString alias = it.next().captured(1);
+            const QRegularExpression read(QStringLiteral("\\b%1\\s*\\.").arg(QRegularExpression::escape(alias)));
+            if (!read.match(body).hasMatch() && !unread.contains(alias)) {
+                unread << alias;
+            }
+        }
+        return unread;
+    }
+
     // Every member name the given ability layers declare: properties (aliases included),
     // signals and functions. Commented-out declarations do not count -- the four dead
     // `//margin.thickness:` lines left behind by the margin split are exactly the trap.
@@ -299,6 +346,8 @@ private Q_SLOTS:
     void abilityMemberReadsResolve();
     void shippedJavaScriptIsImported();
     void everyScriptImportResolves();
+    void unreadImportAliases_classifiesEachCase();
+    void aliasedQmlImportsAreRead();
     void sandboxUsersLeaveTheXdgHomesToTheSandbox();
     void eventsSink_mouseCasesShareOneBody();
     void notifyrcEventsMatchTheirEmitters();
@@ -1440,6 +1489,82 @@ void SourceGuardTest::everyScriptImportResolves()
     QVERIFY2(dangling.isEmpty(),
              qPrintable(QStringLiteral("these QML files import a script that is not shipped beside them: %1")
                             .arg(dangling.join(QStringLiteral(", ")))));
+}
+
+void SourceGuardTest::unreadImportAliases_classifiesEachCase()
+{
+    const auto unread = [](const char *qml, const char *scripts = "") {
+        return unreadImportAliases(QString::fromUtf8(qml), QString::fromUtf8(scripts));
+    };
+    const QStringList none;
+    const QStringList foo{QStringLiteral("Foo")};
+
+    QCOMPARE(unread("import a.b 1.0 as Foo\nFoo.Bar {}\n"), none);
+    QCOMPARE(unread("import a.b 1.0 as Foo\nItem {}\n"), foo);
+
+    // A mention in a comment is not a read.
+    QCOMPARE(unread("import a.b 1.0 as Foo\nItem {\n // Foo.Bar\n /* Foo.Bar {} */\n}\n"), foo);
+
+    // An import that only exists inside a comment is not an import.
+    QCOMPARE(unread("/*\nimport a.b 1.0 as Foo\n*/\nItem {}\n"), none);
+    QCOMPARE(unread("// import a.b 1.0 as Foo\nItem {}\n"), none);
+
+    QCOMPARE(unread("import \"x.js\" as Tools\nItem { Component.onCompleted: Tools.f() }\n"), none);
+    QCOMPARE(unread("import \"x.js\" as Tools\nItem {}\n"), QStringList{QStringLiteral("Tools")});
+    QCOMPARE(unread("import \"dir\" as Dir\nItem {}\n"), QStringList{QStringLiteral("Dir")});
+
+    // A script without `.pragma library` reads the importer's aliases.
+    QCOMPARE(unread("import a.b 1.0 as Foo\nItem {}\n", "function f() { return Foo.Types.X }\n"), none);
+
+    // A longer identifier is not a read of the shorter one.
+    QCOMPARE(unread("import a.b 1.0 as Foo\nFooBar.Baz {}\n"), foo);
+
+    // Neither is the module path of an unaliased import.
+    QCOMPARE(unread("import a.Foo.b 1.0\nimport c.d 1.0 as Foo\nItem {}\n"), foo);
+
+    QCOMPARE(unread("import a.b 1.0 as Foo\nimport c.d 1.0 as Bar\nBar.Baz {}\n"), foo);
+}
+
+void SourceGuardTest::aliasedQmlImportsAreRead()
+{
+    // An `import X as Alias` gives a file nothing unless it reads `Alias.` somewhere, yet the
+    // engine still resolves the module when the file loads, so a module missing at runtime takes
+    // down a component that uses nothing from it.
+    const QStringList packages = {QStringLiteral("containment"),
+                                  QStringLiteral("plasmoid"),
+                                  QStringLiteral("declarativeimports"),
+                                  QStringLiteral("shell"),
+                                  QStringLiteral("indicators")};
+
+    static const QRegularExpression aliasedImport(QStringLiteral("^[ \\t]*import[ \\t]+[^\\n]+?[ \\t]+as[ \\t]+[A-Za-z_]\\w*[ \\t]*;?[ \\t]*$"),
+                                                  QRegularExpression::MultilineOption);
+    static const QRegularExpression pragmaLibrary(QStringLiteral("\\.pragma\\s+library"));
+
+    QStringList offenders;
+    int seen = 0;
+
+    for (const QString &qml : qmlSourcesUnder(packages)) {
+        const QString src = readFile(qml);
+        if (src.isEmpty()) {
+            continue;
+        }
+        seen += withoutComments(src).count(aliasedImport);
+
+        QString shared;
+        for (const QString &script : importedScripts(qml, src)) {
+            const QString text = readFile(script);
+            if (!pragmaLibrary.match(text).hasMatch()) {
+                shared += text + QLatin1Char('\n');
+            }
+        }
+        for (const QString &alias : unreadImportAliases(src, shared)) {
+            offenders << QStringLiteral("%1: %2").arg(relativeToRepo(qml), alias);
+        }
+    }
+
+    QVERIFY2(seen > 200, qPrintable(QStringLiteral("scanned only %1 aliased imports, the package roots are wrong").arg(seen)));
+    QVERIFY2(offenders.isEmpty(),
+             qPrintable(QStringLiteral("QML imports an alias it never reads:\n  %1").arg(offenders.join(QStringLiteral("\n  ")))));
 }
 
 void SourceGuardTest::shippedJavaScriptIsImported()

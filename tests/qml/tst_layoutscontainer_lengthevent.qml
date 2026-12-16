@@ -20,8 +20,6 @@
 import QtQuick
 import QtTest
 
-import org.kde.plasma.core 2.0 as PlasmaCore
-
 import "../../declarativeimports/abilities/definition/animations" as AnimationsDefinition
 
 TestCase {

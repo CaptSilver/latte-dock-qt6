@@ -7,8 +7,6 @@ import QtQuick 2.0
 
 import org.kde.plasma.plasmoid 2.0
 
-import org.kde.latte.core 0.2 as LatteCore
-
 //! Launchers Validate Timer
 Timer{
     id:launchersOrderValidatorTimer

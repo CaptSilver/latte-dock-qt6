@@ -13,9 +13,6 @@ import org.kde.plasma.components 3.0 as PlasmaComponents
 import org.kde.kquickcontrolsaddons 2.0
 import org.kde.kirigami 2.20 as Kirigami
 
-import org.kde.latte.core 0.2 as LatteCore
-import org.kde.latte.components 1.0 as LatteComponents
-
 import org.kde.latte.abilities.items 0.1 as AbilityItem
 
 import "colorizer" as Colorizer

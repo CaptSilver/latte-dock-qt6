@@ -8,7 +8,6 @@ import QtQuick.Layouts 1.3
 import QtQuick.Controls 2.15 as QQC2
 
 import org.kde.plasma.components 3.0 as PlasmaComponents
-import org.kde.plasma.components 3.0 as PlasmaComponents3
 
 import org.kde.latte.components 1.0 as LatteComponents
 import org.kde.kirigami 2.20 as Kirigami

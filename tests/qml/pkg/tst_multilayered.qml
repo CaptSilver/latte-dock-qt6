@@ -23,8 +23,6 @@ import QtQuick
 import QtTest
 import Stage 1.0
 
-import org.kde.latte.core 0.2 as LatteCore
-
 TestCase {
     id: root
     name: "MultiLayered"

@@ -14,7 +14,6 @@ import org.kde.taskmanager 0.1 as TaskManager
 import org.kde.kirigami 2.20 as Kirigami
 
 import org.kde.latte.core 0.2 as LatteCore
-import org.kde.latte.private.tasks 0.1 as LatteTasks
 
 PlasmaExtras.Menu {
     id: menu

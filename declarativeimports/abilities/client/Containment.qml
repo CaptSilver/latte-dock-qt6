@@ -5,7 +5,6 @@
 
 import QtQuick 2.7
 
-import org.kde.latte.core 0.2 as LatteCore
 import org.kde.latte.abilities.definition 0.1 as AbilityDefinition
 
 AbilityDefinition.Containment {

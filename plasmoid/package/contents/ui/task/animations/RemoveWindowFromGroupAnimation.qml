@@ -12,7 +12,6 @@ import org.kde.plasma.core 2.0 as PlasmaCore
 
 import org.kde.kirigami 2.0 as Kirigami
 
-import org.kde.latte.core 0.2 as LatteCore
 import org.kde.latte.components 1.0 as LatteComponents
 
 /////Removing a Window from a group////

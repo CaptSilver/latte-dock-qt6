@@ -26,8 +26,6 @@ import QtTest
 
 import org.kde.latte.core 0.2 as LatteCore
 
-import org.kde.plasma.core 2.0 as PlasmaCore
-
 import "../../declarativeimports/abilities/definition/animations" as AnimationsDefinition
 
 TestCase {
