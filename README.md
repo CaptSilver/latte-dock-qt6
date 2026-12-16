@@ -55,7 +55,7 @@ The tests are built by default. If you only want the dock, add `-DBUILD_TESTING=
 
 ### Running the tests
 
-`ctest --test-dir build` runs the suite. The QML tests need `org.kde.plasma.plasmoid` and `org.kde.plasma.configuration` as importable QML modules, which libplasma ships from 6.5 on. Against an older libplasma (openSUSE Leap 16.0 has 6.4.2) the test build also compiles a `qmltestrunner` replacement that makes libplasma register those types itself, and that needs the Qt 6 QuickTest development package (`qt6-quicktest-devel` on openSUSE, `qt6-qtdeclarative-devel` on Fedora, `qt6-declarative-dev` on Debian and Ubuntu). Configure stops with a message if it is missing. On libplasma 6.5 and newer nothing extra is built.
+`ctest --test-dir build` runs the suite. The QML tests need `org.kde.plasma.plasmoid` and `org.kde.plasma.configuration` as importable QML modules, which libplasma ships from 6.5 on. Against an older libplasma (openSUSE Leap 16.0 has 6.4.2) the test build also compiles a `qmltestrunner` replacement that makes libplasma register those types itself, and that needs the Qt 6 QuickTest development package (`qt6-quicktest-devel` on openSUSE, `qt6-qtdeclarative-devel` on Fedora, `qt6-declarative-dev` on Debian and Ubuntu). Configure stops with a message if it is missing. On libplasma 6.5 and newer nothing extra is built. The `coveragepytests` entry tests the coverage scripts and needs pytest for the system `python3` (`python3-pytest` on Fedora, Debian and Ubuntu); without it that entry fails.
 
 ## Run Latte-Dock
 

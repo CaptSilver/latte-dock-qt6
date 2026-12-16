@@ -2,7 +2,7 @@
 
 Measures line-level coverage for C++ (Clang source-based) and QML (execution
 tracer), verifies the harness counts correctly, and ratchets against committed
-baselines. Needs clang + llvm-tools and the Qt6/KF6 build dependencies on the path.
+baselines. Needs clang + llvm-tools, pytest and the Qt6/KF6 build dependencies on the path.
 
 ## Run
 
@@ -14,6 +14,13 @@ baselines. Needs clang + llvm-tools and the Qt6/KF6 build dependencies on the pa
   `tests/qml/_covself/CovSelf.qml`) report partial coverage, proving the harness can
   tell executed from unexecuted code
 - `ratchet.py` — fails if coverage drops more than 0.5pp below the committed baseline
+
+These scripts have their own tests in `pytests/`. ctest runs them as `coveragepytests`; by hand:
+
+    python3 -m pytest -p no:cacheprovider tests/coverage/pytests
+
+The coverage build runs them too, but `cxx_coverage.sh` carries on after test failures, so a red
+`coveragepytests` there does not stop the gate.
 
 ## Live-dock capture (on demand, not gated)
 

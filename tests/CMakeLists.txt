@@ -1128,6 +1128,17 @@ add_test(NAME lintpkgtests
     COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/coverage/lint_pkg_tests.py
             --dir ${CMAKE_CURRENT_SOURCE_DIR}/qml/pkg)
 
+# The coverage scripts' own tests. They only count if a plain ctest runs them, so this is
+# registered unconditionally: with no pytest installed the entry fails rather than skips.
+# Bytecode and the pytest cache are switched off because the tests sit in the source tree,
+# and plugin autoloading is off so a site-installed plugin cannot reach the display or session.
+add_test(NAME coveragepytests
+    COMMAND python3 -m pytest -q -p no:cacheprovider
+            ${CMAKE_CURRENT_SOURCE_DIR}/coverage/pytests)
+set_tests_properties(coveragepytests PROPERTIES
+    ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;PYTEST_DISABLE_PLUGIN_AUTOLOAD=1"
+    TIMEOUT 120)
+
 # The package-level QML suite: builds real shell/containment/plasmoid components out of
 # the shellpackage stage rather than installing another copy of the tree. It drops its
 # Stage singleton into that stage; no other gate searches that path, so none of them see it.

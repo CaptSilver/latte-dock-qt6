@@ -144,6 +144,7 @@ private Q_SLOTS:
     void nestedKwinLauncher_sandboxReachesTheRealCompositor();
     void dockCtl_isDefinedOnce();
     void dockCtl_doesNotSwallowMutatingCallErrors();
+    void coveragePytests_runUnderCtestAndCannotSkip();
     void dockCtl_addAppletPrintsTheNewId_data();
     void dockCtl_addAppletPrintsTheNewId();
     void dockCtl_addAppletFailsWhenNoIdAppears();
@@ -1214,6 +1215,42 @@ void ScriptGuardTest::dockCtl_doesNotSwallowMutatingCallErrors()
     // leaves unmuted, because when they fail their stderr is the only clue why.
     QVERIFY2(!line.contains(QStringLiteral("2>/dev/null")),
              "the shared dctl swallows stderr; read-only callers should mute it per-site instead");
+}
+
+void ScriptGuardTest::coveragePytests_runUnderCtestAndCannotSkip()
+{
+    // The coverage scripts' own tests only count if a plain ctest runs them, and a skip on a
+    // machine without pytest is the same as never running them. So the entry must sit at top
+    // level (column 0, not inside an if() that could drop it) and no property may skip,
+    // disable or invert it, wherever in the file the property is set.
+    const QString cmake = readRepoFile(QStringLiteral("tests/CMakeLists.txt"));
+    QVERIFY2(!cmake.isEmpty(), "tests/CMakeLists.txt unreadable");
+
+    const QString addTest = QStringLiteral("\nadd_test(NAME coveragepytests");
+    const int start = cmake.indexOf(addTest);
+    QVERIFY2(start != -1, "tests/CMakeLists.txt has no top-level add_test(NAME coveragepytests ...)");
+
+    const int blockEnd = cmake.indexOf(QStringLiteral("\n\n"), start + 1);
+    const QString block = cmake.mid(start, blockEnd == -1 ? -1 : blockEnd - start);
+    QVERIFY2(block.contains(QStringLiteral("-m pytest")), "coveragepytests does not run pytest");
+    QVERIFY2(block.contains(QStringLiteral("${CMAKE_CURRENT_SOURCE_DIR}/coverage/pytests")),
+             "coveragepytests does not point at tests/coverage/pytests");
+
+    const QStringList banned = {QStringLiteral("SKIP_RETURN_CODE"), QStringLiteral("SKIP_REGULAR_EXPRESSION"),
+                                QStringLiteral("DISABLED"), QStringLiteral("WILL_FAIL")};
+    int from = 0;
+    int mentions = 0;
+    while ((from = cmake.indexOf(QStringLiteral("coveragepytests"), from)) != -1) {
+        ++mentions;
+        const int close = cmake.indexOf(QLatin1Char(')'), from);
+        const QString stmt = cmake.mid(from, close == -1 ? -1 : close - from);
+        for (const QString &prop : banned) {
+            QVERIFY2(!stmt.contains(prop),
+                     qPrintable(QStringLiteral("coveragepytests carries %1; it must fail, not skip, when pytest is missing").arg(prop)));
+        }
+        from += 1;
+    }
+    QVERIFY(mentions >= 1);
 }
 
 //! A fake tool on PATH. `body` is the script after the shebang.
