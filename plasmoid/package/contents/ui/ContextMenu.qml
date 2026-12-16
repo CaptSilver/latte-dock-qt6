@@ -10,14 +10,11 @@ import org.kde.plasma.plasmoid 2.0
 
 import org.kde.plasma.core 2.0 as PlasmaCore
 import org.kde.plasma.extras 2.0 as PlasmaExtras
-import org.kde.activities 0.1 as Activities
 import org.kde.taskmanager 0.1 as TaskManager
 import org.kde.kirigami 2.20 as Kirigami
 
 import org.kde.latte.core 0.2 as LatteCore
 import org.kde.latte.private.tasks 0.1 as LatteTasks
-
-import "../code/activitiesTools.js" as ActivitiesTools
 
 PlasmaExtras.Menu {
     id: menu
@@ -44,10 +41,7 @@ PlasmaExtras.Menu {
 
     minimumWidth: visualParent ? visualParent.width : 1
 
-    property bool isOnAllActivitiesLauncher: true
     property bool showAllPlaces: false
-
-    property int activitiesCount: 0
 
     readonly property string tailSeparatorText: Plasmoid.formFactor === PlasmaCore.Types.Vertical ? i18n("Top Separator") :
                                                                                                     (!root.LayoutMirroring.enabled ? i18n("Left Separator") : i18n("Right Separator"))
@@ -299,21 +293,11 @@ PlasmaExtras.Menu {
         }
     }
 
-    ///REMOVE
-    function updateOnAllActivitiesLauncher(){
-        //isOnAllActivitiesLauncher = ActivitiesTools.isOnAllActivities(visualParent.m.LauncherUrlWithoutIcon);
-    }
-
     Component.onCompleted: {
-        ActivitiesTools.launchersOnActivities = root.launchersOnActivities
-        ActivitiesTools.currentActivity = activityInfo.currentActivity;
-        ActivitiesTools.plasmoid = Plasmoid;
-
         // Cannot have "Connections" as child of PlasmaComponents.ContextMenu.
         backend.showAllPlaces.connect(function() {
             visualParent.showContextMenu({showAllPlaces: true});
         });
-        //  updateOnAllActivitiesLauncher();
     }
 
 
