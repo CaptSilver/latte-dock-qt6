@@ -520,7 +520,7 @@ BackgroundProperties{
 
         function adjustPrefix() {
             if (!Plasmoid) {
-                return "";
+                return;
             }
             var pre;
             switch (Plasmoid.location) {
@@ -537,7 +537,7 @@ BackgroundProperties{
                 pre = "south";
                 break;
             default:
-                prefix = "";
+                pre = "";
             }
 
             prefix = [pre, ""];
