@@ -139,7 +139,7 @@ protected:
     bool m_loadedCorrectly{false};
     bool m_preferredForShortcutsTouched{false};
 
-    //if version doesn't exist it is and old layout file
+    //! a layout file with no version key is read as the current version
     int m_version{2};
 
     int m_popUpMargin{-1}; //default

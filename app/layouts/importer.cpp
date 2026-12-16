@@ -410,7 +410,16 @@ Importer::LatteFileVersion Importer::fileVersion(QString file)
     if (file.endsWith(CoronaHelpers::LAYOUTEXTENSION)) {
         KSharedConfigPtr lConfig = KSharedConfig::openConfig(QFileInfo(file).absoluteFilePath());
         KConfigGroup layoutGroup = KConfigGroup(lConfig, QStringLiteral("LayoutSettings"));
-        int version = layoutGroup.readEntry("version", 1);
+        //! a missing version key is read as the current version, the same reading
+        //! AbstractLayout::loadConfig() makes, but only for a file that looks like a layout;
+        //! an explicit other version is refused
+        int version = 2;
+
+        if (layoutGroup.hasKey("version")) {
+            version = layoutGroup.readEntry("version", 1);
+        } else if (!lConfig->hasGroup(QStringLiteral("LayoutSettings")) && !lConfig->hasGroup(QStringLiteral("Containments"))) {
+            return Importer::UnknownFileType;
+        }
 
         if (version == 2)
             return Importer::LayoutVersion2;

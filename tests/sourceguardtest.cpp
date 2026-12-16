@@ -342,6 +342,8 @@ private Q_SLOTS:
     void canvasConfigView_showEvent_staysAboveTheDock();
     void iconItem_appliesEffectsThroughTheStaticApi();
     void tabLayouts_onRawLayoutDropped_reportsAFailedImport();
+    void tabLayouts_importLayout_reportsARejectedFile();
+    void settingsDialog_importFullConfiguration_reportsARejectedFile();
     void layoutsController_addLayoutByText_guardsTheTemporaryFile();
     void importer_checksEveryArchiveOpen();
     void abilityMemberReadsResolve();
@@ -1362,6 +1364,28 @@ void SourceGuardTest::tabLayouts_onRawLayoutDropped_reportsAFailedImport()
              "a failed raw-layout drop must be detected before the success message");
     QVERIFY2(s.contains(QStringLiteral("KMessageWidget::Error")),
              "a failed raw-layout drop must be reported as an error");
+}
+
+void SourceGuardTest::tabLayouts_importLayout_reportsARejectedFile()
+{
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/settings/settingsdialog/tablayoutshandler.cpp")),
+                                            QStringLiteral("void TabLayouts::importLayout()")));
+    QVERIFY2(!s.isEmpty(), "TabLayouts::importLayout() not found");
+    // fileVersion() also returns UnknownFileType and ConfigVersion2 (a full-configuration archive,
+    // which the dialog's own *.latterc filter offers). With no final else the dialog closed and
+    // nothing happened.
+    QVERIFY2(s.contains(QStringLiteral("}else{showInlineMessage(i18nc(\"settings:layoutimportfailed\"")),
+             "a file the layout importer rejects must be reported, not dropped silently");
+}
+
+void SourceGuardTest::settingsDialog_importFullConfiguration_reportsARejectedFile()
+{
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/settings/settingsdialog/settingsdialog.cpp")),
+                                            QStringLiteral("void SettingsDialog::importFullConfiguration()")));
+    QVERIFY2(!s.isEmpty(), "SettingsDialog::importFullConfiguration() not found");
+    // A file that is not a full-configuration archive used to close the dialog and do nothing.
+    QVERIFY2(s.contains(QStringLiteral("}else{showInlineMessage(i18n(\"Fullconfigurationimport")),
+             "a file that is not a full configuration must be reported, not dropped silently");
 }
 
 void SourceGuardTest::layoutsController_addLayoutByText_guardsTheTemporaryFile()

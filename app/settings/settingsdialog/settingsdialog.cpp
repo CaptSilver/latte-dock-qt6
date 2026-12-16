@@ -292,6 +292,10 @@ void SettingsDialog::importFullConfiguration()
             });
 
             msg->open();
+        } else {
+            showInlineMessage(i18n("Full configuration import <b>failed</b>..."),
+                              KMessageWidget::Error,
+                              true);
         }
     });
 

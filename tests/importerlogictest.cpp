@@ -57,6 +57,16 @@ private:
         return path;
     }
 
+    // A .layout.latte whose only content is the given group, with no LayoutSettings/version key:
+    // what a hand-written or stripped file looks like. Latte's own files always carry the key.
+    QString writeVersionlessLayoutFile(const QString &path, const QString &group)
+    {
+        KConfig c(path);
+        c.group(group).group(QStringLiteral("1")).writeEntry(QStringLiteral("plugin"), QStringLiteral("org.kde.latte.containment"));
+        c.sync();
+        return path;
+    }
+
     // Build a .latterc tar archive holding the named member files. Each pair is
     // (archive member name -> a KConfig group/key/value triplet rendered to text),
     // matching what fileVersion() peeks at: lattedockrc[UniversalSettings/version]
@@ -130,6 +140,8 @@ private Q_SLOTS:
     void initTestCase();
 
     void fileVersionLayoutFiles();
+    void fileVersionLayoutWithoutVersionKey();
+    void fileVersionLayoutWithoutVersionKeyOrKnownGroup();
     void fileVersionMissingAndForeign();
     void fileVersionArchiveConfigV1();
     void fileVersionArchiveConfigV2();
@@ -145,6 +157,7 @@ private Q_SLOTS:
 
     void importLayoutHelperCopiesV2();
     void importLayoutHelperRejectsNonV2();
+    void importLayoutHelperCopiesVersionless();
     void importLayoutHelperDedupsName();
     void availableTemplatesScanAndDedup();
     void autostartEnableDisableRoundTrip();
@@ -183,6 +196,33 @@ void ImporterLogicTest::fileVersionLayoutFiles()
     QCOMPARE(Importer::fileVersion(v2), Importer::LayoutVersion2);
     // A .layout.latte with version != 2 is not a recognised modern layout.
     QCOMPARE(Importer::fileVersion(v1), Importer::UnknownFileType);
+}
+
+void ImporterLogicTest::fileVersionLayoutWithoutVersionKey()
+{
+    // The loader reads a missing version key as 2, so a file with a layout group but no key is a
+    // current layout; an explicit version other than 2 is still refused (fileVersionLayoutFiles).
+    const QString withSettings = writeVersionlessLayoutFile(configPath() + QStringLiteral("/nokey-settings.layout.latte"),
+                                                            QStringLiteral("LayoutSettings"));
+    const QString withContainments = writeVersionlessLayoutFile(configPath() + QStringLiteral("/nokey-containments.layout.latte"),
+                                                                QStringLiteral("Containments"));
+
+    QCOMPARE(Importer::fileVersion(withSettings), Importer::LayoutVersion2);
+    QCOMPARE(Importer::fileVersion(withContainments), Importer::LayoutVersion2);
+}
+
+void ImporterLogicTest::fileVersionLayoutWithoutVersionKeyOrKnownGroup()
+{
+    // Without a version key the file must at least look like a layout.
+    const QString empty = configPath() + QStringLiteral("/empty.layout.latte");
+    QFile f(empty);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.close();
+    const QString foreign = writeVersionlessLayoutFile(configPath() + QStringLiteral("/foreign.layout.latte"),
+                                                       QStringLiteral("SomethingElse"));
+
+    QCOMPARE(Importer::fileVersion(empty), Importer::UnknownFileType);
+    QCOMPARE(Importer::fileVersion(foreign), Importer::UnknownFileType);
 }
 
 void ImporterLogicTest::fileVersionMissingAndForeign()
@@ -371,6 +411,18 @@ void ImporterLogicTest::importLayoutHelperRejectsNonV2()
     const QString bad = writeLayoutFile(configPath() + QStringLiteral("/bad-source.layout.latte"), 1);
     QVERIFY(Importer::importLayoutHelper(bad, QStringLiteral("Bad")).isEmpty());
     QVERIFY(!Importer::layoutExists(QStringLiteral("Bad")));
+}
+
+void ImporterLogicTest::importLayoutHelperCopiesVersionless()
+{
+    const QString src = writeVersionlessLayoutFile(configPath() + QStringLiteral("/versionless-source.layout.latte"),
+                                                   QStringLiteral("LayoutSettings"));
+    QCOMPARE(Importer::importLayoutHelper(src, QStringLiteral("Versionless")), QStringLiteral("Versionless"));
+    QVERIFY(Importer::layoutExists(QStringLiteral("Versionless")));
+
+    // Pins the loader's side of the agreement: it reads the missing key as the current version.
+    Latte::Layout::AbstractLayout loaded(nullptr, Importer::layoutUserFilePath(QStringLiteral("Versionless")), QStringLiteral("Versionless"));
+    QCOMPARE(loaded.version(), 2);
 }
 
 void ImporterLogicTest::importLayoutHelperDedupsName()
