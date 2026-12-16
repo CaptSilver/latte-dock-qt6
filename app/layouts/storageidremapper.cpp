@@ -9,34 +9,24 @@
 namespace Latte {
 namespace Layouts {
 
-const int StorageIdRemapper::CONTAINMENTIDBASE = 12;
-const int StorageIdRemapper::APPLETIDBASE = 40;
-const int StorageIdRemapper::MAXID = 32000;
-
-// Verbatim port of Storage::availableId (storage.cpp).
+// Lowest free id at or above base and below MAXID, empty when there is none.
 // Scans the snapshot lists by value so callers can pass evolving state
 // without risk of the helper mutating it.
 QString StorageIdRemapper::availableId(QStringList all, QStringList assigned, int base)
 {
-    bool found = false;
-
-    int i = base;
-
-    while (!found && i < 32000) {
+    for (int i = base; i < MAXID; ++i) {
         QString iStr = QString::number(i);
 
         if (!all.contains(iStr) && !assigned.contains(iStr)) {
             return iStr;
         }
-
-        i++;
     }
 
     return QStringLiteral("");
 }
 
-// Verbatim port of the assignment + 2-cycle-fix section of
-// Storage::newUniqueIdsFile (storage.cpp ~:399-455).
+// The assignment + 2-cycle-fix section of
+// Storage::newUniqueIdsFile, lifted out so it can run without KConfig.
 // qDebug() lines are omitted (diagnostic only, not behavioral).
 IdRemap StorageIdRemapper::remap(const IdRemapInput &input)
 {
@@ -58,10 +48,10 @@ IdRemap StorageIdRemapper::remap(const IdRemapInput &input)
             continue;
         }
 
-        if (contId.toInt() >= 12 && !input.usedIds.contains(contId) && !assignedIds.contains(contId)) {
+        if (contId.toInt() >= CONTAINMENTIDBASE && !input.usedIds.contains(contId) && !assignedIds.contains(contId)) {
             newId = contId;
         } else {
-            newId = availableId(input.usedIds, assignedIds, 12);
+            newId = availableId(input.usedIds, assignedIds, CONTAINMENTIDBASE);
         }
 
         assignedIds << newId;
@@ -72,17 +62,17 @@ IdRemap StorageIdRemapper::remap(const IdRemapInput &input)
     for (const auto &appId : input.appletIds) {
         QString newId;
 
-        if (appId.toInt() >= 40 && !input.usedIds.contains(appId) && !assignedIds.contains(appId)) {
+        if (appId.toInt() >= APPLETIDBASE && !input.usedIds.contains(appId) && !assignedIds.contains(appId)) {
             newId = appId;
         } else {
-            newId = availableId(input.usedIds, assignedIds, 40);
+            newId = availableId(input.usedIds, assignedIds, APPLETIDBASE);
         }
 
         assignedIds << newId;
         assigned[appId] = newId;
     }
 
-    //! "PROBLEM APPEARED" 2-cycle fix — port of storage.cpp ~:429-455.
+    //! "PROBLEM APPEARED" 2-cycle fix — lifted from Storage::newUniqueIdsFile.
     //! Collapses a strict 2-cycle (cId -> B -> cId) to identity on both sides.
     //! Preset ids are decisions, not collisions to untangle: a swap between two of
     //! them is legitimate and must survive.

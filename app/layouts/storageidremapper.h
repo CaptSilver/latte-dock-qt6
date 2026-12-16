@@ -35,13 +35,14 @@ struct IdRemap {
 class StorageIdRemapper
 {
 public:
-    static const int CONTAINMENTIDBASE; // 12
-    static const int APPLETIDBASE;      // 40
-    static const int MAXID;             // 32000 (exhaustion cap)
+    static constexpr int CONTAINMENTIDBASE = 12;
+    static constexpr int APPLETIDBASE = 40;
+    //! fresh ids are handed out below this; an id of the file at or above it is kept when it is free
+    static constexpr int MAXID = 32000;
 
-    // Exact port of Storage::availableId — lowest i>=base (i<MAXID) whose
-    // QString::number(i) is in NEITHER `all` NOR `assigned`; "" on exhaustion.
-    // Both lists are passed by value, matching the original signature.
+    // Lowest i>=base (i<MAXID) whose QString::number(i) is in NEITHER `all` NOR
+    // `assigned`; "" when there is none. The lists are taken by value so the
+    // caller's state is never mutated.
     static QString availableId(QStringList all, QStringList assigned, int base);
 
     // The full assignment: walk containmentIds at CONTAINMENTIDBASE then

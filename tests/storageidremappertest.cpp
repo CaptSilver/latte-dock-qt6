@@ -33,7 +33,9 @@ class StorageIdRemapperTest : public QObject
 private Q_SLOTS:
     void availableId_findsFirstGapAtOrAboveBase();
     void availableId_exhaustionReturnsEmpty();
+    void availableId_capIsMaxId();
     void remap_keepsHighFreeIdsUnchanged();
+    void remap_firstFreshIdsStartAtTheBases();
     void remap_reassignsLowIds();
     void remap_reassignsCollidingUsedId();
     void remap_containmentsBeforeApplets_distinctRanges();
@@ -65,6 +67,35 @@ void StorageIdRemapperTest::availableId_exhaustionReturnsEmpty()
 {
     // Only slot at base=31999 is taken; 32000 is the exclusive cap → exhausted
     QCOMPARE(StorageIdRemapper::availableId({QL("31999")}, {}, 31999), QL(""));
+}
+
+void StorageIdRemapperTest::availableId_capIsMaxId()
+{
+    const QString last = QString::number(StorageIdRemapper::MAXID - 1);
+
+    // The last id below the cap is handed out while it is free, and is the end of the range once taken.
+    QCOMPARE(StorageIdRemapper::availableId({}, {}, StorageIdRemapper::MAXID - 1), last);
+    QCOMPARE(StorageIdRemapper::availableId({last}, {}, StorageIdRemapper::MAXID - 1), QString());
+    // The cap itself is never handed out.
+    QCOMPARE(StorageIdRemapper::availableId({}, {}, StorageIdRemapper::MAXID), QString());
+}
+
+void StorageIdRemapperTest::remap_firstFreshIdsStartAtTheBases()
+{
+    const QString cBase = QString::number(StorageIdRemapper::CONTAINMENTIDBASE);
+    const QString aBase = QString::number(StorageIdRemapper::APPLETIDBASE);
+    const QString belowC = QString::number(StorageIdRemapper::CONTAINMENTIDBASE - 1);
+    const QString belowA = QString::number(StorageIdRemapper::APPLETIDBASE - 1);
+
+    // Ids below each base get the base itself.
+    IdRemap low = StorageIdRemapper::remap(plain({}, {belowC}, {belowA}));
+    QCOMPARE(low.assigned.value(belowC), cBase);
+    QCOMPARE(low.assigned.value(belowA), aBase);
+
+    // Ids at the base are kept.
+    IdRemap kept = StorageIdRemapper::remap(plain({}, {cBase}, {aBase}));
+    QCOMPARE(kept.assigned.value(cBase), cBase);
+    QCOMPARE(kept.assigned.value(aBase), aBase);
 }
 
 void StorageIdRemapperTest::remap_keepsHighFreeIdsUnchanged()
@@ -149,7 +180,7 @@ void StorageIdRemapperTest::mapped_passthroughForUnknownKey()
 
 void StorageIdRemapperTest::remap_orderKeyBehavior_unknownTokenMapsToEmpty()
 {
-    // In storage.cpp ~:474 the order-key rewrite does `assigned[token]` (operator[]),
+    // In Storage::newUniqueIdsFile the order-key rewrite does `assigned[token]` (operator[]),
     // which INSERTS an empty QString for unknown tokens.  The adapter uses
     // r.assigned.value(token, QString()) to stay output-equivalent without the
     // side-effecting insert — unknown token → "".
