@@ -60,6 +60,10 @@ public:
 
     QString viewTemplateFilePath(const QString templateName) const;
 
+    //! The file of a view template given either its name or its file. A string that is not a
+    //! template name is returned as it is: callers may pass a file outside the templates.
+    QString viewTemplateFileFor(const QString &nameOrFile) const;
+
     static QString templateName(const QString &filePath);
 
     void importSystemLayouts();

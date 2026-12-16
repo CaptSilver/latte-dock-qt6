@@ -23,7 +23,6 @@
 #include "../declarativeimports/interfaces.h"
 #include "../indicator/factory.h"
 #include "../layout/genericlayout.h"
-#include "../layout/viewedges.h"
 #include "../layouts/manager.h"
 #include "../layouts/storage.h"
 #include "../plasma/extended/theme.h"
@@ -565,26 +564,15 @@ void View::exportTemplate()
     exportDlg->show();
 }
 
-void View::newView(const QString &templateFile)
+bool View::newView(const QString &templateFile)
 {
-    if (templateFile.isEmpty() || !m_layout) {
-        return;
+    if (!m_layout) {
+        return false;
     }
 
-    Data::ViewsTable templateviews = Layouts::Storage::self()->views(templateFile);
+    const int scrId = onPrimary() ? m_corona->screenPool()->primaryScreenId() : m_positioner->currentScreenId();
 
-    if (templateviews.rowCount() <= 0) {
-        return;
-    }
-
-    Data::View nextdata = templateviews[0];
-    int scrId = onPrimary() ? m_corona->screenPool()->primaryScreenId() : m_positioner->currentScreenId();
-
-    nextdata.edge = Layout::ViewEdges::forNewView(m_layout->freeEdges(scrId), nextdata.edge);
-
-    nextdata.setState(Data::View::OriginFromViewTemplate, templateFile);
-
-    m_layout->newView(nextdata);
+    return m_layout->newViewFromTemplateFile(templateFile, scrId);
 }
 
 void View::removeView()

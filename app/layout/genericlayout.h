@@ -116,7 +116,8 @@ public:
     void recreateView(Plasma::Containment *containment, bool delayed = true);
     bool hasLatteView(Plasma::Containment *containment);
 
-    bool newView(const QString &templateName);
+    //! Adds the first view of a view-template file, on the first free edge of the given screen
+    bool newViewFromTemplateFile(const QString &templateFile, int screenId);
     Data::View newView(const Latte::Data::View &nextViewData);
     void removeView(const Latte::Data::View &viewData);
     void updateView(const Latte::Data::View &viewData);    

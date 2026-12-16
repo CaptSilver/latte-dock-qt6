@@ -255,6 +255,12 @@ QString Manager::viewTemplateFilePath(const QString templateName) const
     return QString();
 }
 
+QString Manager::viewTemplateFileFor(const QString &nameOrFile) const
+{
+    const QString file = viewTemplateFilePath(nameOrFile);
+    return file.isEmpty() ? nameOrFile : file;
+}
+
 void Manager::installCustomLayoutTemplate(const QString &templateFilePath)
 {
     if (!templateFilePath.endsWith(CoronaHelpers::LAYOUTEXTENSION)) {

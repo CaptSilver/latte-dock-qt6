@@ -45,6 +45,7 @@ private Q_SLOTS:
     void layoutTemplatesFrontLoadsDefaultAndEmpty();
     void layoutTemplateForNameFoundAndMissing();
     void viewTemplateLookups();
+    void viewTemplateFileForAcceptsANameOrAFile();
     void proposedPathDedupesAndRoutesByExtension();
     void newLayoutCreatesFileFromTemplate();
     void newLayoutRejectsUnknownTemplate();
@@ -120,6 +121,19 @@ void TemplatesManagerTest::viewTemplateLookups()
 
     // Shipped templates are system, never custom.
     QVERIFY(!m_tm->hasCustomLayoutTemplate(QStringLiteral("Default")));
+}
+
+void TemplatesManagerTest::viewTemplateFileForAcceptsANameOrAFile()
+{
+    const QString path = m_tm->viewTemplateFilePath(QStringLiteral("Default Dock"));
+    QVERIFY(!path.isEmpty());
+    // a template name maps to its file
+    QCOMPARE(m_tm->viewTemplateFileFor(QStringLiteral("Default Dock")), path);
+    // the id the context menu sends is already the file
+    QCOMPARE(m_tm->viewTemplateFileFor(path), path);
+    // anything else is taken to be a file the caller chose
+    QCOMPARE(m_tm->viewTemplateFileFor(QStringLiteral("/no/such/dir/x.view.latte")), QStringLiteral("/no/such/dir/x.view.latte"));
+    QVERIFY(m_tm->viewTemplateFileFor(QString()).isEmpty());
 }
 
 void TemplatesManagerTest::proposedPathDedupesAndRoutesByExtension()

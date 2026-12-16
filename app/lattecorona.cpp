@@ -792,16 +792,24 @@ QStringList Corona::viewTemplatesData()
 
 void Corona::addView(const uint &containmentId, const QString &templateId)
 {
+    //! callers send a template name or a template file, whichever they have
+    const QString templateFile = templatesManager()->viewTemplateFileFor(templateId);
+    bool added{false};
+
     if (containmentId <= 0) {
         auto currentlayouts = layoutsManager()->currentLayouts();
-        if (currentlayouts.count() > 0) {
-            currentlayouts[0]->newView(templateId);
+        if (currentlayouts.count() > 0 && currentlayouts[0]->isActive()) {
+            added = currentlayouts[0]->newViewFromTemplateFile(templateFile, screenPool()->primaryScreenId());
         }
     } else {
         auto view = layoutsManager()->synchronizer()->viewForContainment((int)containmentId);
         if (view) {
-            view->newView(templateId);
+            added = view->newView(templateFile);
         }
+    }
+
+    if (!added) {
+        qWarning() << "Latte: addView created no view for template" << templateId << "and containment" << containmentId;
     }
 }
 

@@ -15,6 +15,7 @@
 #include "../app/layout/centrallayout.h"
 #include "../app/data/viewdata.h"
 #include "../app/layouts/storage.h"
+#include "../app/screenpool.h"
 #include "coronafixture.h"
 
 #include <QSignalSpy>
@@ -41,6 +42,8 @@ private Q_SLOTS:
     void desktopContainmentsOfTheFileAreLeftOut();
     void containmentAddedIsEmittedOncePerContainment();
     void importingTwiceKeepsEveryIdUnique();
+    void templateFileBecomesAViewOfTheLayout();
+    void missingTemplateFileCreatesNothing();
 
 private:
     //! Latte containment 1 holding an applet that points at subcontainment 99, the
@@ -147,6 +150,31 @@ void StorageImportTest::importedViewCarriesTheCoronasIds()
 
     //! the Latte containment and the subcontainment, not the desktop containment
     QCOMPARE(m_corona->containments().size(), before + 2);
+}
+
+void StorageImportTest::templateFileBecomesAViewOfTheLayout()
+{
+    CentralLayout layout(nullptr, writeLayout(QStringLiteral("fromfile.latte")), QStringLiteral("fromfile"));
+    layout.setCorona(m_corona);
+
+    const int before = m_corona->containments().size();
+    const int primaryId = m_corona->screenPool()->primaryScreenId();
+    QVERIFY(layout.newViewFromTemplateFile(writeLayout(QStringLiteral("fromfile-template.latte")), primaryId));
+
+    //! the Latte containment and its subcontainment, not the desktop containment
+    QCOMPARE(m_corona->containments().size(), before + 2);
+}
+
+void StorageImportTest::missingTemplateFileCreatesNothing()
+{
+    CentralLayout layout(nullptr, writeLayout(QStringLiteral("missing.latte")), QStringLiteral("missing"));
+    layout.setCorona(m_corona);
+
+    const int before = m_corona->containments().size();
+    const int primaryId = m_corona->screenPool()->primaryScreenId();
+    QVERIFY(!layout.newViewFromTemplateFile(m_files.filePath(QStringLiteral("absent.latte")), primaryId));
+    QVERIFY(!layout.newViewFromTemplateFile(QString(), primaryId));
+    QCOMPARE(m_corona->containments().size(), before);
 }
 
 void StorageImportTest::appletReferenceFollowsTheSubcontainmentsNewId()

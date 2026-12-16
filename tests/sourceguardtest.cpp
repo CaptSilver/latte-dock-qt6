@@ -227,6 +227,7 @@ private Q_SLOTS:
     void panelBackground_updateShadow_emitsNotify();
     void synchronizer_unloadLayouts_unloadsViewsBeforeContainments();
     void corona_showSettingsWindow_warnsWhenInStartup();
+    void corona_addView_resolvesTheTemplateOnceForBothBranches();
     void corona_windowColorScheme_forwardsToTheSchemesTracker();
     void deadCompositingBranchesAreCollapsed();
     void synchronizer_runningActivities_usesStatesCache();
@@ -540,6 +541,23 @@ void SourceGuardTest::corona_showSettingsWindow_warnsWhenInStartup()
     // true forever; the guard must log rather than silently swallow the request.
     QVERIFY2(s.contains(QStringLiteral("if(m_inStartup){qWarning")),
              "showSettingsWindow must warn, not silently return, while startup is blocked");
+}
+
+void SourceGuardTest::corona_addView_resolvesTheTemplateOnceForBothBranches()
+{
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/lattecorona.cpp")),
+                                            QStringLiteral("void Corona::addView(const uint &containmentId, const QString &templateId)")));
+    QVERIFY2(!s.isEmpty(), "Corona::addView() not found");
+    // Callers send a template name or a template file; the zero branch used to read it as a
+    // name and the other as a file. One mapping up front feeds both.
+    const int resolved = s.indexOf(QStringLiteral("templatesManager()->viewTemplateFileFor(templateId)"));
+    QVERIFY2(resolved >= 0, "addView must map templateId to a file through the templates manager");
+    QVERIFY2(resolved < s.indexOf(QStringLiteral("if(containmentId")), "the mapping must happen before the branch on containmentId");
+    // the mapping call is the only place the raw argument may appear, besides the warning
+    QCOMPARE(s.count(QStringLiteral("templateId")), 2);
+    QVERIFY2(s.contains(QStringLiteral("newViewFromTemplateFile(templateFile,")), "the layout branch must get the mapped file");
+    QVERIFY2(s.contains(QStringLiteral("view->newView(templateFile)")), "the view branch must get the mapped file");
+    QVERIFY2(s.contains(QStringLiteral("qWarning")), "addView must say so when no view was created");
 }
 
 void SourceGuardTest::corona_windowColorScheme_forwardsToTheSchemesTracker()

@@ -1257,25 +1257,24 @@ void GenericLayout::syncToLayoutFile(bool removeLayoutId)
     Layouts::Storage::self()->syncToLayoutFile(this, removeLayoutId);
 }
 
-bool GenericLayout::newView(const QString &templateName)
+bool GenericLayout::newViewFromTemplateFile(const QString &templateFile, int screenId)
 {
-    if (!isActive() || !m_corona->templatesManager()->hasViewTemplate(templateName)) {
+    //! an empty path must not reach Storage::views(), it would open the application's own config
+    if (templateFile.isEmpty()) {
         return false;
     }
 
-    QString templatefilepath = m_corona->templatesManager()->viewTemplateFilePath(templateName);
-    Data::ViewsTable templateviews = Layouts::Storage::self()->views(templatefilepath);
+    Data::ViewsTable templateviews = Layouts::Storage::self()->views(templateFile);
 
     if (templateviews.rowCount() <= 0) {
         return false;
     }
 
     Data::View nextdata = templateviews[0];
-    int scrId = m_corona->screenPool()->primaryScreenId();
 
-    nextdata.edge = ViewEdges::forNewView(freeEdges(scrId), nextdata.edge);
+    nextdata.edge = ViewEdges::forNewView(freeEdges(screenId), nextdata.edge);
 
-    nextdata.setState(Data::View::OriginFromViewTemplate, templatefilepath);
+    nextdata.setState(Data::View::OriginFromViewTemplate, templateFile);
 
     newView(nextdata);
 

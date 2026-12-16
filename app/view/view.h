@@ -263,7 +263,7 @@ public:
     void disconnectSensitiveSignals();
 
 public Q_SLOTS:
-    Q_INVOKABLE void newView(const QString &templateFile);
+    Q_INVOKABLE bool newView(const QString &templateFile);
     Q_INVOKABLE void removeView();
     Q_INVOKABLE void duplicateView();
     Q_INVOKABLE void exportTemplate();
