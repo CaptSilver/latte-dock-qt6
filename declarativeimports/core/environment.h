@@ -20,11 +20,11 @@ class Environment final: public QObject
 
     Q_PROPERTY(int separatorLength READ separatorLength CONSTANT)
 
-    Q_PROPERTY(uint shortDuration READ shortDuration NOTIFY shortDurationChanged)
-    Q_PROPERTY(uint longDuration READ longDuration NOTIFY longDurationChanged)
+    Q_PROPERTY(uint shortDuration READ shortDuration CONSTANT)
+    Q_PROPERTY(uint longDuration READ longDuration CONSTANT)
 
-    Q_PROPERTY(uint frameworksVersion READ frameworksVersion NOTIFY frameworksVersionChanged)
-    Q_PROPERTY(uint plasmaDesktopVersion READ plasmaDesktopVersion NOTIFY plasmaDesktopVersionChanged)
+    Q_PROPERTY(uint frameworksVersion READ frameworksVersion CONSTANT)
+    Q_PROPERTY(uint plasmaDesktopVersion READ plasmaDesktopVersion CONSTANT)
 
 public:
     static const int SeparatorLength = 5;
@@ -41,12 +41,6 @@ public:
 
 public Q_SLOTS:
     Q_INVOKABLE uint makeVersion(uint major, uint minor, uint release) const;
-
-Q_SIGNALS:
-    void frameworksVersionChanged();
-    void longDurationChanged();
-    void plasmaDesktopVersionChanged();
-    void shortDurationChanged();
 
 private:
     uint identifyPlasmaDesktopVersion();

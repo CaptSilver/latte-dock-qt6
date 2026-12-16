@@ -17,6 +17,8 @@
 
 // Qt
 #include <QColor>
+#include <QMetaObject>
+#include <QMetaProperty>
 #include <QRect>
 #include <QString>
 #include <QtTest>
@@ -34,6 +36,8 @@ private Q_SLOTS:
     void environment_constants();
     void environment_makeVersion();
     void environment_frameworksVersionMatchesPlasma();
+    void environment_propertiesAreConstant_data();
+    void environment_propertiesAreConstant();
 
     void extras_qRectToStr();
     void extras_qEnumToStrLocation();
@@ -117,6 +121,31 @@ void CoreToolsTest::environment_frameworksVersionMatchesPlasma()
 
     // frameworksVersion() returns the compiled-in libplasma version verbatim.
     QCOMPARE(env.frameworksVersion(), static_cast<uint>(PLASMA_VERSION));
+}
+
+void CoreToolsTest::environment_propertiesAreConstant_data()
+{
+    QTest::addColumn<QString>("name");
+
+    QTest::newRow("separatorLength") << "separatorLength";
+    QTest::newRow("shortDuration") << "shortDuration";
+    QTest::newRow("longDuration") << "longDuration";
+    QTest::newRow("frameworksVersion") << "frameworksVersion";
+    QTest::newRow("plasmaDesktopVersion") << "plasmaDesktopVersion";
+}
+
+void CoreToolsTest::environment_propertiesAreConstant()
+{
+    QFETCH(QString, name);
+
+    const QMetaObject &meta = Latte::Environment::staticMetaObject;
+    const int index = meta.indexOfProperty(name.toUtf8().constData());
+    QVERIFY2(index >= 0, "property missing from Latte::Environment's meta-object");
+
+    // These values are fixed at build time, so QML reads them without subscribing to anything.
+    const QMetaProperty property = meta.property(index);
+    QVERIFY(property.isConstant());
+    QVERIFY(!property.hasNotifySignal());
 }
 
 void CoreToolsTest::extras_qRectToStr()
