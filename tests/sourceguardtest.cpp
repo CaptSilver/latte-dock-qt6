@@ -333,6 +333,7 @@ private Q_SLOTS:
     void view_isSingleIsOriginalViewOnly();
     void layout_genericVirtualsMatchOverrides();
     void unreadAbilityMembersAndHostApiAreGone();
+    void unreadPackagePropertiesAreGone();
     void checkBoxesNameTheirConfigKeyOnce();
     void checkBoxesDoNotReadTheShadowedIndicatorName();
     void checkBoxBindPropertiesResolveToABoolConfigKey();
@@ -2806,6 +2807,74 @@ void SourceGuardTest::unreadAbilityMembersAndHostApiAreGone()
         {"declarativeimports/abilities/definition/metrics/mask/Thickness.qml", "propertyintzoomed:", "live, and spelled like the deleted maxZoomed"},
         {"declarativeimports/abilities/definition/metrics/mask/Thickness.qml", "propertyintmaxZoomedForItems:", "live, and spelled like the deleted maxMediumForItems"},
         {"declarativeimports/components/IndicatorItem.qml", "level.indicator", "the branch that actually resolves an indicator"},
+    };
+
+    for (const Rule &r : kept) {
+        const QString rel = QString::fromUtf8(r.file);
+        const QString s = stripped(withoutComments(readRepoFile(rel)));
+        QVERIFY2(!s.isEmpty(), qPrintable(QStringLiteral("%1 not found").arg(rel)));
+        QVERIFY2(s.contains(QString::fromUtf8(r.needle)),
+                 qPrintable(QStringLiteral("%1 must keep %2 -- %3").arg(rel, QString::fromUtf8(r.needle), QString::fromUtf8(r.why))));
+    }
+}
+
+void SourceGuardTest::unreadPackagePropertiesAreGone()
+{
+    // Properties declared on package-internal items that nothing reads. QML answers a missing
+    // property with `undefined`, so an over-deletion next to one of these goes unnoticed, and the
+    // containment main.qml is not compiled by qmlloadcompile at all: the kept list is the only
+    // mechanical check that a block delete stopped at the right line.
+    struct Rule
+    {
+        const char *file;
+        const char *needle;
+        const char *why;
+    };
+
+    static const Rule gone[] = {
+        {"containment/package/contents/ui/applet/ItemWrapper.qml", "readonlypropertyrealappletMaximumThickness:", "no reader tree-wide"},
+        {"containment/package/contents/ui/applet/AppletItem.qml", "readonlypropertyboolatScreenEdge:", "no reader tree-wide"},
+        {"containment/package/contents/ui/applet/AppletItem.qml", "readonlypropertyboolacceptMouseEvents:", "no reader tree-wide"},
+        {"containment/package/contents/ui/main.qml", "propertyboolwindowIsTouching:", "no reader tree-wide"},
+        {"containment/package/contents/ui/main.qml", "propertyboolinFullJustify:", "no reader tree-wide"},
+        {"containment/package/contents/ui/main.qml", "propertyboolonlyAddingStarup:", "no reader tree-wide"},
+        {"containment/package/contents/ui/main.qml", "propertyintpanelEdgeSpacing:", "read background.lengthMargins, which no item declares"},
+        {"containment/package/contents/ui/main.qml", "propertyintcurrentIconIndex:", "no reader tree-wide"},
+        {"containment/package/contents/ui/background/BackgroundProperties.qml", "readonlypropertyboolhasBothLengthShadows:", "no reader tree-wide"},
+        {"plasmoid/package/contents/ui/main.qml", "propertyboolinitializationStep:", "no reader tree-wide"},
+        {"plasmoid/package/contents/ui/main.qml", "propertyintclearWidth", "no reader tree-wide"},
+        {"plasmoid/package/contents/ui/main.qml", "propertyintclearHeight", "no reader tree-wide"},
+        {"plasmoid/package/contents/ui/main.qml", "propertyintnewDroppedPosition:", "no reader tree-wide"},
+        {"plasmoid/package/contents/ui/main.qml", "propertyintthemePanelSize:", "no reader tree-wide"},
+        {"plasmoid/package/contents/ui/task/TaskItem.qml", "propertyboolinPopup:", "no reader tree-wide"},
+        {"shell/package/contents/views/Panel.qml", "readonlypropertyboolverticalPanel:", "no reader tree-wide"},
+        // Both imports served only hasBothLengthShadows.
+        {"containment/package/contents/ui/background/BackgroundProperties.qml", "org.kde.plasma.plasmoid", "its only user was hasBothLengthShadows"},
+        {"containment/package/contents/ui/background/BackgroundProperties.qml", "org.kde.plasma.core", "its only user was hasBothLengthShadows"},
+    };
+
+    for (const Rule &r : gone) {
+        const QString rel = QString::fromUtf8(r.file);
+        const QString s = stripped(withoutComments(readRepoFile(rel)));
+        QVERIFY2(!s.isEmpty(), qPrintable(QStringLiteral("%1 not found").arg(rel)));
+        QVERIFY2(!s.contains(QString::fromUtf8(r.needle)),
+                 qPrintable(QStringLiteral("%1 still carries %2 -- %3").arg(rel, QString::fromUtf8(r.needle), QString::fromUtf8(r.why))));
+    }
+
+    // The live neighbours of each deleted block.
+    static const Rule kept[] = {
+        {"containment/package/contents/ui/applet/ItemWrapper.qml", "readonlypropertyrealappletLength:", "neighbour of the deleted block"},
+        {"containment/package/contents/ui/applet/ItemWrapper.qml", "readonlypropertyrealappletThickness:", "neighbour of the deleted block"},
+        {"containment/package/contents/ui/applet/ItemWrapper.qml", "readonlypropertyrealappletMinimumThickness:", "read by onAppletMinimumThicknessChanged"},
+        {"containment/package/contents/ui/applet/ItemWrapper.qml", "readonlypropertyrealappletPreferredThickness:", "still read by the thickness bindings"},
+        {"containment/package/contents/ui/applet/AppletItem.qml", "propertyboollastChildOfEndLayout:", "sits directly above the deleted atScreenEdge"},
+        {"containment/package/contents/ui/applet/AppletItem.qml", "propertyboolfirstAppletInContainer:", "sits directly below the deleted atScreenEdge"},
+        {"containment/package/contents/ui/main.qml", "propertybooleditMode:", "sits above the deleted windowIsTouching"},
+        {"containment/package/contents/ui/main.qml", "propertyboolfloatingInternalGapIsForced:", "sits below the deleted windowIsTouching"},
+        {"containment/package/contents/ui/main.qml", "propertyboolinStartup:", "sits beside the deleted inFullJustify and onlyAddingStarup"},
+        {"containment/package/contents/ui/main.qml", "readonlypropertyintnoApplets:", "sits above the deleted currentIconIndex"},
+        {"containment/package/contents/ui/main.qml", "propertyboolbackgroundShadowsInRegularStateEnabled:", "sits below the deleted panelEdgeSpacing"},
+        {"plasmoid/package/contents/ui/main.qml", "propertyintnoTasksInAnimation:", "sits between the deleted clearHeight and themePanelSize"},
     };
 
     for (const Rule &r : kept) {

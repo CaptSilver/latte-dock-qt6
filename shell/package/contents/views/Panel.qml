@@ -27,8 +27,6 @@ KSvg.FrameSvgItem {
     property Item containment
     property Item viewLayout
 
-    readonly property bool verticalPanel: containment && containment.formFactor === PlasmaCore.Types.Vertical
-
     /*  Rectangle{
         anchors.fill: parent
         color: "transparent"

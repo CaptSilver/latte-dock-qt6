@@ -108,51 +108,6 @@ Item {
     property bool lastChildOfMainLayout: index === appletItem.layouter.mainLayout.lastVisibleIndex
     property bool lastChildOfEndLayout: index === appletItem.layouter.endLayout.lastVisibleIndex
 
-    readonly property bool atScreenEdge: {
-        if (appletItem.myView.alignment === LatteCore.Types.Center) {
-            return false;
-        }
-
-        if (appletItem.myView.alignment === LatteCore.Types.Justify) {
-            //! Justify case
-            if (root.maxLengthPerCentage!==100 || Plasmoid.configuration.offset!==0) {
-                return false;
-            }
-
-            if (root.isHorizontal) {
-                if (firstChildOfStartLayout) {
-                    return latteView && latteView.x === latteView.screenGeometry.x;
-                } else if (lastChildOfEndLayout) {
-                    return latteView && ((latteView.x + latteView.width) === (latteView.screenGeometry.x + latteView.screenGeometry.width));
-                }
-            } else {
-                if (firstChildOfStartLayout) {
-                    return latteView && latteView.y === latteView.screenGeometry.y;
-                } else if (lastChildOfEndLayout) {
-                    return latteView && ((latteView.y + latteView.height) === (latteView.screenGeometry.y + latteView.screenGeometry.height));
-                }
-            }
-
-            return false;
-        }
-
-        if (appletItem.myView.alignment === LatteCore.Types.Left && Plasmoid.configuration.offset===0) {
-            //! Left case
-            return firstChildOfMainLayout;
-        } else if (appletItem.myView.alignment === LatteCore.Types.Right && Plasmoid.configuration.offset===0) {
-            //! Right case
-            return lastChildOfMainLayout;
-        }
-
-        if (appletItem.myView.alignment === LatteCore.Types.Top && Plasmoid.configuration.offset===0) {
-            return firstChildOfMainLayout && latteView && latteView.y === latteView.screenGeometry.y;
-        } else if (appletItem.myView.alignment === LatteCore.Types.Bottom && Plasmoid.configuration.offset===0) {
-            return lastChildOfMainLayout && latteView && ((latteView.y + latteView.height) === (latteView.screenGeometry.y + latteView.screenGeometry.height));
-        }
-
-        return false;
-    }
-
     //applet is in starting edge
     property bool firstAppletInContainer: (index >=0) &&
                                           ((index === layouter.startLayout.firstVisibleIndex)
@@ -164,13 +119,6 @@ Item {
                                          ((index === layouter.startLayout.lastVisibleIndex)
                                           || (index === layouter.mainLayout.lastVisibleIndex)
                                           || (index === layouter.endLayout.lastVisibleIndex))
-
-    readonly property bool acceptMouseEvents: applet
-                                              && !indexerIsSupported
-                                              && !originalAppletBehavior
-                                              && parabolicEffectIsSupported
-                                              && !appletItem.isSeparator
-                                              && !communicator.requires.parabolicEffectLocked
 
     //! This property is an effort in order to group behaviors into one property. This property is responsible to enable/disable
     //! Applets OnTop MouseArea which is used for ParabolicEffect and ThinTooltips. For Latte panels things

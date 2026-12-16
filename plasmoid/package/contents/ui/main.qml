@@ -48,7 +48,6 @@ PlasmoidItem {
     property bool disableAllWindowsFunctionality: Plasmoid.configuration.hideAllTasks
     property bool inActivityChange: false
     property bool inDraggingPhase: false
-    property bool initializationStep: false //true
     property bool isHovered: false
     property bool showBarLine: Plasmoid.configuration.showBarLine
     property bool useThemePanel: Plasmoid.configuration.useThemePanel
@@ -59,12 +58,7 @@ PlasmoidItem {
 
     property bool hasTaskDemandingAttention: false
 
-    property int clearWidth
-    property int clearHeight
-
-    property int newDroppedPosition: -1
     property int noTasksInAnimation: 0
-    property int themePanelSize: Plasmoid.configuration.panelSize
 
     property int location : {
         if (Plasmoid.location === PlasmaCore.Types.LeftEdge

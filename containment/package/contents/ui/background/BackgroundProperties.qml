@@ -6,8 +6,6 @@
 import QtQuick 2.0
 
 import "./types" as BackgroundTypes
-import org.kde.plasma.plasmoid 2.0
-import org.kde.plasma.core 2.0 as PlasmaCore
 
 Item{
     property bool isShown: false
@@ -17,13 +15,6 @@ Item{
     property bool hasRightBorder: false
     property bool hasTopBorder: false
     property bool hasBottomBorder: false
-    readonly property bool hasBothLengthShadows:{
-        if (Plasmoid.formFactor === PlasmaCore.Types.Vertical) {
-            return (hasTopBorder && hasBottomBorder);
-        }
-
-        return (hasLeftBorder && hasRightBorder);
-    }
 
     property real offset: 0
     property real length: 0

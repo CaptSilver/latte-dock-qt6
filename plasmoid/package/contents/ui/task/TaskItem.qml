@@ -72,7 +72,6 @@ AbilityItem.BasicItem {
     property bool inBlockingAnimation: false
     property bool inBouncingAnimation: false
     property bool inNewWindowBuiltinAnimation: false
-    property bool inPopup: false
     property bool inRemoveStage: false
 
     property bool isLauncherBuiltinAnimationRunning: false

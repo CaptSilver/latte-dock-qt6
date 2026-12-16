@@ -109,11 +109,6 @@ ContainmentItem {
     property bool drawShadowsExternal: panelShadowsActive && behaveAsPlasmaPanel
 
     property bool editMode: Plasmoid.userConfiguring
-    property bool windowIsTouching: latteView && latteView.windowsTracker
-                                    && (latteView.windowsTracker.currentScreen.activeWindowTouching
-                                        || latteView.windowsTracker.currentScreen.activeWindowTouchingEdge
-                                        || hasExpandedApplet)
-
     property bool floatingInternalGapIsForced: Plasmoid.configuration.floatingInternalGapIsForced
 
     property bool hasFloatingGapInputEventsDisabled: root.screenEdgeMarginEnabled
@@ -178,14 +173,12 @@ ContainmentItem {
     property bool closeActiveWindowEnabled: Plasmoid.configuration.closeActiveWindowEnabled
     property bool dragActiveWindowEnabled: Plasmoid.configuration.dragActiveWindowEnabled
     property bool immutable: Plasmoid.immutable
-    property bool inFullJustify: (Plasmoid.configuration.alignment === LatteCore.Types.Justify) && (maxLengthPerCentage===100)
     property bool inStartup: true
 
     property bool isHorizontal: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
     property bool isVertical: !isHorizontal
 
     property bool mouseWheelActions: Plasmoid.configuration.mouseWheelActions
-    property bool onlyAddingStarup: true //is used for the initialization phase in startup where there aren't removals, this variable provides a way to grow icon size
 
     //FIXME: possibly this is going to be the default behavior, this user choice
     //has been dropped from the Dock Configuration Window
@@ -229,7 +222,6 @@ ContainmentItem {
     property int scrollAction: Plasmoid.configuration.scrollAction
 
     property bool panelOutline: Plasmoid.configuration.panelOutline
-    property int panelEdgeSpacing: Math.max(background.lengthMargins, 1.5*myView.itemShadow.size)
 
     property bool backgroundShadowsInRegularStateEnabled: LatteCore.WindowSystem.compositingActive
                                                           && userShowPanelBackground
@@ -348,16 +340,6 @@ ContainmentItem {
 
     //// BEGIN properties in functions
     readonly property int noApplets: layoutsContainer.appletsCount
-
-    ///The index of user's current icon size
-    property int currentIconIndex:{
-        for(var i=iconsArray.length-1; i>=0; --i){
-            if(iconsArray[i] === metrics.iconSize){
-                return i;
-            }
-        }
-        return 3;
-    }
 
     //// END properties in functions
 
