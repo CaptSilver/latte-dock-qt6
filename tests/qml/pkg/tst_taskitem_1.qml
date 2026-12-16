@@ -40,8 +40,8 @@ TestCase {
     property var contextMenu: null
     property int modifierQt: Qt.MetaModifier
 
-    // Delegate-context names a real ListView would inject. modelIndex(),
-    // SubWindows and generateSubText read bare `index` / `model`; supplying
+    // Delegate-context names a real ListView would inject. modelIndex()
+    // and SubWindows read bare `index` / `model`; supplying
     // them on the creation context lets those bodies run instead of throwing.
     property int index: 0
     property var model: ({ AppPid: -1, AppName: "", IsGroupParent: false })
@@ -652,11 +652,6 @@ TestCase {
         obj.slotWaitingLauncherRemoved("applications:wait.desktop");
         compare(obj.visible, true);
     }
-
-    // generateSubText is live-only: its very first statement dereferences
-    // Plasmoid.configuration.showOnlyCurrentDesktop, and the attached Plasmoid
-    // object has no configuration without a real applet, so the body throws
-    // before any assertable work. Covered live, not here.
 
     // activateNextTask forwards to subWindows.activateNextTask(); for a
     // non-group task that helper returns early without requesting activation.

@@ -24,6 +24,7 @@ import org.kde.latte.components 1.0 as LatteComponents
 import org.kde.draganddrop 2.0
 
 import org.kde.taskmanager 0.1 as TaskManager
+import "../../code/tools.js" as TaskTools
 
 Column {
     id: instance
@@ -35,7 +36,6 @@ Column {
 
     property int appPid: (typeof model !== 'undefined') && (typeof model.AppPid !== 'undefined') ? AppPid : -1
     property int itemIndex: (typeof model !== 'undefined') && (typeof model.index !== 'undefined') ? index : 0
-    property int virtualDesktop: (typeof model !== 'undefined') && (typeof model.VirtualDesktop !== 'undefined') ? VirtualDesktop : 0
     property var activities : (typeof model !== 'undefined') && (typeof model.Activities !== 'undefined') ? Activities : []
 
     spacing: Kirigami.Units.smallSpacing
@@ -180,9 +180,10 @@ Column {
             // TODO: this causes XCB error message when being visible the first time
             readonly property var winId: isWin && windows[flatIndex] !== undefined ? windows[flatIndex] : 0
 
-            //! Shadow size in px; drives both the preview-loader inset (so the
-            //! halo isn't clipped) and the MultiEffect shadowBlur below.
-            readonly property int shadowPx: Math.round(8.0 * Kirigami.Units.devicePixelRatio)
+            //! Shadow size in logical px; drives both the preview-loader inset (so the
+            //! halo isn't clipped) and the MultiEffect shadowBlur below. Item
+            //! coordinates are already device independent, so no ratio is applied.
+            readonly property int shadowPx: 8
 
             PlasmaExtras.Highlight {
                 anchors.fill: hoverHandler
@@ -206,7 +207,7 @@ Column {
                     //! Same shadowPx that insets the loader margin above, so the halo
                     //! width tracks the layout inset.
                     shadowSizePx: thumbnailSourceItem.shadowPx
-                    shadowVerticalOffset: Math.round(3 * Kirigami.Units.devicePixelRatio)
+                    shadowVerticalOffset: 3
                 }
             }
 
@@ -461,18 +462,15 @@ Column {
 
         var subTextEntries = [];
 
-        var virtualDesktops = isGroup ? VirtualDesktops : virtualDesktopParent;
-        var virtualDesktopNameList = [];
-
-        for (var i = 0; i < virtualDesktops.length; ++i) {
-            virtualDesktopNameList.push(virtualDesktopInfo.desktopNames[virtualDesktops[i] - 1]);
-        }
+        var desktopNames = TaskTools.desktopNamesForIds(isGroup ? model.VirtualDesktops : virtualDesktopParent,
+                                                        virtualDesktopInfo.desktopIds,
+                                                        virtualDesktopInfo.desktopNames);
 
         if (!root.showOnlyCurrentDesktop
             && virtualDesktopInfo.numberOfDesktops > 1
-            && (isGroup ? IsOnAllVirtualDesktops : isOnAllVirtualDesktopsParent) !== true
-            && virtualDesktops.length > 0) {
-            subTextEntries.push(i18nc("Comma-separated list of desktops", "On %1", virtualDesktopNameList.join()));
+            && (isGroup ? model.IsOnAllVirtualDesktops : isOnAllVirtualDesktopsParent) !== true
+            && desktopNames.length > 0) {
+            subTextEntries.push(i18nc("Comma-separated list of desktops", "On %1", desktopNames.join()));
         }
 
         var act = isGroup ? activities : activitiesParent;

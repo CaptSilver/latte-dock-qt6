@@ -15,3 +15,24 @@ function insertIndexAt(above, x, y) {
         return stripe-1;
     }
 }
+
+// Names of the desktops a task is on, in the task's order. Desktop ids are opaque
+// (strings on Wayland), so they are matched against desktopIds, never used as indexes.
+// Ids that are not in desktopIds are left out.
+function desktopNamesForIds(ids, desktopIds, desktopNames) {
+    var names = [];
+
+    if (!ids || !desktopIds || !desktopNames) {
+        return names;
+    }
+
+    for (var i = 0; i < ids.length; ++i) {
+        var pos = desktopIds.indexOf(ids[i]);
+
+        if (pos >= 0 && pos < desktopNames.length) {
+            names.push(desktopNames[pos]);
+        }
+    }
+
+    return names;
+}

@@ -104,6 +104,7 @@ TestCase {
           // --- virtualDesktopInfo / activityInfo for generateSubText ---
           + '  property QtObject virtualDesktopInfo: QtObject {\n'
           + '     property var desktopNames: ["Desktop 1", "Desktop 2"]\n'
+          + '     property var desktopIds: ["uuid-a", "uuid-b"]\n'
           + '     property int numberOfDesktops: 2\n'
           + '  }\n'
           + '  property string curActivity: "act-current"\n'
@@ -246,10 +247,10 @@ TestCase {
 
     // generateSubText: non-group with a desktop set on >1 desktops and an empty
     // activity list on >1 running activities -> both an "On ..." line and the
-    // "Available on all activities" line.
+    // "Available on all activities" line. The desktop is looked up by id.
     function test_generateSubText_desktopAndAllActivities() {
         const w = makeWrapper({ isGroup: false,
-                                virtualDesktopParent: [1],          // Desktop 1
+                                virtualDesktopParent: ["uuid-a"],   // Desktop 1 by id
                                 isOnAllVirtualDesktopsParent: false });
         // activitiesParent: empty array -> "all activities" branch (numberOfRunning>1)
         w.activitiesParent = [];
@@ -257,6 +258,78 @@ TestCase {
         const txt = m.generateSubText();
         verify(txt.indexOf("Desktop 1") !== -1, "desktop name missing: " + txt);
         verify(txt.indexOf("all activities") !== -1, "all-activities line missing: " + txt);
+    }
+
+    // Desktop ids are opaque strings; the name comes from the matching desktopIds slot.
+    function test_generateSubText_desktopNameFromStringId() {
+        const w = makeWrapper({ isGroup: false,
+                                virtualDesktopParent: ["uuid-b"],
+                                isOnAllVirtualDesktopsParent: false,
+                                activitiesParent: ["act-current"] });
+        const m = instanceOf(w);
+        compare(m.generateSubText(), "On Desktop 2");
+    }
+
+    function test_generateSubText_severalDesktops() {
+        const w = makeWrapper({ isGroup: false,
+                                virtualDesktopParent: ["uuid-b", "uuid-a"],
+                                isOnAllVirtualDesktopsParent: false,
+                                activitiesParent: ["act-current"] });
+        const m = instanceOf(w);
+        compare(m.generateSubText(), "On Desktop 2,Desktop 1");
+    }
+
+    // An id that resolves to no desktop leaves the line out instead of printing "On ".
+    function test_generateSubText_unknownDesktopIdOmitsLine() {
+        const w = makeWrapper({ isGroup: false,
+                                virtualDesktopParent: ["gone"],
+                                isOnAllVirtualDesktopsParent: false,
+                                activitiesParent: ["act-current"] });
+        compare(instanceOf(w).generateSubText(), "");
+
+        // The [0] the task item binds when a window has no desktop list.
+        const w2 = makeWrapper({ isGroup: false,
+                                 virtualDesktopParent: [0],
+                                 isOnAllVirtualDesktopsParent: false,
+                                 activitiesParent: ["act-current"] });
+        compare(instanceOf(w2).generateSubText(), "");
+    }
+
+    // A grouped task reads its desktops from the delegate model.
+    function test_generateSubText_group_readsModelDesktops() {
+        const w = makeWrapper({ isGroup: true,
+                                activitiesParent: [],
+                                model: { VirtualDesktops: ["uuid-b"], IsOnAllVirtualDesktops: false } });
+        compare(instanceOf(w).generateSubText(), "On Desktop 2\nAvailable on all activities");
+
+        const w2 = makeWrapper({ isGroup: true,
+                                 activitiesParent: [],
+                                 model: { VirtualDesktops: ["uuid-b"], IsOnAllVirtualDesktops: true } });
+        compare(instanceOf(w2).generateSubText(), "Available on all activities");
+    }
+
+    // The thumbnail shadow is sized in logical pixels: item coordinates are already
+    // device independent, so the size, the loader inset and the shadow offset are
+    // plain numbers.
+    function test_thumbnailShadow_usesLogicalSizes() {
+        const w = makeWrapper({ isWin: true, isGroup: false });
+        const m = instanceOf(w);
+
+        const src = findFirst(m, function(n) { return n.shadowPx !== undefined; });
+        verify(src, "thumbnail source item not found");
+        compare(src.shadowPx, 8);
+
+        const loader = findFirst(m, function(n) {
+            return n.source !== undefined && String(n.source).indexOf("PipeWireThumbnail") !== -1;
+        });
+        verify(loader, "preview thumbnail loader not found");
+        compare(loader.anchors.margins, 8);
+
+        const sh = findFirst(m, function(n) { return n.shadowSizePx !== undefined; });
+        verify(sh, "thumbnail ShadowedItem not found");
+        compare(sh.shadowSizePx, 8);
+        compare(sh.shadowVerticalOffset, 3);
+        verify(sh.shadowBlur > 0, "shadow has no blur: " + sh.shadowBlur);
     }
 
     // generateSubText: non-group on a specific non-current activity ->

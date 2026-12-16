@@ -3,10 +3,13 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-// Characterization test for insertIndexAt, the drop-index helper the tasks DropArea
-// calls from onDragMove. That handler dereferences a DeclarativeDragDropEvent and is
-// not reachable headlessly, so the only way to pin the arithmetic is to call the
-// helper directly.
+// Characterization tests for the helpers in tools.js.
+//
+// insertIndexAt is the drop-index helper the tasks DropArea calls from onDragMove.
+// That handler dereferences a DeclarativeDragDropEvent and is not reachable
+// headlessly, so the only way to pin the arithmetic is to call the helper directly.
+//
+// desktopNamesForIds maps a task's opaque desktop ids to display names.
 //
 // tools.js is not a .pragma library, so it runs in the importing component's scope
 // and reads root.vertical and appletAbilities.metrics.totals.length unqualified from
@@ -72,5 +75,25 @@ TestCase {
     // A drop at the very edge lands before the first task.
     function test_dropAtOrigin() {
         compare(TaskTools.insertIndexAt(null, 0, 0), -1);
+    }
+
+    function test_desktopNamesForIds_mapsIdToName() {
+        compare(TaskTools.desktopNamesForIds(["uuid-b"], ["uuid-a", "uuid-b"], ["One", "Two"]), ["Two"]);
+    }
+
+    function test_desktopNamesForIds_keepsTaskOrder() {
+        compare(TaskTools.desktopNamesForIds(["uuid-b", "uuid-a"], ["uuid-a", "uuid-b"], ["One", "Two"]),
+                ["Two", "One"]);
+    }
+
+    function test_desktopNamesForIds_skipsUnknownIds() {
+        compare(TaskTools.desktopNamesForIds(["gone", 0, "uuid-a"], ["uuid-a", "uuid-b"], ["One", "Two"]), ["One"]);
+        // An id known to desktopIds but with no name at that position.
+        compare(TaskTools.desktopNamesForIds(["uuid-b"], ["uuid-a", "uuid-b"], ["One"]), []);
+    }
+
+    function test_desktopNamesForIds_toleratesMissingInput() {
+        compare(TaskTools.desktopNamesForIds(undefined, ["uuid-a"], ["One"]), []);
+        compare(TaskTools.desktopNamesForIds(["uuid-a"], undefined, ["One"]), []);
     }
 }
