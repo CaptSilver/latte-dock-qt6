@@ -280,18 +280,6 @@ QString Layouts::layoutNameForFreeActivities() const
     return QString();
 }
 
-void Layouts::setCurrentLayoutForFreeActivities(const QString &id)
-{
-    if (m_layoutsTable.containsId(id)) {
-        m_layoutsTable.setLayoutForFreeActivities(id);
-
-        QVector<int> roles;
-        roles << Qt::DisplayRole;
-        roles << Qt::UserRole;
-        Q_EMIT dataChanged(index(0, ACTIVITYCOLUMN), index(rowCount()-1, ACTIVITYCOLUMN), roles);
-    }
-}
-
 void Layouts::setOriginalLayoutForFreeActivities(const QString &id)
 {
     if (o_layoutsTable.containsId(id)) {
@@ -573,19 +561,6 @@ QVariant Layouts::data(const QModelIndex &index, int role) const
     return QVariant{};
 }
 
-QStringList Layouts::cleanStrings(const QStringList &original, const QStringList &occupied)
-{
-    QStringList result;
-
-    for(int i=0; i<original.count(); ++i) {
-        if (!occupied.contains(original[i])) {
-            result << original[i];
-        }
-    }
-
-    return result;
-}
-
 void Layouts::setOriginalActivitiesForLayout(const Latte::Data::Layout &layout)
 {
     if (o_layoutsTable.containsId(layout.id) && m_layoutsTable.containsId(layout.id)) {
@@ -593,13 +568,6 @@ void Layouts::setOriginalActivitiesForLayout(const Latte::Data::Layout &layout)
 
         int mrow = rowForId(layout.id);
         setActivities(mrow, layout.activities);
-    }
-}
-
-void Layouts::setOriginalViewsForLayout(const Latte::Data::Layout &layout)
-{
-    if (o_layoutsTable.containsId(layout.id) && m_layoutsTable.containsId(layout.id)) {
-        o_layoutsTable[layout.id].views = layout.views;
     }
 }
 

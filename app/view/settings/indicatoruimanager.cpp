@@ -117,19 +117,6 @@ void IndicatorUiManager::setParentItem(QQuickItem *parentItem)
     m_parentItem = parentItem;
 }
 
-void IndicatorUiManager::hideAllUi()
-{
-    for (int i=0; i<m_uidata.count(); ++i) {
-        if (m_uidata[i].ui) {
-            //! config ui has already been created and can be provided again
-            QQuickItem *qmlItem = qobject_cast<QQuickItem*>(m_uidata[i].ui->rootObject());
-            if (qmlItem) {
-                qmlItem->setVisible(false);
-            }
-        }
-    }
-}
-
 void IndicatorUiManager::showNextIndicator()
 {
     if (!m_parentItem) {

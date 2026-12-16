@@ -981,11 +981,6 @@ bool View::inEditMode() const
     return containment() && containment()->isUserConfiguring();
 }
 
-bool View::isFloatingPanel() const
-{
-    return m_behaveAsPlasmaPanel && m_screenEdgeMarginEnabled && (m_screenEdgeMargin>0);
-}
-
 bool View::isPreferredForShortcuts() const
 {
     return m_isPreferredForShortcuts;

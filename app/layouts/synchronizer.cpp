@@ -107,18 +107,6 @@ bool Synchronizer::layoutExists(QString layoutName) const
     return m_layouts.containsName(layoutName);
 }
 
-
-bool Synchronizer::isAssigned(QString layoutName) const
-{
-    for(auto activityid : m_assignedLayouts.keys()) {
-        if (m_assignedLayouts[activityid].contains(layoutName)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
 int Synchronizer::centralLayoutPos(QString id) const
 {
     for (int i = 0; i < m_centralLayouts.size(); ++i) {
@@ -496,30 +484,6 @@ void Synchronizer::hideAllViews()
 {
     for (const auto layout : m_centralLayouts) {
         Q_EMIT currentLayoutIsSwitching(layout->name());
-    }
-}
-
-void Synchronizer::pauseLayout(QString layoutName)
-{
-    if (m_manager->memoryUsage() == MemoryUsage::MultipleLayouts) {
-        CentralLayout *layout = centralLayout(layoutName);
-
-        if (!layout || layout->isOnAllActivities()) {
-            return;
-        }
-
-        QStringList appliedactivities = layout->appliedActivities();
-
-        if (!appliedactivities.isEmpty()) {
-            int i = 0;
-
-            for (const auto &activityid : appliedactivities) {
-                //! KActivities 6: stopActivity() removed; pausing activities not supported
-                //! TODO: find alternative to pause activities in KActivities 6
-                Q_UNUSED(activityid)
-                i = i + 1;
-            }
-        }
     }
 }
 

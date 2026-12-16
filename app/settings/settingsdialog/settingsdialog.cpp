@@ -189,11 +189,6 @@ Ui::SettingsDialog *SettingsDialog::ui() const
     return m_ui;
 }
 
-QSize SettingsDialog::storedWindowSize() const
-{
-    return m_windowSize;
-}
-
 void SettingsDialog::setStoredWindowSize(const QSize &size)
 {
     if (m_windowSize == size) {

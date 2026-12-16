@@ -75,7 +75,6 @@ private:
     void onIndicatorRemoved(const QString &type);
     void dropUi(const QString &type);
 
-    void hideAllUi();
     void showNextIndicator();
 
 private:

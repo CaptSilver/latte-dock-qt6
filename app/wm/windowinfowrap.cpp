@@ -28,7 +28,6 @@ WindowInfoWrap::WindowInfoWrap(const WindowInfoWrap &o)
     , m_isShaded(o.m_isShaded)
     , m_isKeepAbove(o.m_isKeepAbove)
     , m_isKeepBelow(o.m_isKeepBelow)
-    , m_hasSkipPager(o.m_hasSkipPager)
     , m_hasSkipSwitcher(o.m_hasSkipSwitcher)
     , m_hasSkipTaskbar(o.m_hasSkipTaskbar)
     , m_isOnAllDesktops(o.m_isOnAllDesktops)
@@ -61,7 +60,6 @@ WindowInfoWrap::WindowInfoWrap(WindowInfoWrap &&o)
     , m_isShaded(o.m_isShaded)
     , m_isKeepAbove(o.m_isKeepAbove)
     , m_isKeepBelow(o.m_isKeepBelow)
-    , m_hasSkipPager(o.m_hasSkipPager)
     , m_hasSkipSwitcher(o.m_hasSkipSwitcher)
     , m_hasSkipTaskbar(o.m_hasSkipTaskbar)
     , m_isOnAllDesktops(o.m_isOnAllDesktops)
@@ -97,7 +95,6 @@ WindowInfoWrap &WindowInfoWrap::operator=(WindowInfoWrap &&rhs)
     m_isShaded = rhs.m_isShaded;
     m_isKeepAbove = rhs.m_isKeepAbove;
     m_isKeepBelow = rhs.m_isKeepBelow;
-    m_hasSkipPager = rhs.m_hasSkipPager;
     m_hasSkipSwitcher = rhs.m_hasSkipSwitcher;
     m_hasSkipTaskbar = rhs.m_hasSkipTaskbar;
     m_isOnAllDesktops = rhs.m_isOnAllDesktops;
@@ -132,7 +129,6 @@ WindowInfoWrap &WindowInfoWrap::operator=(const WindowInfoWrap &rhs)
     m_isShaded = rhs.m_isShaded;
     m_isKeepAbove = rhs.m_isKeepAbove;
     m_isKeepBelow = rhs.m_isKeepBelow;
-    m_hasSkipPager = rhs.m_hasSkipPager;
     m_hasSkipSwitcher = rhs.m_hasSkipSwitcher;
     m_hasSkipTaskbar = rhs.m_hasSkipTaskbar;
     m_isOnAllDesktops = rhs.m_isOnAllDesktops;
@@ -247,16 +243,6 @@ bool WindowInfoWrap::isKeepBelow() const
 void WindowInfoWrap::setIsKeepBelow(bool isKeepBelow)
 {
     m_isKeepBelow = isKeepBelow;
-}
-
-bool WindowInfoWrap::hasSkipPager() const
-{
-    return m_hasSkipPager;
-}
-
-void WindowInfoWrap::setHasSkipPager(bool skipPager)
-{
-    m_hasSkipPager = skipPager;
 }
 
 bool WindowInfoWrap::hasSkipSwitcher() const

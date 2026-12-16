@@ -905,11 +905,6 @@ void VisibilityManager::raiseViewTemporarily()
     });
 }
 
-bool VisibilityManager::isValidMode() const
-{
-    return (m_mode != Types::None && m_mode != Types::NormalWindow);
-}
-
 void VisibilityManager::applyActivitiesToHiddenWindows(const QStringList &activities)
 {
     if (m_edgeGhostWindow) {
@@ -1194,12 +1189,6 @@ void VisibilityManager::deleteFloatingGapWindow()
         m_floatingGapWindow = nullptr;
     }
 }
-
-bool VisibilityManager::supportsFloatingGap() const
-{
-    return (m_floatingGapWindow != nullptr);
-}
-
 
 //! END: VisibilityManager implementation
 

@@ -84,9 +84,6 @@ public:
     void toggleEnabledForSelected();
     void toggleLockedForSelected();    
 
-    QString iconsPath() const;
-    QString colorPath(const QString color) const;
-
     QString layoutNameForFreeActivities() const;
     void setOriginalLayoutForFreeActivities(const QString &id);
 

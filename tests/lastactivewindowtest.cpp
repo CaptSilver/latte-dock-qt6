@@ -123,6 +123,10 @@ private Q_SLOTS:
 
     void initialState();
     void setInformationPopulatesGetters();
+    void setInformationForwardsFullScreen();
+    void setInformationForwardsShaded();
+    void setInformationForwardsSkipTaskbar();
+    void isTrackingIgnoresWindowsHiddenFromTaskbarAndSwitcher();
     void invalidWindowIsRejected();
     void minimizedWindowIsNotShown();
     void historyPrunesToBounds();
@@ -177,6 +181,104 @@ void LastActiveWindowTest::setInformationPopulatesGetters()
     QVERIFY(law->isActive());
     QVERIFY(law->isMaximized());
     QVERIFY(law->isOnAllDesktops());
+}
+
+void LastActiveWindowTest::setInformationForwardsFullScreen()
+{
+    Tracker::TrackedGeneralInfo info(m_wm->windowsTracker());
+    info.setEnabled(true);
+    auto *law = info.lastActiveWindow();
+
+    QSignalSpy spy(law, &Tracker::LastActiveWindow::isFullScreenChanged);
+
+    WindowInfoWrap w = makeShownWindow(31);
+    w.setIsFullscreen(true);
+    law->setInformation(w);
+
+    QVERIFY(law->isValid());
+    QVERIFY(law->isFullScreen());
+    QCOMPARE(spy.count(), 1);
+
+    w.setIsFullscreen(false);
+    law->setInformation(w);
+
+    QVERIFY(!law->isFullScreen());
+    QCOMPARE(spy.count(), 2);
+}
+
+void LastActiveWindowTest::setInformationForwardsShaded()
+{
+    Tracker::TrackedGeneralInfo info(m_wm->windowsTracker());
+    info.setEnabled(true);
+    auto *law = info.lastActiveWindow();
+
+    QSignalSpy spy(law, &Tracker::LastActiveWindow::isShadedChanged);
+
+    WindowInfoWrap w = makeShownWindow(32);
+    w.setIsShaded(true);
+    law->setInformation(w);
+
+    QVERIFY(law->isValid());
+    QVERIFY(law->isShaded());
+    QCOMPARE(spy.count(), 1);
+
+    w.setIsShaded(false);
+    law->setInformation(w);
+
+    QVERIFY(!law->isShaded());
+    QCOMPARE(spy.count(), 2);
+}
+
+void LastActiveWindowTest::setInformationForwardsSkipTaskbar()
+{
+    Tracker::TrackedGeneralInfo info(m_wm->windowsTracker());
+    info.setEnabled(true);
+    auto *law = info.lastActiveWindow();
+
+    QSignalSpy spy(law, &Tracker::LastActiveWindow::hasSkipTaskbarChanged);
+
+    WindowInfoWrap w = makeShownWindow(33);
+    w.setHasSkipTaskbar(true);
+    law->setInformation(w);
+
+    QVERIFY(law->isValid());
+    QVERIFY(law->hasSkipTaskbar());
+    QCOMPARE(spy.count(), 1);
+
+    w.setHasSkipTaskbar(false);
+    law->setInformation(w);
+
+    QVERIFY(!law->hasSkipTaskbar());
+    QCOMPARE(spy.count(), 2);
+}
+
+void LastActiveWindowTest::isTrackingIgnoresWindowsHiddenFromTaskbarAndSwitcher()
+{
+    Tracker::TrackedGeneralInfo info(m_wm->windowsTracker());
+    info.setEnabled(true);
+
+    QVERIFY(info.isTracking(makeShownWindow(41)));
+
+    WindowInfoWrap skipTaskbar = makeShownWindow(41);
+    skipTaskbar.setHasSkipTaskbar(true);
+    QVERIFY(info.isTracking(skipTaskbar));
+
+    WindowInfoWrap skipSwitcher = makeShownWindow(41);
+    skipSwitcher.setHasSkipSwitcher(true);
+    QVERIFY(info.isTracking(skipSwitcher));
+
+    WindowInfoWrap skipBoth = makeShownWindow(41);
+    skipBoth.setHasSkipTaskbar(true);
+    skipBoth.setHasSkipSwitcher(true);
+    QVERIFY(!info.isTracking(skipBoth));
+
+    WindowInfoWrap minimized = makeShownWindow(42);
+    minimized.setIsMinimized(true);
+    QVERIFY(!info.isTracking(minimized));
+
+    WindowInfoWrap invalid = makeShownWindow(43);
+    invalid.setIsValid(false);
+    QVERIFY(!info.isTracking(invalid));
 }
 
 void LastActiveWindowTest::invalidWindowIsRejected()

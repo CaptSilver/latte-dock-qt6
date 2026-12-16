@@ -130,20 +130,6 @@ void GenericLayout::unloadLatteViews()
     m_waitingLatteViews.clear();
 }
 
-bool GenericLayout::blockAutomaticLatteViewCreation() const
-{
-    return m_blockAutomaticLatteViewCreation;
-}
-
-void GenericLayout::setBlockAutomaticLatteViewCreation(bool block)
-{
-    if (m_blockAutomaticLatteViewCreation == block) {
-        return;
-    }
-
-    m_blockAutomaticLatteViewCreation = block;
-}
-
 bool GenericLayout::isActive() const
 {
     return m_corona && m_hasInitializedContainments && (m_corona->layoutsManager()->synchronizer()->layout(m_layoutName) != nullptr);
@@ -585,11 +571,7 @@ void GenericLayout::addContainment(Plasma::Containment *containment)
     }
 
     if (containmentInLayout) {
-        if (!blockAutomaticLatteViewCreation()) {
-            addView(containment);
-        } else {
-            qDebug() << "delaying LatteView creation for containment :: " << containment->id();
-        }
+        addView(containment);
 
         connect(containment, &QObject::destroyed, this, &GenericLayout::containmentDestroyed);
     }

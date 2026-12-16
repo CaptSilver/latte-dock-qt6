@@ -109,7 +109,6 @@ private:
     void save();
 
     bool saveChanges();
-    QSize storedWindowSize() const;
 
 private:
     Latte::Corona *m_corona{nullptr};

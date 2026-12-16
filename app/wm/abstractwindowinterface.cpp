@@ -175,11 +175,6 @@ bool AbstractWindowInterface::hasBlockedTracking(const WindowId &wid) const
     return WindowTrackingPredicates::hasBlockedTracking(m_ignoredWindows, m_plasmaIgnoredWindows, m_whitelistedWindows, wid);
 }
 
-bool AbstractWindowInterface::isRegisteredPlasmaIgnoredWindow(const WindowId &wid) const
-{
-    return WindowTrackingPredicates::isRegisteredPlasmaIgnored(m_plasmaIgnoredWindows, wid);
-}
-
 bool AbstractWindowInterface::isWhitelistedWindow(const WindowId &wid) const
 {
     return WindowTrackingPredicates::isWhitelisted(m_whitelistedWindows, wid);

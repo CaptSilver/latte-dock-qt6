@@ -65,7 +65,6 @@ public:
     void unloadLayouts();
 
     void hideAllViews();
-    void pauseLayout(QString layoutName);
     void syncActiveLayoutsToOriginalFiles();
     void syncLatteViewsToScreens();
     void syncMultipleLayoutsToActivities(QStringList preloadedLayouts = QStringList());
@@ -153,7 +152,6 @@ private:
     bool switchToLayoutInSingleMode(QString layoutName);
     bool switchToLayoutInMultipleModeBasedOnActivities(const QString &layoutName);
 
-    bool isAssigned(QString layoutName) const;
     bool memoryInitialized() const;
 
     QString layoutPath(QString layoutName);

@@ -203,22 +203,6 @@ bool Layouts::isSelectedLayoutOriginal() const
     return m_model->originalLayoutsData().containsId(currentData.id);
 }
 
-QString Layouts::colorPath(const QString color) const
-{
-    QString path = m_iconsPath + color + QStringLiteral("print.jpg");
-
-    if (!QFileInfo(path).exists()) {
-        return m_iconsPath + QStringLiteral("blueprint.jpg");
-    }
-
-    return path;
-}
-
-QString Layouts::iconsPath() const
-{
-    return m_iconsPath;
-}
-
 const Latte::Data::ViewsTable Layouts::selectedLayoutViews()
 {
     Latte::Data::ViewsTable views;

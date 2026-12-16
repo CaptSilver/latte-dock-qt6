@@ -178,12 +178,6 @@ private Q_SLOTS:
     void onLastConfigViewChangedFrom(Latte::View *view);
 
 private:
-    //! It can be used in order for LatteViews to not be created automatically when
-    //! their corresponding containments are created e.g. copyView functionality
-    bool blockAutomaticLatteViewCreation() const;
-    void setBlockAutomaticLatteViewCreation(bool block);
-
-
     bool mapContainsId(const ViewsMap *map, uint viewId) const;
     QString mapScreenName(const ViewsMap *map, uint viewId) const;
 
@@ -193,7 +187,6 @@ private:
     void destroyContainment(Plasma::Containment *containment);
 
 private:
-    bool m_blockAutomaticLatteViewCreation{false};
     bool m_hasInitializedContainments{false};
     QPointer<Latte::View> m_lastConfigViewFor;
 

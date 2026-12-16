@@ -39,17 +39,6 @@ class Backend : public QObject
     Q_PROPERTY(bool windowViewAvailable READ windowViewAvailable NOTIFY windowViewAvailableChanged)
 
 public:
-    enum MiddleClickAction {
-        None = 0,
-        Close,
-        NewInstance,
-        ToggleMinimized,
-        ToggleGrouping,
-        BringToCurrentDesktop,
-    };
-
-    Q_ENUM(MiddleClickAction)
-
     explicit Backend(QObject *parent = nullptr);
     ~Backend() override;
 

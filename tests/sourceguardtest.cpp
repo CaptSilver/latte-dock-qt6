@@ -222,7 +222,6 @@ private Q_SLOTS:
     void addView_constructsViewsThroughFactory();
     void realViewFactory_initsViewBeforeSettingContainment();
     void contextMenuLayer_mousePress_hitTestsThroughTheNullSafeHelper();
-    void synchronizer_pauseLayout_guardsNullLayout();
     void factory_reload_keepsIdNameListsLockstep();
     void panelBackground_updateShadow_emitsNotify();
     void synchronizer_unloadLayouts_unloadsViewsBeforeContainments();
@@ -481,16 +480,6 @@ void SourceGuardTest::genericLayout_recreateView_usesQPointerAndAlwaysDequeues()
     // The queue entry must always be removed, not only inside the addView branch.
     QVERIFY2(s.contains(QStringLiteral("addView(containment);}m_viewsToRecreate.removeAll")),
              "recreateView must dequeue m_viewsToRecreate unconditionally, not inside the addView guard");
-}
-
-void SourceGuardTest::synchronizer_pauseLayout_guardsNullLayout()
-{
-    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/layouts/synchronizer.cpp")),
-                                            QStringLiteral("void Synchronizer::pauseLayout(QString layoutName)")));
-    QVERIFY2(!s.isEmpty(), "pauseLayout() not found");
-    // centralLayout() can return null; the null check must precede the dereference.
-    QVERIFY2(s.contains(QStringLiteral("if(!layout||layout->isOnAllActivities())")),
-             "pauseLayout must null-check layout before dereferencing it");
 }
 
 void SourceGuardTest::factory_reload_keepsIdNameListsLockstep()
@@ -1043,10 +1032,6 @@ void SourceGuardTest::abstractWindowInterface_classifiersDelegate()
     const QString isIgnoredBody = functionBody(file, QStringLiteral("AbstractWindowInterface::isIgnored"));
     QVERIFY2(isIgnoredBody.contains(QStringLiteral("WindowTrackingPredicates::")),
              "isIgnored must delegate to WindowTrackingPredicates");
-
-    const QString plasmaBody = functionBody(file, QStringLiteral("AbstractWindowInterface::isRegisteredPlasmaIgnoredWindow"));
-    QVERIFY2(plasmaBody.contains(QStringLiteral("WindowTrackingPredicates::")),
-             "isRegisteredPlasmaIgnoredWindow must delegate to WindowTrackingPredicates");
 
     const QString whiteBody = functionBody(file, QStringLiteral("AbstractWindowInterface::isWhitelistedWindow"));
     QVERIFY2(whiteBody.contains(QStringLiteral("WindowTrackingPredicates::")),

@@ -123,7 +123,6 @@ public:
     void setLayoutProperties(const Latte::Data::Layout &layout);
 
     QString layoutNameForFreeActivities() const;
-    void setCurrentLayoutForFreeActivities(const QString &id);
     void setOriginalLayoutForFreeActivities(const QString &id);
 
     QList<Latte::Data::Layout> alteredLayouts() const;
@@ -135,7 +134,6 @@ public:
     void setOriginalData(Latte::Data::LayoutsTable &data);
 
     void setOriginalActivitiesForLayout(const Latte::Data::Layout &layout);
-    void setOriginalViewsForLayout(const Latte::Data::Layout &layout);
 
 Q_SIGNALS:
     void activitiesStatesChanged();
@@ -162,8 +160,6 @@ private:
     bool containsSpecificRunningActivity(const QStringList &runningIds, const Latte::Data::Layout &layout) const;
 
     QString sortingPriority(const SortingPriority &priority, const int &row) const;
-
-    QStringList cleanStrings(const QStringList &original, const QStringList &occupied);
 
     Latte::Data::LayoutIcon icon(const int &row) const;
 

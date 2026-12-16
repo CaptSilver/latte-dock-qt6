@@ -55,7 +55,6 @@ public:
     bool isLatteContainment(const KConfigGroup &group) const;
     bool isSubContainment(const Plasma::Corona *corona, const Plasma::Applet *applet) const;
 
-    bool hasContainment(const Layout::GenericLayout *layout, const int &id);
     bool containsView(const QString &filepath, const int &viewId);
 
     bool isClonedView(const Plasma::Containment *containment) const;

@@ -376,11 +376,6 @@ bool UniversalSettings::kwin_metaForwardedToLatte() const
     return m_kwinMetaForwardedToLatte;
 }
 
-bool UniversalSettings::kwin_borderlessMaximizedWindowsEnabled() const
-{
-    return m_kwinBorderlessMaximizedWindows;
-}
-
 void UniversalSettings::kwin_forwardMetaToLatte(bool forward)
 {
     if (m_kwinMetaForwardedToLatte == forward) {

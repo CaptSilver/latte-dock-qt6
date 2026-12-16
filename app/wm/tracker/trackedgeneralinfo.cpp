@@ -108,11 +108,6 @@ void TrackedGeneralInfo::updateTrackingCurrentActivity()
     m_isTrackingCurrentActivity = ( m_activities.isEmpty() || m_activities[0] == QLatin1String("{0}") || m_activities.contains(m_wm->currentActivity()));
 }
 
-bool TrackedGeneralInfo::isTrackingActivity(const QString &activity)
-{
-    return (m_activities.isEmpty() || m_activities[0] == QLatin1String("{0}") || m_activities.contains(activity));
-}
-
 LastActiveWindow *TrackedGeneralInfo::lastActiveWindow() const
 {
     return m_lastActiveWindow;
@@ -144,7 +139,7 @@ void TrackedGeneralInfo::setActiveWindow(const WindowId &wid)
 
 bool TrackedGeneralInfo::isTracking(const WindowInfoWrap &winfo) const
 {
-    bool isignored = winfo.isMinimized() || (winfo.hasSkipTaskbar() && (winfo.hasSkipPager() || winfo.hasSkipSwitcher()));
+    bool isignored = winfo.isMinimized() || (winfo.hasSkipTaskbar() && winfo.hasSkipSwitcher());
 
     return (winfo.isValid() && !isignored);
 }

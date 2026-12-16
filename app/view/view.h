@@ -157,8 +157,6 @@ public:
 
     bool inEditMode() const;
 
-    bool isFloatingPanel() const;
-
     virtual bool isPreferredForShortcuts() const;
     void setIsPreferredForShortcuts(bool preferred);
 

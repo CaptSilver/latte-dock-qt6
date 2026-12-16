@@ -203,7 +203,6 @@ private:
     //! Floating Gap Support functions
     void createFloatingGapWindow();
     void deleteFloatingGapWindow();
-    bool supportsFloatingGap() const;
 
     void updateStrutsBasedOnLayoutsAndActivities(bool forceUpdate = false);
     void viewEventManager(QEvent *ev);
@@ -221,8 +220,6 @@ private Q_SLOTS:
     void updateHiddenState();
 
     void updateStrutsAfterTimer();
-
-    bool isValidMode() const;
 
 private:
     void startTimerHide(const int &msec = 0);

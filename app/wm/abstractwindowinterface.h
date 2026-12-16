@@ -165,7 +165,6 @@ protected:
     void considerWindowChanged(WindowId wid);
 
     bool isIgnored(const WindowId &wid) const;
-    bool isRegisteredPlasmaIgnoredWindow(const WindowId &wid) const;
     bool isWhitelistedWindow(const WindowId &wid) const;
 
     QList<QRect> currentScreenGeometries() const;

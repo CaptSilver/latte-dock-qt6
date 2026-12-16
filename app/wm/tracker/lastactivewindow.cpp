@@ -442,6 +442,9 @@ void LastActiveWindow::setInformation(const WindowInfoWrap &info)
     setActive(info.isActive());
     setIsMinimized(info.isMinimized());
     setIsMaximized(info.isMaximized());
+    setIsFullScreen(info.isFullscreen());
+    setIsShaded(info.isShaded());
+    setHasSkipTaskbar(info.hasSkipTaskbar());
     setIsOnAllDesktops(info.isOnAllDesktops());
 
     //! Window Abilities

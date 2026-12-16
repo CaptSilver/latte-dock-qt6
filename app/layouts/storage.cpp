@@ -1250,33 +1250,6 @@ bool Storage::containsView(const QString &filepath, const int &viewId)
     return viewGroup.exists() && isLatteContainment(viewGroup);
 }
 
-bool Storage::hasContainment(const Layout::GenericLayout *layout, const int &id)
-{
-    if (!layout  || layout->file().isEmpty() || !QFile(layout->file()).exists()) {
-        return false;
-    }
-
-    if (layout->isActive()) { // active layout
-        for(const auto containment : layout->containments()) {
-            if ((int)containment->id() == id) {
-                return true;
-            }
-        }
-    } else { // inactive layout
-        KSharedConfigPtr lfile = KSharedConfig::openConfig(layout->file());
-        KConfigGroup containmentsEntries = KConfigGroup(lfile, QStringLiteral("Containments"));
-
-        //! create warning data
-        for (const auto &cid : containmentsEntries.groupList()) {
-            if (cid.toInt() == id) {
-                return true;
-            }
-        }
-    }
-
-    return false;
-}
-
 bool Storage::isClonedView(const Plasma::Containment *containment) const
 {
     if (!containment) {
