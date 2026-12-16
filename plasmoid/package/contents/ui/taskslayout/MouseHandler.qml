@@ -241,9 +241,8 @@ Item {
                     // groupDialog.visualParent = parent.hoveredItem;
                     // groupDialog.visible = true;
                 } else if (parent.hoveredItem.m.IsLauncher !== true) {
-                    if(windowsPreviewDlg.visible && toolTipDelegate.currentItem !==parent.hoveredItem.itemIndex ) {
+                    if (windowsPreviewDlg.visible && windowsPreviewDlg.activeItem !== parent.hoveredItem) {
                         windowsPreviewDlg.hide(5);
-                        toolTipDelegate.currentItem=-1;
                     }
 
                     tasksModel.requestActivate(parent.hoveredItem.modelIndex());

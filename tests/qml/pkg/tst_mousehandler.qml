@@ -13,7 +13,7 @@
 //                        activationTimer)
 //   backend         -> .isApplication(url)                   (isDroppingOnlyLaunchers)
 //   tasksModel      -> .requestActivate(idx)                 (activationTimer)
-//   toolTipDelegate -> .currentItem                          (activationTimer)
+//   toolTipDelegate -> .rootIndex                            (onDragMove, live-only)
 // None is a catch-all; each carries only the members the target touches.
 //
 // onDragLeave ignores its event arg, so emitting the DropArea's dragLeave(null)
@@ -62,7 +62,7 @@ TestCase {
     }
 
     // tasksModel.requestActivate is the activationTimer's non-launcher branch
-    // effect; toolTipDelegate.currentItem its tooltip-guard read.
+    // effect; its tooltip-guard compares windowsPreviewDlg.activeItem.
     QtObject {
         id: tasksModel
         property var lastActivate: undefined
@@ -71,7 +71,7 @@ TestCase {
     }
     QtObject {
         id: toolTipDelegate
-        property int currentItem: -1
+        property var rootIndex: []
     }
 
     // A task-delegate stand-in for dropHandler.hoveredItem: carries the model
@@ -329,6 +329,75 @@ TestCase {
         compare(tasksModel.lastActivate, 7);
         // non-group path must not show a group preview
         compare(root.previewCalls, 0);
+    }
+
+    // The dialog stub is shared by every test function.
+    function cleanup() {
+        windowsPreviewDlg.visible = false;
+        windowsPreviewDlg.activeItem = null;
+        windowsPreviewDlg.hideCalls = 0;
+        windowsPreviewDlg.lastHide = -1;
+    }
+
+    // activationTimer, plain task, preview visible but showing another task: the
+    // preview is hidden and the hovered window is still activated.
+    function test_activationTimer_taskActivatesWhilePreviewShowsAnotherItem() {
+        const m = make();
+        const dh = dropHandlerOf(m);
+        dh.inDroppingOnlyLaunchers = false;
+        dh.inDroppingSeparator = false;
+
+        const hov = createTemporaryObject(hoverItemComponent, root, {});
+        hov.m = {IsGroupParent: false, IsLauncher: false};
+        hov.modelIdx = 7;
+        const other = createTemporaryObject(hoverItemComponent, root, {});
+        m.hoveredItem = hov;
+
+        windowsPreviewDlg.activeItem = other;
+        windowsPreviewDlg.visible = true;
+        windowsPreviewDlg.hideCalls = 0;
+        windowsPreviewDlg.lastHide = -1;
+        tasksModel.activateCalls = 0;
+        tasksModel.lastActivate = undefined;
+
+        const t = findTimerByInterval(m, 250);
+        verify(t, "activationTimer (250ms) not found");
+        t.interval = 1;
+        t.restart();
+
+        tryVerify(function() { return tasksModel.activateCalls === 1; }, 2000,
+                  "activationTimer did not request task activation");
+        compare(tasksModel.lastActivate, 7);
+        compare(windowsPreviewDlg.hideCalls, 1);
+        compare(windowsPreviewDlg.lastHide, 5);
+    }
+
+    // Same, but the preview already shows the hovered task: it stays open.
+    function test_activationTimer_taskKeepsPreviewOfTheHoveredItem() {
+        const m = make();
+        const dh = dropHandlerOf(m);
+        dh.inDroppingOnlyLaunchers = false;
+        dh.inDroppingSeparator = false;
+
+        const hov = createTemporaryObject(hoverItemComponent, root, {});
+        hov.m = {IsGroupParent: false, IsLauncher: false};
+        hov.modelIdx = 7;
+        windowsPreviewDlg.activeItem = hov;
+        m.hoveredItem = hov;
+
+        windowsPreviewDlg.visible = true;
+        windowsPreviewDlg.hideCalls = 0;
+        windowsPreviewDlg.lastHide = -1;
+        tasksModel.activateCalls = 0;
+
+        const t = findTimerByInterval(m, 250);
+        verify(t, "activationTimer (250ms) not found");
+        t.interval = 1;
+        t.restart();
+
+        tryVerify(function() { return tasksModel.activateCalls === 1; }, 2000,
+                  "activationTimer did not request task activation");
+        compare(windowsPreviewDlg.hideCalls, 0);
     }
 
     // onDragLeave resets the whole drag state: containsDrag cleared, hovered item
