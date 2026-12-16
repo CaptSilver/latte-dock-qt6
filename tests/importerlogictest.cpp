@@ -42,8 +42,8 @@ class ImporterLogicTest : public QObject
     Q_OBJECT
 
 private:
-    XdgSandbox m_sandbox;       // XDG_CONFIG_HOME -> Latte::configPath(), XDG_DATA_HOME -> user data root
-    QTemporaryDir m_dataDir;    // XDG_DATA_DIRS   -> system data root
+    XdgSandbox m_sandbox;    // XDG_CONFIG_HOME -> Latte::configPath(), XDG_DATA_HOME -> user data root
+    QTemporaryDir m_dataDir; // XDG_DATA_DIRS   -> system data root
 
     QString configPath() const { return m_sandbox.configHome(); }
     QString latteDir() const { return m_sandbox.configHome() + QStringLiteral("/latte"); }

@@ -400,8 +400,7 @@ void StorageImportTest::templateWhoseLattePluginIsMissingReturnsInvalidView()
         //! libplasma keeps a placeholder for the plugin it could not load
         QList<Plasma::Containment *> placeholders;
         for (Plasma::Containment *containment : m_corona->containments()) {
-            if (!known.contains(containment->id())
-                    && coronaContainment(containment->id()).readEntry(QStringLiteral("plugin"), QString()) == QLatin1String("org.kde.latte.containment")) {
+            if (!known.contains(containment->id()) && coronaContainment(containment->id()).readEntry(QStringLiteral("plugin"), QString()) == QLatin1String("org.kde.latte.containment")) {
                 placeholders << containment;
             }
         }

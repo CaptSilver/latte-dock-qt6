@@ -590,7 +590,7 @@ void TabLayouts::importLayout()
                                   true);
             }
         } else {
-            showInlineMessage(i18nc("settings:layout import failed","Layout could not be imported..."),
+            showInlineMessage(i18nc("settings:layout import failed", "Layout could not be imported..."),
                               KMessageWidget::Error);
         }
     });

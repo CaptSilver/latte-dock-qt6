@@ -366,9 +366,7 @@ void IndicatorFactoryTest::desktopFormatMetadataIsNotLoadable()
     f.close();
 
     KPluginMetaData parsed = KPluginMetaData::fromJsonFile(path);
-    QVERIFY2(parsed.pluginId() != QLatin1String("org.kde.latte.custom.oldformat")
-                 && parsed.category().isEmpty()
-                 && parsed.value(QStringLiteral("X-Latte-MainScript")).isEmpty(),
+    QVERIFY2(parsed.pluginId() != QLatin1String("org.kde.latte.custom.oldformat") && parsed.category().isEmpty() && parsed.value(QStringLiteral("X-Latte-MainScript")).isEmpty(),
              "fromJsonFile() read a .desktop file; the Factory would have to look for metadata.desktop again");
     QVERIFY(!Factory::metadataAreValid(parsed));
 }
@@ -638,8 +636,7 @@ void IndicatorFactoryTest::userCopyKeepsOwnershipOverASystemCopy()
 
     QSignalSpy changed(&factory, &Factory::indicatorChanged);
 
-    const QString systemDirty = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).constLast()
-            + QStringLiteral("/latte/indicators/") + id;
+    const QString systemDirty = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).constLast() + QStringLiteral("/latte/indicators/") + id;
     KDirWatch::self()->setDirty(systemDirty);
 
     checkOwnerKept();

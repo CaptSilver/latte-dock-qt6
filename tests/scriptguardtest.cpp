@@ -518,7 +518,8 @@ static QString writeExecutable(const QString &dir, const QString &name, const QS
     return path;
 }
 
-struct LauncherRun {
+struct LauncherRun
+{
     int exitCode = -1;
     QString out;
     QString err;
@@ -550,9 +551,7 @@ static LauncherRun runLauncherWithFakes(const QString &tmp, const QString &decoy
         "exec \"${@: -1}\"\n");
     const QString fusermount = QStringLiteral("#!/bin/bash\n%1\n").arg(fusermountBody);
     const QString session = writeExecutable(tmp, QStringLiteral("session.sh"), QStringLiteral("#!/bin/bash\n%1\n").arg(sessionBody));
-    if (writeExecutable(bin, QStringLiteral("dbus-run-session"), fakeBus).isEmpty()
-        || writeExecutable(bin, QStringLiteral("fusermount3"), fusermount).isEmpty()
-        || writeExecutable(bin, QStringLiteral("fusermount"), fusermount).isEmpty() || session.isEmpty()) {
+    if (writeExecutable(bin, QStringLiteral("dbus-run-session"), fakeBus).isEmpty() || writeExecutable(bin, QStringLiteral("fusermount3"), fusermount).isEmpty() || writeExecutable(bin, QStringLiteral("fusermount"), fusermount).isEmpty() || session.isEmpty()) {
         run.err = QStringLiteral("could not write the fake tools");
         return run;
     }
@@ -656,7 +655,8 @@ void ScriptGuardTest::nestedKwinCallers_doNotSeedAHomeOfTheirOwn()
     verifyOnlyOwnerHas(QStringLiteral("export HOME="), QStringLiteral("tests/lib/nested_kwin.sh"));
 }
 
-struct GateRun {
+struct GateRun
+{
     int exitCode = -1;
     QString out;
     bool dockRan = false;
@@ -677,22 +677,20 @@ static GateRun runLoadGate(const QString &tmp, const QStringList &args, bool nes
         return run;
     }
 
-    const QString dock = writeExecutable(bin, QStringLiteral("latte-dock"), QStringLiteral(
-        "#!/bin/bash\n"
-        "touch \"$FAKE_DOCK_RAN\"\n"
-        "log=\"\"\n"
-        "while [ $# -gt 0 ]; do [ \"$1\" = --log-file ] && log=\"$2\"; shift; done\n"
-        "case \"$FAKE_DOCK_MODE\" in\n"
-        "    crash)    echo 'LATTE-DBG started' > \"$log\"; exit 139;;\n"
-        "    exits)    echo 'LATTE-DBG started' > \"$log\"; exit 0;;\n"
-        "    missing)  exit 127;;\n"
-        "    nolog)    exec sleep 30;;\n"
-        "    emptylog) : > \"$log\"; exec sleep 30;;\n"
-        "    qmlerror) echo 'LATTE-DBG file:///x/main.qml:3 Foo is not a type' > \"$log\"; exec sleep 30;;\n"
-        "    healthy)  echo 'LATTE-DBG started' > \"$log\"; exec sleep 30;;\n"
-        "esac\n"));
-    const QString launcher = writeExecutable(bin, QStringLiteral("dbus-run-session"), QStringLiteral(
-        "#!/bin/bash\ntouch \"$FAKE_LAUNCHER_RAN\"\nexit 7\n"));
+    const QString dock = writeExecutable(bin, QStringLiteral("latte-dock"), QStringLiteral("#!/bin/bash\n"
+                                                                                           "touch \"$FAKE_DOCK_RAN\"\n"
+                                                                                           "log=\"\"\n"
+                                                                                           "while [ $# -gt 0 ]; do [ \"$1\" = --log-file ] && log=\"$2\"; shift; done\n"
+                                                                                           "case \"$FAKE_DOCK_MODE\" in\n"
+                                                                                           "    crash)    echo 'LATTE-DBG started' > \"$log\"; exit 139;;\n"
+                                                                                           "    exits)    echo 'LATTE-DBG started' > \"$log\"; exit 0;;\n"
+                                                                                           "    missing)  exit 127;;\n"
+                                                                                           "    nolog)    exec sleep 30;;\n"
+                                                                                           "    emptylog) : > \"$log\"; exec sleep 30;;\n"
+                                                                                           "    qmlerror) echo 'LATTE-DBG file:///x/main.qml:3 Foo is not a type' > \"$log\"; exec sleep 30;;\n"
+                                                                                           "    healthy)  echo 'LATTE-DBG started' > \"$log\"; exec sleep 30;;\n"
+                                                                                           "esac\n"));
+    const QString launcher = writeExecutable(bin, QStringLiteral("dbus-run-session"), QStringLiteral("#!/bin/bash\ntouch \"$FAKE_LAUNCHER_RAN\"\nexit 7\n"));
     if (dock.isEmpty() || launcher.isEmpty() || !QFileInfo(dock).isExecutable() || !QFileInfo(launcher).isExecutable()) {
         run.out = QStringLiteral("could not write the fake tools");
         return run;
@@ -1133,9 +1131,7 @@ void ScriptGuardTest::nestedKwinLauncher_sandboxReachesTheRealCompositor()
     // read back: it carries file capabilities, so /proc/<pid>/environ is root-only. Its parent
     // (dbus-run-session) and that parent's dbus-daemon child are readable, and the session
     // script's own $HOME shows kwin passed its environment on.
-    if (QStandardPaths::findExecutable(QStringLiteral("kwin_wayland")).isEmpty()
-        || QStandardPaths::findExecutable(QStringLiteral("dbus-run-session")).isEmpty()
-        || QStandardPaths::findExecutable(QStringLiteral("pgrep")).isEmpty()) {
+    if (QStandardPaths::findExecutable(QStringLiteral("kwin_wayland")).isEmpty() || QStandardPaths::findExecutable(QStringLiteral("dbus-run-session")).isEmpty() || QStandardPaths::findExecutable(QStringLiteral("pgrep")).isEmpty()) {
         QSKIP("needs kwin_wayland, dbus-run-session and pgrep");
     }
 
@@ -1484,7 +1480,8 @@ void ScriptGuardTest::cxxCovExport_passesTheInstrumentedBinariesAndTheExtras()
     QVERIFY(!writeExecutable(cov + QStringLiteral("/bin"), QStringLiteral("atest"), QStringLiteral("#!/bin/sh\n")).isEmpty());
     QVERIFY(!writeExecutable(cov + QStringLiteral("/bin"), QStringLiteral("btest"), QStringLiteral("#!/bin/sh\n")).isEmpty());
     QVERIFY(!seedFakeTool(cov, QStringLiteral("llvm-cov"),
-                          QStringLiteral("printf '%s\\n' \"$@\" > \"$FAKE_DIR/llvm-cov.args\"\necho '{}'\n")).isEmpty());
+                          QStringLiteral("printf '%s\\n' \"$@\" > \"$FAKE_DIR/llvm-cov.args\"\necho '{}'\n"))
+                 .isEmpty());
 
     const auto [code, out, err] = runWithFakes(
         cov, QStringLiteral("cxx_cov_export %1 %1/x.profdata /opt/extra-binary").arg(cov));
@@ -1526,7 +1523,8 @@ void ScriptGuardTest::cxxCovExport_failsWithNothingToExport()
     }
     // The fake has to be on PATH or the real llvm-cov would run and the "never called" check below proves nothing.
     QVERIFY(!seedFakeTool(cov, QStringLiteral("llvm-cov"),
-                          QStringLiteral("printf '%s\\n' \"$@\" > \"$FAKE_DIR/llvm-cov.args\"\necho '{}'\n")).isEmpty());
+                          QStringLiteral("printf '%s\\n' \"$@\" > \"$FAKE_DIR/llvm-cov.args\"\necho '{}'\n"))
+                 .isEmpty());
 
     const auto [code, out, err] = runWithFakes(cov, QStringLiteral("cxx_cov_export %1 %1/x.profdata").arg(cov));
     QVERIFY2(code != 0, "an export with no objects must fail");

@@ -29,9 +29,7 @@ private:
     {
     public:
         explicit EnvGuard(const char *name)
-            : m_name(name)
-            , m_wasSet(qEnvironmentVariableIsSet(name))
-            , m_value(qgetenv(name))
+            : m_name(name), m_wasSet(qEnvironmentVariableIsSet(name)), m_value(qgetenv(name))
         {
         }
 

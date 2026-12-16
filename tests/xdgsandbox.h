@@ -33,11 +33,7 @@ public:
     //! asserting so the caller can QVERIFY it.
     bool arm()
     {
-        return m_dir.isValid()
-               && QDir().mkpath(configHome())
-               && QDir().mkpath(dataHome())
-               && qputenv("XDG_CONFIG_HOME", configHome().toLocal8Bit())
-               && qputenv("XDG_DATA_HOME", dataHome().toLocal8Bit());
+        return m_dir.isValid() && QDir().mkpath(configHome()) && QDir().mkpath(dataHome()) && qputenv("XDG_CONFIG_HOME", configHome().toLocal8Bit()) && qputenv("XDG_DATA_HOME", dataHome().toLocal8Bit());
     }
 
     //! The sandbox root. Neither XDG dir is the root, so a test can keep its own files here.

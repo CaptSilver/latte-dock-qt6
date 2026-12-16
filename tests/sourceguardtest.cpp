@@ -857,7 +857,11 @@ void SourceGuardTest::waylandInterface_windowActions_shareShownWindowFor()
 {
     const QString src = readRepoFile(QStringLiteral("app/wm/waylandinterface.cpp"));
 
-    struct Site { const char *signature; const char *ability; };
+    struct Site
+    {
+        const char *signature;
+        const char *ability;
+    };
     const Site sites[] = {
         {"bool WaylandInterface::windowCanBeDragged(WindowId wid)", "->isMovable()"},
         {"bool WaylandInterface::windowCanBeMaximized(WindowId wid)", "->isMaximizeable()"},
@@ -1104,15 +1108,15 @@ void SourceGuardTest::settingsControllers_listenToTheBaseRowSignals()
     // Neither controller can be built without the whole dialog, so the connect lines are pinned
     // textually. A model that redeclares rowsInserted()/rowsRemoved() hides the base signals, and
     // the same connect expression then means two different things in the two controllers.
-    struct Case {
+    struct Case
+    {
         const char *file;
         const char *ctor;
         const char *model;
     };
     const Case cases[] = {
         {"app/settings/viewsdialog/viewscontroller.cpp", "Views::Views(Settings::Handler::ViewsHandler *parent)", "Views"},
-        {"app/settings/settingsdialog/layoutscontroller.cpp", "Layouts::Layouts(Settings::Handler::TabLayouts *parent)", "Layouts"}
-    };
+        {"app/settings/settingsdialog/layoutscontroller.cpp", "Layouts::Layouts(Settings::Handler::TabLayouts *parent)", "Layouts"}};
 
     for (const Case &c : cases) {
         const QString name = QString::fromLatin1(c.model);
@@ -1499,8 +1503,7 @@ void SourceGuardTest::sandboxUsersLeaveTheXdgHomesToTheSandbox()
         if (src.contains(QStringLiteral("qputenv(\"XDG_CONFIG_HOME\""))) {
             setsConfigHome << rel;
         }
-        if ((src.contains(QStringLiteral("XdgSandbox")) || src.contains(QStringLiteral("AppletItemSandbox")))
-                && src.contains(QStringLiteral("qputenv(\"XDG_DATA_HOME\""))) {
+        if ((src.contains(QStringLiteral("XdgSandbox")) || src.contains(QStringLiteral("AppletItemSandbox"))) && src.contains(QStringLiteral("qputenv(\"XDG_DATA_HOME\""))) {
             resetsDataHome << rel;
         }
     }
@@ -3827,7 +3830,8 @@ void SourceGuardTest::packageConfigReadsResolveToASchemaEntry()
     // `root.indicatorConfig`) are out of scope by construction, so a green run does not mean every
     // config read resolves. The walk is over the filesystem, not git, and is scoped to the package
     // directories where both the reads and the schemas live.
-    struct Package {
+    struct Package
+    {
         const char *name;
         const char *dir;
         const char *schema;

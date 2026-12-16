@@ -81,11 +81,10 @@ Synchronizer::Synchronizer(QObject *parent)
     //! a sync skipped because the activity manager did not answer is retried when it is back
     connect(m_manager->corona()->activitiesConsumer(), &KActivities::Consumer::serviceStatusChanged,
             this, [&](KActivities::Consumer::ServiceStatus status) {
-        if (status == KActivities::Consumer::Running && m_syncDeferred
-                && m_manager->memoryUsage() == MemoryUsage::MultipleLayouts) {
-            syncMultipleLayoutsToActivities();
-        }
-    });
+                if (status == KActivities::Consumer::Running && m_syncDeferred && m_manager->memoryUsage() == MemoryUsage::MultipleLayouts) {
+                    syncMultipleLayoutsToActivities();
+                }
+            });
 }
 
 Synchronizer::~Synchronizer()

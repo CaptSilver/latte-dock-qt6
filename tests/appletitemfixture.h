@@ -57,16 +57,14 @@ public:
 
         const QString ui = packagePath() + QStringLiteral("/contents/ui");
 
-        return QDir().mkpath(ui)
-               && write(packagePath() + QStringLiteral("/metadata.json"),
-                        "{\n"
-                        "    \"KPackageStructure\": \"Plasma/Applet\",\n"
-                        "    \"KPlugin\": { \"Id\": \"org.kde.latte.testapplet\", \"Name\": \"Latte test applet\" },\n"
-                        "    \"X-Plasma-API-Minimum-Version\": \"6.0\"\n"
-                        "}\n")
-               && write(ui + QStringLiteral("/main.qml"),
-                        "import org.kde.plasma.plasmoid\n"
-                        "PlasmoidItem {}\n");
+        return QDir().mkpath(ui) && write(packagePath() + QStringLiteral("/metadata.json"), "{\n"
+                                                                                            "    \"KPackageStructure\": \"Plasma/Applet\",\n"
+                                                                                            "    \"KPlugin\": { \"Id\": \"org.kde.latte.testapplet\", \"Name\": \"Latte test applet\" },\n"
+                                                                                            "    \"X-Plasma-API-Minimum-Version\": \"6.0\"\n"
+                                                                                            "}\n") &&
+               write(ui + QStringLiteral("/main.qml"),
+                     "import org.kde.plasma.plasmoid\n"
+                     "PlasmoidItem {}\n");
     }
 
     QString path() const

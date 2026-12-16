@@ -62,8 +62,7 @@ private Q_SLOTS:
 private:
     QString indicatorDir(const QString &id) const
     {
-        return QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).constFirst()
-               + QStringLiteral("/latte/indicators/") + id;
+        return QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation).constFirst() + QStringLiteral("/latte/indicators/") + id;
     }
 
     void writeFile(const QString &path, const QByteArray &content)
@@ -78,7 +77,8 @@ private:
     {
         writeFile(indicatorDir(id) + QStringLiteral("/package/config.qml"),
                   QStringLiteral("import QtQuick\nItem { property string revision: \"%1\"; property QtObject seenIndicator: indicator }\n")
-                      .arg(revision).toUtf8());
+                      .arg(revision)
+                      .toUtf8());
     }
 
     void writeIndicator(const QString &id)
@@ -89,7 +89,9 @@ private:
                                  "  \"KPlugin\": { \"Id\": \"%1\", \"Name\": \"%1\", \"Category\": \"Latte Indicator\" },\n"
                                  "  \"X-Latte-MainScript\": \"main.qml\",\n"
                                  "  \"X-Latte-ConfigUi\": \"config.qml\"\n"
-                                 "}\n").arg(id).toUtf8());
+                                 "}\n")
+                      .arg(id)
+                      .toUtf8());
         writeFile(indicatorDir(id) + QStringLiteral("/package/main.qml"), "import QtQuick\nItem {}\n");
         writeConfigPage(id, QStringLiteral("one"));
     }

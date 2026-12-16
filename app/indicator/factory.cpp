@@ -58,7 +58,6 @@ const QStringList &builtinPluginIds()
                                  QStringLiteral("org.kde.latte.plasmatabstyle")};
     return ids;
 }
-
 }
 
 Factory::Factory(QObject *parent)

@@ -151,7 +151,6 @@ void Schemes::setColorSchemeForActiveWindow(const QString &scheme)
 
     setColorSchemeForWindow(wid, scheme);
 }
-
 }
 }
 }

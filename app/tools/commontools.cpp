@@ -160,5 +160,4 @@ int clearQmlDiskCache(const QString &directory)
 
     return removed;
 }
-
 }

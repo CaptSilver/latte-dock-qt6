@@ -311,7 +311,8 @@ void PositionerGeometryTest::dockPosition_panelAlignment()
     ViewGeometryInputs in = baseInputs();
     in.location = static_cast<Plasma::Types::Location>(location);
     in.formFactor = (in.location == Plasma::Types::LeftEdge || in.location == Plasma::Types::RightEdge)
-        ? Plasma::Types::Vertical : Plasma::Types::Horizontal;
+                        ? Plasma::Types::Vertical
+                        : Plasma::Types::Horizontal;
     in.alignment = static_cast<Latte::Types::Alignment>(alignment);
     in.behaveAsPlasmaPanel = true;
     in.normalThickness = 56;

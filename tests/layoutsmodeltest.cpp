@@ -122,8 +122,7 @@ void LayoutsModelTest::coronaWritesInsideTheSandbox()
     // The Corona's rc must land in the throwaway dir, not the developer's home.
     QVERIFY2(Latte::configPath().startsWith(m_sandbox.configHome()),
              qPrintable(QStringLiteral("config path escaped the sandbox: ") + Latte::configPath()));
-    QVERIFY(QFileInfo::exists(m_sandbox.configHome() + QLatin1Char('/')
-                              + QCoreApplication::applicationName() + QStringLiteral("rc")));
+    QVERIFY(QFileInfo::exists(m_sandbox.configHome() + QLatin1Char('/') + QCoreApplication::applicationName() + QStringLiteral("rc")));
 
     // GlobalShortcuts registers through KGlobalAccel over the session bus, and the
     // daemon on the other end writes kglobalshortcutsrc itself -- redirecting the
