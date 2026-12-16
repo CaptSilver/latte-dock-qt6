@@ -312,6 +312,9 @@ private Q_SLOTS:
     void buildPortability_plasmaAndFrameworksVersionsAreSeparate();
     void viewSettingsFactory_isTheOnlySettingsWindowDeleter();
     void view_readsTheSettingsWindowThroughTheFactory();
+    void packageConfigReadsResolveToASchemaEntry();
+    void tasksContextMenu_groupingItemFollowsTheGroupingSetting();
+    void tasksContextMenu_hasNoShadeEntry();
 };
 
 void SourceGuardTest::libplasmaVersionIsComparedInOneHeader()
@@ -3142,6 +3145,106 @@ void SourceGuardTest::view_readsTheSettingsWindowThroughTheFactory()
     QVERIFY2(!initParent.isEmpty(), "PrimaryConfigView::initParentView() not found");
     QVERIFY2(initParent.contains(QStringLiteral("setOnActivities(m_latteView->activities());")),
              "the window must apply the activities of the dock it just landed on");
+}
+
+void SourceGuardTest::packageConfigReadsResolveToASchemaEntry()
+{
+    // A key the schema lacks reads as undefined with no warning, so a comparison against it is a
+    // constant: the tasks menu's grouping item compared an undefined key against 0 and showed for
+    // every window. This ties each direct `Plasmoid.configuration.<key>` read to the main.xml of
+    // its own package. Reads through an alias (`tasks.configuration.x`, `cfg_*` properties,
+    // `root.indicatorConfig`) are out of scope by construction, so a green run does not mean every
+    // config read resolves. The walk is over the filesystem, not git, and is scoped to the package
+    // directories where both the reads and the schemas live.
+    struct Package {
+        const char *name;
+        const char *dir;
+        const char *schema;
+        int minEntries;
+        int minReads;
+    };
+
+    static const Package packages[] = {
+        {"plasmoid", "plasmoid/package", "plasmoid/package/contents/config/main.xml", 40, 60},
+        {"containment", "containment/package", "containment/package/contents/config/main.xml", 60, 100},
+    };
+
+    const QRegularExpression entry(QStringLiteral("<entry name=\"([^\"]+)\""));
+    const QRegularExpression read(QStringLiteral("(?<![.\\w])[Pp]lasmoid\\.configuration\\.(\\w+)"));
+    QStringList offenders;
+
+    for (const Package &pkg : packages) {
+        const QString schema = readRepoFile(QString::fromUtf8(pkg.schema));
+        QVERIFY2(!schema.isEmpty(), pkg.schema);
+
+        QSet<QString> keys;
+        QRegularExpressionMatchIterator entries = entry.globalMatch(schema);
+        while (entries.hasNext()) {
+            keys.insert(entries.next().captured(1));
+        }
+        QVERIFY2(keys.size() >= pkg.minEntries,
+                 qPrintable(QStringLiteral("%1 schema parsed to %2 entries, it did not parse").arg(QString::fromUtf8(pkg.name)).arg(keys.size())));
+
+        QStringList files = sourcesUnder({QString::fromUtf8(pkg.dir)}, QStringLiteral("*.qml"));
+        files << sourcesUnder({QString::fromUtf8(pkg.dir)}, QStringLiteral("*.js"));
+
+        int checked = 0;
+        for (const QString &abs : files) {
+            const QString src = withoutComments(readFile(abs));
+            QRegularExpressionMatchIterator it = read.globalMatch(src);
+            while (it.hasNext()) {
+                const QRegularExpressionMatch m = it.next();
+                ++checked;
+                if (!keys.contains(m.captured(1))) {
+                    offenders << QStringLiteral("%1:%2 %3").arg(relativeToRepo(abs)).arg(src.left(m.capturedStart()).count(QLatin1Char('\n')) + 1).arg(m.captured(1));
+                }
+            }
+        }
+        QVERIFY2(checked >= pkg.minReads,
+                 qPrintable(QStringLiteral("only %1 %2 config reads checked, the walk is broken").arg(checked).arg(QString::fromUtf8(pkg.name))));
+    }
+
+    QVERIFY2(offenders.isEmpty(),
+             qPrintable(QStringLiteral("config reads with no entry in their package's main.xml: %1").arg(offenders.join(QStringLiteral(", ")))));
+}
+
+void SourceGuardTest::tasksContextMenu_groupingItemFollowsTheGroupingSetting()
+{
+    // The grouping toggle used to be gated on a config key the plasmoid does not define, which made
+    // the gate a constant. It has to follow the setting that drives tasksModel.groupMode, and a
+    // negated read would invert the bug rather than fix it.
+    const QString src = withoutComments(readRepoFile(QStringLiteral("plasmoid/package/contents/ui/ContextMenu.qml")));
+    QVERIFY2(!src.isEmpty(), "ContextMenu.qml is unreadable");
+    QVERIFY2(src.count(QStringLiteral("requestToggleGrouping")) == 1,
+             "expected exactly one grouping item; this test anchors on it");
+
+    const int call = src.indexOf(QStringLiteral("requestToggleGrouping"));
+    const int start = src.lastIndexOf(QStringLiteral("PlasmaExtras.MenuItem"), call);
+    QVERIFY2(start != -1, "the grouping item is not a PlasmaExtras.MenuItem");
+    const QString block = bracedBlockAfter(src, start);
+    QVERIFY2(block.contains(QStringLiteral("requestToggleGrouping")), "cut the wrong block");
+
+    const QRegularExpression visible(QStringLiteral("visible:\\s*([^\\n]+)"));
+    const QRegularExpressionMatch m = visible.match(block);
+    QVERIFY2(m.hasMatch(), "the grouping item has no visible binding");
+    const QString expr = m.captured(1);
+    const QRegularExpression gate(QStringLiteral("(?<![!\\w.])root\\.groupTasksByDefault\\b"));
+    QVERIFY2(gate.match(expr).hasMatch(),
+             qPrintable(QStringLiteral("the grouping item must show only while grouping is on, but its visible binding is: %1").arg(expr)));
+}
+
+void SourceGuardTest::tasksContextMenu_hasNoShadeEntry()
+{
+    // libtaskmanager 6 has neither the IsShadeable / IsShaded roles nor requestToggleShaded, so
+    // the entry was always disabled and its handler would have thrown. Exact names on purpose: a
+    // case-insensitive "shade" search would bind to any Shader* added to this file later.
+    const QString src = withoutComments(readRepoFile(QStringLiteral("plasmoid/package/contents/ui/ContextMenu.qml")));
+    QVERIFY2(!src.isEmpty(), "ContextMenu.qml is unreadable");
+    QVERIFY2(src.contains(QStringLiteral("requestToggleFullScreen")), "ContextMenu.qml no longer has its sibling entries; the file moved");
+
+    QVERIFY2(!src.contains(QStringLiteral("requestToggleShaded")), "libtaskmanager 6 has no requestToggleShaded");
+    QVERIFY2(!src.contains(QStringLiteral("IsShadeable")), "libtaskmanager 6 has no IsShadeable role");
+    QVERIFY2(!src.contains(QStringLiteral("IsShaded")), "libtaskmanager 6 has no IsShaded role");
 }
 
 QTEST_GUILESS_MAIN(SourceGuardTest)

@@ -629,23 +629,11 @@ PlasmaExtras.Menu {
             }
 
             PlasmaExtras.MenuItem {
-                enabled: menu.visualParent && menu.visualParent.m.IsShadeable === true
-
-                checkable: true
-                checked: menu.visualParent && menu.visualParent.m.IsShaded === true
-
-                text: i18n("&Shade")
-                icon: "window-shade"
-
-                onClicked: tasksModel.requestToggleShaded(menu.modelIndex)
-            }
-
-            PlasmaExtras.MenuItem {
                 separator: true
             }
 
             PlasmaExtras.MenuItem {
-                visible: (Plasmoid.configuration.groupingStrategy !== 0) && menu.visualParent.m.IsWindow === true
+                visible: root.groupTasksByDefault && menu.visualParent && menu.visualParent.m.IsWindow === true
 
                 checkable: true
                 checked: menu.visualParent && menu.visualParent.m.IsGroupable === true
