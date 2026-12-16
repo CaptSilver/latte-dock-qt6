@@ -88,13 +88,11 @@ QRect stringToRect(const QString &str)
     return QRect(pos[0].toInt(), pos[1].toInt(), size[0].toInt(), size[1].toInt());
 }
 
-QString standardPath(QString subPath)
+QString standardPathIn(const QStringList &dataDirs, const QString &subPath)
 {
-    QStringList paths = QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation);
-
     QString separator = subPath.startsWith(QLatin1Char('/')) ? QString() : QStringLiteral("/");
 
-    for (const auto &pt : paths) {
+    for (const auto &pt : dataDirs) {
         QString ptF = pt + separator + subPath;
         if (QFileInfo(ptF).exists()) {
             return ptF;
@@ -107,6 +105,11 @@ QString standardPath(QString subPath)
     }
 
     return QString();
+}
+
+QString standardPath(QString subPath)
+{
+    return standardPathIn(QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation), subPath);
 }
 
 QString configPath()

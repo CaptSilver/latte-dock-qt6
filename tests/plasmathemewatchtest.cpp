@@ -93,7 +93,7 @@ void PlasmaThemeWatchTest::initTestCase()
 {
     QVERIFY(m_sandbox.arm());
 
-    //! Latte::configPath() reads QStandardPaths::ConfigLocation and Importer::standardPath()
+    //! Latte::configPath() reads QStandardPaths::ConfigLocation and Latte::standardPath()
     //! reads GenericDataLocation, both re-derived from the environment on every call.
     const QString configHome = m_sandbox.configHome();
     const QString dataHome = m_sandbox.dataHome();

@@ -148,6 +148,7 @@ private Q_SLOTS:
     void importLayoutHelperDedupsName();
     void availableTemplatesScanAndDedup();
     void autostartEnableDisableRoundTrip();
+    void enableAutostartCopiesTheSystemDesktopFileOverTheUsers();
     void checkRepairMovesLinkedContainments();
     void importLayoutInstanceEmitsSignal();
     void storageTmpDirExists();
@@ -436,6 +437,40 @@ void ImporterLogicTest::autostartEnableDisableRoundTrip()
 
     Importer::disableAutostart();
     QVERIFY(!Importer::isAutostartEnabled());
+}
+
+void ImporterLogicTest::enableAutostartCopiesTheSystemDesktopFileOverTheUsers()
+{
+    // The autostart entry comes from the packaged launcher even when the user has a local
+    // override of it, so the system data dirs are searched before the user's.
+    const QString name = QStringLiteral("/applications/org.kde.latte-dock.desktop");
+    QVERIFY(QDir().mkpath(m_dataDir.path() + QStringLiteral("/applications")));
+    QVERIFY(QDir().mkpath(m_sandbox.dataHome() + QStringLiteral("/applications")));
+
+    QFile system(m_dataDir.path() + name);
+    QVERIFY(system.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate));
+    system.write("[Desktop Entry]\nType=Application\nName=FromSystem\n");
+    system.close();
+
+    QFile user(m_sandbox.dataHome() + name);
+    QVERIFY(user.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate));
+    user.write("[Desktop Entry]\nType=Application\nName=FromUser\n");
+    user.close();
+
+    QVERIFY(!Importer::isAutostartEnabled());
+    Importer::enableAutostart();
+    QVERIFY(Importer::isAutostartEnabled());
+
+    QFile copied(configPath() + QStringLiteral("/autostart/org.kde.latte-dock.desktop"));
+    QVERIFY(copied.open(QIODevice::ReadOnly | QIODevice::Text));
+    const QByteArray content = copied.readAll();
+    copied.close();
+    QVERIFY2(content.contains("Name=FromSystem"), content.constData());
+    QVERIFY2(!content.contains("Name=FromUser"), content.constData());
+
+    Importer::disableAutostart();
+    QVERIFY(!Importer::isAutostartEnabled());
+    QVERIFY(QFile::remove(m_sandbox.dataHome() + name));
 }
 
 void ImporterLogicTest::checkRepairMovesLinkedContainments()

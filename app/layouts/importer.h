@@ -74,9 +74,6 @@ public:
 
     static bool importHelper(QString fileName);
 
-    //! returns the standard path found that contains the subPath
-    //! local paths have higher priority by default
-    static QString standardPath(QString subPath, bool localFirst = true);
     //! returns all application data standard paths
     //! local paths have higher priority by default
     static QStringList standardPaths(bool localfirst = true);

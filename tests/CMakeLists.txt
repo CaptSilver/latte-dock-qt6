@@ -695,8 +695,8 @@ target_include_directories(genericlayouttest PRIVATE
     ${CMAKE_SOURCE_DIR}/app ${CMAKE_BINARY_DIR}/app)
 set_tests_properties(genericlayouttest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# tasktools.cpp / schemecolors.cpp drag in the whole app object graph through their
-# includes (Importer -> Corona -> ...), so the prebuilt-objects trick links the real
+# tasktools.cpp / schemecolors.cpp are linked from the whole app object graph, so the
+# prebuilt-objects trick links the real
 # compiled wm/tasktools.cpp.o and wm/schemecolors.cpp.o (minus main.cpp) and drives
 # them through the headers. Genuine real-link against the shipped objects.
 ecm_add_test(wmtoolstest.cpp

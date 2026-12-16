@@ -8,7 +8,6 @@
 
 // local
 #include <config-latte.h>
-#include "../layouts/importer.h"
 #include "../tools/commontools.h"
 
 // Qt
@@ -182,17 +181,17 @@ QString SchemeColors::possibleSchemeFile(QString scheme)
         if (supportsAutoAccentColor) {
             schemePath = Latte::configPath() + QStringLiteral("/kdeglobals");
         } else {
-            schemePath = Layouts::Importer::standardPath(QStringLiteral("color-schemes/") + tempScheme + QStringLiteral(".colors"));
+            schemePath = Latte::standardPath(QStringLiteral("color-schemes/") + tempScheme + QStringLiteral(".colors"));
         }
     } else {
-        schemePath = Layouts::Importer::standardPath(QStringLiteral("color-schemes/") + tempScheme + QStringLiteral(".colors"));
+        schemePath = Latte::standardPath(QStringLiteral("color-schemes/") + tempScheme + QStringLiteral(".colors"));
     }
 
     if (schemePath.isEmpty() || !QFileInfo(schemePath).exists()) {
         //! remove all whitespaces and "-" from scheme in order to access correctly its file
         QString schemeNameSimplified = tempScheme.simplified().remove(QLatin1Char(' ')).remove(QLatin1Char('-'));
 
-        schemePath = Layouts::Importer::standardPath(QStringLiteral("color-schemes/") + schemeNameSimplified + QStringLiteral(".colors"));
+        schemePath = Latte::standardPath(QStringLiteral("color-schemes/") + schemeNameSimplified + QStringLiteral(".colors"));
     }
 
     if (QFileInfo(schemePath).exists()) {

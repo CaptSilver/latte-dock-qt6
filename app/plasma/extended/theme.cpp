@@ -8,7 +8,6 @@
 // local
 #include "lattecorona.h"
 #include "panelbackground.h"
-#include "../../layouts/importer.h"
 #include "../../view/panelshadows_p.h"
 #include "../../wm/schemecolors.h"
 #include "../../tools/commontools.h"
@@ -346,12 +345,12 @@ void Theme::updateHasShadow()
 
 void Theme::loadThemePaths()
 {
-    m_themePath = Layouts::Importer::standardPath(QStringLiteral("plasma/desktoptheme/") + m_theme.imageSetName());
+    m_themePath = Latte::standardPath(QStringLiteral("plasma/desktoptheme/") + m_theme.imageSetName());
 
     if (QDir(m_themePath + QStringLiteral("/widgets")).exists()) {
         m_themeWidgetsPath = m_themePath + QStringLiteral("/widgets");
     } else {
-        m_themeWidgetsPath = Layouts::Importer::standardPath(QStringLiteral("plasma/desktoptheme/default/widgets"));
+        m_themeWidgetsPath = Latte::standardPath(QStringLiteral("plasma/desktoptheme/default/widgets"));
     }
 
     qDebug() << "current plasma theme ::: " << m_theme.imageSetName();

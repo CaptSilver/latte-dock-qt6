@@ -211,25 +211,6 @@ QStringList Importer::standardPathsFor(QString subPath, bool localfirst)
     return paths;
 }
 
-QString Importer::standardPath(QString subPath, bool localfirst)
-{
-    QStringList paths = standardPaths(localfirst);
-
-    for(const auto &pt : paths) {
-        QString ptF = pt + QStringLiteral("/") + subPath;
-        if (QFileInfo(ptF).exists()) {
-            return ptF;
-        }
-    }
-
-    //! in any case that above fails
-    if (QFileInfo(QStringLiteral("/usr/share/") + subPath).exists()) {
-        return QStringLiteral("/usr/share/") + subPath;
-    }
-
-    return QString();
-}
-
 QString Importer::storageTmpDir() const
 {
     return m_storageTmpDir.path();
@@ -548,7 +529,8 @@ void Importer::enableAutostart()
     }
 
     QFile autostartFile(Latte::configPath() + QStringLiteral("/autostart/org.kde.latte-dock.desktop"));
-    QFile metaFile(standardPath(QStringLiteral("applications/org.kde.latte-dock.desktop"), false));
+    //! the packaged launcher wins over a user-local override of it, so system dirs go first
+    QFile metaFile(Latte::standardPathIn(standardPaths(false), QStringLiteral("applications/org.kde.latte-dock.desktop")));
 
     if (autostartFile.exists()) {
         //! if autostart file already exists, do nothing

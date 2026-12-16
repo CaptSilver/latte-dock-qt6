@@ -1961,7 +1961,8 @@ void SourceGuardTest::commonTools_standardPath_dropsTheDeadReverseSearch()
     // reverse walk of GenericDataLocation. Every caller in the tree took the default, so
     // the reverse walk could never run -- and it is the kind of dead branch that reads
     // like a supported mode, so the next caller reaches for a flag that was never used.
-    // Nothing behavioural can catch its return, hence the source-level guard.
+    // Nothing behavioural can catch its return, hence the source-level guard. A caller that
+    // needs a different order passes its own list to standardPathIn.
     const QString src = readRepoFile(QStringLiteral("app/tools/commontools.cpp"));
     QVERIFY2(!src.isEmpty(), "commontools.cpp is unreadable");
 
@@ -1976,6 +1977,17 @@ void SourceGuardTest::commonTools_standardPath_dropsTheDeadReverseSearch()
     QVERIFY2(!header.isEmpty(), "commontools.h is unreadable");
     QVERIFY2(header.contains(QStringLiteral("QStringstandardPath(QStringsubPath);")),
              "commontools.h must declare standardPath without the localFirst parameter");
+
+    // The walk now lives in standardPathIn, where a flag would have to reappear.
+    const QString walk = stripped(functionBody(src, QStringLiteral("QString standardPathIn(")));
+    QVERIFY2(!walk.isEmpty(), "standardPathIn not found");
+    QVERIFY2(!walk.contains(QStringLiteral("localfirst")),
+             "standardPathIn takes the order from the caller's list, not from a flag");
+
+    const QString importerHeader = stripped(readRepoFile(QStringLiteral("app/layouts/importer.h")));
+    QVERIFY2(!importerHeader.isEmpty(), "importer.h is unreadable");
+    QVERIFY2(!importerHeader.contains(QStringLiteral("QStringstandardPath(")),
+             "the lookup lives in commontools; a caller that needs another search order passes its own list to standardPathIn");
 }
 
 void SourceGuardTest::orphanHeaderDeclarationsAreGone()

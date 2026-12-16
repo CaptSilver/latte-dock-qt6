@@ -10,6 +10,7 @@
 #include <QColor>
 #include <QRect>
 #include <QString>
+#include <QStringList>
 
 namespace Latte {
 
@@ -27,6 +28,10 @@ QString sortKeyPrefix(int priority);
 
 QString rectToString(const QRect &rect);
 QRect stringToRect(const QString &str);
+
+//! returns the first of dataDirs that contains the subPath, searching them in the
+//! order given and /usr/share after them
+QString standardPathIn(const QStringList &dataDirs, const QString &subPath);
 
 //! returns the standard path found that contains the subPath,
 //! searching the user's own data dirs ahead of the system ones

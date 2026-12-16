@@ -92,6 +92,9 @@ private Q_SLOTS:
     void standardPathFallsThroughToLowerPriorityDir();
     void standardPathHandlesSlashPrefixedSubPath();
     void standardPathReturnsEmptyWhenAbsent();
+    void standardPathInSearchesTheGivenDirsInOrder();
+    void standardPathInHandlesSlashPrefixedSubPath();
+    void standardPathInReturnsEmptyWhenAbsent();
 
     void qmlDiskCachePathFollowsXdgCacheHome();
     void qmlDiskCachePathIsTheOverrideDirectoryItself();
@@ -278,6 +281,37 @@ void CommonToolsTest::standardPathReturnsEmptyWhenAbsent()
     const QString sub = QStringLiteral("latte-absent-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
 
     QVERIFY(Latte::standardPath(sub).isEmpty());
+}
+
+void CommonToolsTest::standardPathInSearchesTheGivenDirsInOrder()
+{
+    const QString sub = QStringLiteral("latte/explicit/marker.txt");
+    QVERIFY(writeMarker(m_dataHome.path() + QLatin1Char('/') + sub));
+    QVERIFY(writeMarker(m_dataDirs.path() + QLatin1Char('/') + sub));
+
+    // The order is the caller's list, whatever QStandardPaths would have said.
+    QCOMPARE(Latte::standardPathIn({m_dataDirs.path(), m_dataHome.path()}, sub), m_dataDirs.path() + QLatin1Char('/') + sub);
+    QCOMPARE(Latte::standardPathIn({m_dataHome.path(), m_dataDirs.path()}, sub), m_dataHome.path() + QLatin1Char('/') + sub);
+}
+
+void CommonToolsTest::standardPathInHandlesSlashPrefixedSubPath()
+{
+    const QString sub = QStringLiteral("/latte/explicitslashed/marker.txt");
+    QVERIFY(writeMarker(m_dataDirs.path() + sub));
+
+    const QString result = Latte::standardPathIn({m_dataDirs.path()}, sub);
+    QCOMPARE(result, m_dataDirs.path() + sub);
+    QVERIFY(!result.contains(QStringLiteral("//")));
+}
+
+void CommonToolsTest::standardPathInReturnsEmptyWhenAbsent()
+{
+    // The /usr/share fallback ignores the list, so an empty list can only be pinned
+    // with a subPath no host could be carrying.
+    const QString sub = QStringLiteral("latte-absent-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+
+    QVERIFY(Latte::standardPathIn({m_dataDirs.path(), m_dataHome.path()}, sub).isEmpty());
+    QVERIFY(Latte::standardPathIn({}, sub).isEmpty());
 }
 
 void CommonToolsTest::qmlDiskCachePathFollowsXdgCacheHome()
