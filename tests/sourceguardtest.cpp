@@ -303,6 +303,7 @@ private Q_SLOTS:
     void checkBoxesNameTheirConfigKeyOnce();
     void checkBoxesDoNotReadTheShadowedIndicatorName();
     void checkBoxBindPropertiesResolveToABoolConfigKey();
+    void upgrader_carriesNoTasksAppletMigration();
     void appletIdListKeys_areSpelledOnce();
     void layoutManager_classifiesChildrenThroughOnePredicate();
     void containmentInterface_reflectedLayoutManagerNamesResolve();
@@ -2778,6 +2779,29 @@ void SourceGuardTest::checkBoxBindPropertiesResolveToABoolConfigKey()
     }
 
     QVERIFY2(checked >= 35, qPrintable(QStringLiteral("only %1 bindProperty keys checked, the pages or targets are wrong").arg(checked)));
+}
+
+void SourceGuardTest::upgrader_carriesNoTasksAppletMigration()
+{
+    // The model role `tasks` is the applet's PlasmoidItem. On Plasma 6 PlasmoidItem declares no
+    // `configuration` (libplasma's AppletQuickItem header and the plasmoid qmltypes), so the old
+    // per-applet copy read an undefined object and could not have copied anything. It is gone;
+    // what must stay is the flag write, so a layout opened by a Latte that still has the copy
+    // does not run it over the applet's settings.
+    const QString raw = readRepoFile(QStringLiteral("containment/package/contents/ui/Upgrader.qml"));
+    QVERIFY2(!raw.isEmpty(), "Upgrader.qml not found");
+
+    const QString live = withoutComments(raw);
+    const QStringList gone = {QStringLiteral("tasks.configuration"),
+                              QStringLiteral("latteTasksModel"),
+                              QStringLiteral("Repeater"),
+                              QStringLiteral("Timer")};
+    for (const QString &name : gone) {
+        QVERIFY2(!live.contains(name), qPrintable(QStringLiteral("Upgrader.qml still carries %1 from the Tasks applet migration").arg(name)));
+    }
+
+    QVERIFY2(stripped(live).contains(QStringLiteral("Plasmoid.configuration.tasksUpgraded=true")),
+             "Upgrader.qml must still mark the Tasks migration as done");
 }
 
 void SourceGuardTest::appletIdListKeys_areSpelledOnce()
