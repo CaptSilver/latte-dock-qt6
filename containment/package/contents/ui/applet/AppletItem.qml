@@ -445,29 +445,6 @@ Item {
     //// END :: Animate Applet when a new applet is dragged in the view
 
     /// BEGIN functions
-    function activateAppletForNeutralAreas(mouse){
-        //if the event is at the active indicator or spacers area then try to expand the applet,
-        //unfortunately for other applets there is no other way to activate them yet
-        //for example the icon-only applets
-        var choords = mapToItem(appletItem.appletWrapper, mouse.x, mouse.y);
-
-        var wrapperContainsMouse = choords.x>=0 && choords.y>=0 && choords.x<appletItem.appletWrapper.width && choords.y<appletItem.appletWrapper.height;
-        var appletItemContainsMouse = mouse.x>=0 && mouse.y>=0 && mouse.x<width && mouse.y<height;
-
-        //console.log(" APPLET :: " + mouse.x +  " _ " + mouse.y);
-        //console.log(" WRAPPER :: " + choords.x + " _ " + choords.y);
-
-        var inThicknessNeutralArea = !wrapperContainsMouse && (appletItem.metrics.margin.screenEdge>0);
-        var appletNeutralAreaEnabled = !(inThicknessNeutralArea && root.dragActiveWindowEnabled);
-
-        if (appletItemContainsMouse && !wrapperContainsMouse && appletNeutralAreaEnabled) {
-            //console.log("PASSED");
-            latteView.extendedInterface.toggleAppletExpanded(applet.plasmoid.id);
-        } else {
-            //console.log("REJECTED");
-        }
-    }
-
     function checkIndex(){
         index = -1;
 

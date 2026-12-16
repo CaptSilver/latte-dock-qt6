@@ -271,19 +271,6 @@ TestCase {
         compare(sub.windowsMinimized, 1);
     }
 
-    // windowsTitles() walks the model and returns the display roles in order.
-    function test_windowsTitles() {
-        seedTwo();
-        const h = tc.hostComponent.createObject(tc);
-        verify(h && h.sub, "host/SubWindows did not load");
-        const sub = h.sub;
-        const titles = sub.windowsTitles();
-        compare(titles.length, 2);
-        compare(titles[0], "win0");
-        compare(titles[1], "win1");
-        h.destroy();
-    }
-
     // The cycling functions early-return unless taskItem.isGroupParent, so no
     // request* dispatch reaches tasksModel.
     function test_cycling_nonGroup() {

@@ -278,43 +278,6 @@ Item {
         return launch;
     }
 
-
-    function currentStoredLauncherList() {
-        var launch = [];
-        var launchersList = [];
-
-        if (bridge && bridge.launchers.host.isReady) {
-            if (!_launchers.inUniqueGroup()) {
-                if (_launchers.inLayoutGroup()) {
-                    launchersList = bridge.launchers.host.layoutLaunchers;
-                } else if (_launchers.inGlobalGroup()) {
-                    launchersList = bridge.launchers.host.universalLaunchers;
-                }
-            }
-        } else {
-            launchersList = Plasmoid.configuration.launchers59;
-        }
-
-
-        for(var i=0; i<launchersList.length; ++i){
-            var launcherRecord = launchersList[i];
-
-            if (launcherRecord.indexOf("[") === -1) {
-                //global launcher
-                launch.push(launcherRecord);
-            } else {
-                //launcher assigned to activities
-                var end = launcherRecord.indexOf("\n");
-                var explicitLauncher = launcherRecord.substring(end+1,launcherRecord.length);
-                if (explicitLauncher !== "" && launcherRecord.indexOf(activityInfo.currentActivity) > -1) {
-                    launch.push(explicitLauncher);
-                }
-            }
-        }
-
-        return launch;
-    }
-
     function importLauncherListInModel() {
         if (bridge && bridge.launchers.host.isReady && !inUniqueGroup()) {
             if (inLayoutGroup()) {

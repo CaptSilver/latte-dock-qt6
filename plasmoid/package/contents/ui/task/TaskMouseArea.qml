@@ -269,8 +269,6 @@ MouseArea {
 
                     tasksModel.requestActivate(taskIndex);
                 }
-
-                // hidePreviewWindow();
             }
         } else if (negativeDirection) {
             slotPublishGeometries();
@@ -305,8 +303,6 @@ MouseArea {
                         tasksModel.requestActivate(taskIndex);
                     }
                 }
-
-                // hidePreviewWindow();
             }
         }
     }

@@ -121,16 +121,14 @@ TestCase {
     }
     property QtObject pulseAudio: pulseAudioObj
 
-    // windowsPreviewDlg: previews dialog. hidePreviewWindow checks activeItem.
+    // windowsPreviewDlg: previews dialog. showPreviewWindow checks activeItem; TaskMouseArea calls hide().
     QtObject {
         id: windowsPreviewDlgObj
         property var activeItem: null
         property var visualParent: null
         property bool visible: false
         property bool containsMouse: false
-        property int hideCalls: 0
-        property string lastHideArg: ""
-        function hide(arg) { hideCalls += 1; lastHideArg = "" + arg; }
+        function hide(arg) {}
         function show(item) {}
     }
     property QtObject windowsPreviewDlg: windowsPreviewDlgObj
@@ -538,23 +536,6 @@ TestCase {
         obj.forceHidePreview("8.3");
         compare(obj.showPreviewsIsBlockedFromReleaseEvent, true);
         compare(root.lastForcePreviewArg, "8.3");
-    }
-
-    // hidePreviewWindow only hides when this task is the dialog's activeItem.
-    function test_hidePreviewWindow() {
-        const obj = make();
-        // Not the active item -> no hide call.
-        windowsPreviewDlgObj.activeItem = null;
-        windowsPreviewDlgObj.hideCalls = 0;
-        obj.hidePreviewWindow();
-        compare(windowsPreviewDlgObj.hideCalls, 0);
-
-        // Becomes the active item -> hide() with the "14.1" debug tag.
-        windowsPreviewDlgObj.activeItem = obj;
-        obj.hidePreviewWindow();
-        compare(windowsPreviewDlgObj.hideCalls, 1);
-        compare(windowsPreviewDlgObj.lastHideArg, "14.1");
-        windowsPreviewDlgObj.activeItem = null;
     }
 
     // showContextMenu: when no menu exists it creates one via

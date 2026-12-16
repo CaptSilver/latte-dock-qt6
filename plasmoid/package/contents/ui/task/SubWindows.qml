@@ -140,21 +140,6 @@ Item{
         windowsMinimized = minimized;
     }
 
-    function windowsTitles() {
-        windowsLocalModel.rootIndex = taskItem.modelIndex();
-        var result = new Array;
-        var childs = windowsLocalModel.items;
-
-        for(var i=0; i<childs.count; ++i){
-            var kid = childs.get(i);
-            var title = kid.model.display
-
-            result.push(title);
-        }
-
-        return result;
-    }
-
     //! function which is used to cycle activation into
     //! a group of windows
     function activateNextTask() {

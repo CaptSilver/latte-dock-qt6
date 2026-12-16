@@ -285,19 +285,6 @@ PlasmoidItem {
         return (ActivitiesTools.getIndex(url, tasksModel.launcherList)>=0);
     }
 
-    function taskExists(url) {
-        var tasks = icList.contentItem.children;
-        for(var i=0; i<tasks.length; ++i){
-            var task = tasks[i];
-
-            if (task.launcherUrl===url && task.isWindow) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-
     function forcePreviewsHiding(debug) {
         // console.log(" org.kde.latte   Tasks: Force hide previews event called: "+debug);
         windowsPreviewDlg.activeItem = null;
@@ -1150,10 +1137,6 @@ PlasmoidItem {
                 }
             }
         }
-    }
-
-    function getLauncherList() {
-        return Plasmoid.configuration.launchers59;
     }
 
     function previewContainsMouse() {

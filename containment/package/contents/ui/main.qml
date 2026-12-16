@@ -655,52 +655,6 @@ ContainmentItem {
         return splitters;
     }
 
-    function mouseInCanBeHoveredApplet(){
-        var applets = layoutsContainer.startLayout.children;
-
-        for(var i=0; i<applets.length; ++i){
-            var applet = applets[i];
-
-            if(applet && applet.containsMouse && !applet.originalAppletBehavior && applet.parabolicEffectIsSupported){
-                return true;
-            }
-        }
-
-        applets = layoutsContainer.mainLayout.children;
-
-        for(var i=0; i<applets.length; ++i){
-            var applet = applets[i];
-
-            if(applet && applet.containsMouse && !applet.originalAppletBehavior && applet.parabolicEffectIsSupported){
-                return true;
-            }
-        }
-
-        ///check second layout also
-        applets = layoutsContainer.endLayout.children;
-
-        for(var i=0; i<applets.length; ++i){
-            var applet = applets[i];
-
-            if(applet && applet.containsMouse && !applet.originalAppletBehavior && applet.parabolicEffectIsSupported){
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    function sizeIsFromAutomaticMode(size){
-
-        for(var i=iconsArray.length-1; i>=0; --i){
-            if(iconsArray[i] === size){
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     function upgrader_v010_alignment() {
         //! IMPORTANT, special case because it needs to be loaded on Component constructor
         if (!Plasmoid.configuration.alignmentUpgraded) {

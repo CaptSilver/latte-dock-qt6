@@ -64,14 +64,14 @@ TestCase {
 
     function test_waitingLaunchers() {
         const m = make();
-        compare(m.waitingLaunchersLength(), 0);
+        compare(m.waitingLaunchers.length, 0);
         verify(!m.waitingLauncherExists("applications:firefox.desktop"));
 
         m.addWaitingLauncher("applications:firefox.desktop");
-        compare(m.waitingLaunchersLength(), 1);
+        compare(m.waitingLaunchers.length, 1);
         // addWaitingLauncher early-returns when an equal entry already exists.
         m.addWaitingLauncher("applications:firefox.desktop");
-        compare(m.waitingLaunchersLength(), 1);
+        compare(m.waitingLaunchers.length, 1);
 
         // equals() matches on either string containing the other, so the
         // bare desktop id finds the fully-qualified stored entry.
@@ -86,7 +86,7 @@ TestCase {
         m.removeWaitingLauncher("applications:firefox.desktop");
         compare(spy.count, 1);
         compare(spy.signalArguments[0][0], "applications:firefox.desktop");
-        compare(m.waitingLaunchersLength(), 0);
+        compare(m.waitingLaunchers.length, 0);
 
         // removeWaitingLauncher over an empty set walks the loop, no signal.
         m.removeWaitingLauncher("nope");

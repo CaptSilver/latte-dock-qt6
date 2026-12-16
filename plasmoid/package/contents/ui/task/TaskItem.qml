@@ -474,12 +474,6 @@ AbilityItem.BasicItem {
         }
     }
 
-    function hidePreviewWindow() {
-        if(windowsPreviewDlg.activeItem === taskItem){
-            windowsPreviewDlg.hide("14.1");
-        }
-    }
-
     function preparePreviewWindow(hideClose){
         windowsPreviewDlg.visualParent = tooltipVisualParent;
         toolTipDelegate.parentTask = taskItem;

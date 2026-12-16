@@ -97,10 +97,6 @@ Item {
         return equals;
     }
 
-    function waitingLaunchersLength() {
-        return waitingLaunchers.length;
-    }
-
     function printWaitingLaunchers() {
         console.log("WAITING LAUNCHERS ::: " + waitingLaunchers);
     }

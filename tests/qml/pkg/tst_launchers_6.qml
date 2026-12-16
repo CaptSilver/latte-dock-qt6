@@ -12,10 +12,10 @@
 // effects: tasksModel CRUD calls, the ability's own signals, and the mock
 // signal sink.
 //
-// The two config-fallback units (currentStoredLauncherList, importLauncherListInModel)
-// dereference the attached `Plasmoid.configuration` singleton, which only exists
-// inside a real applet. We can't shadow an uppercase attached name, so those
-// stay live-only rather than swallow the throw to bank a hollow entry tick.
+// The config-fallback unit importLauncherListInModel dereferences the attached
+// `Plasmoid.configuration` singleton, which only exists inside a real applet.
+// We can't shadow an uppercase attached name, so it stays live-only rather than
+// swallow the throw to bank a hollow entry tick.
 //
 // The bridge-side handlers (onIsActiveChanged, onGroupChanged, the isReady
 // Connections and the tasksModel launcherList sync) avoid that singleton as
