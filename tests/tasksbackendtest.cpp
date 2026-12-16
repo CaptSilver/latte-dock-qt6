@@ -52,6 +52,7 @@ void TasksBackendTest::isApplicationDetectsDesktopFiles()
     Backend backend;
     QTemporaryDir dir;
     const QString path = writeFile(dir, QStringLiteral("app.desktop"), QStringLiteral("[Desktop Entry]\nType=Application\nName=T\nExec=true\n"));
+    QVERIFY(!path.isEmpty());
     QVERIFY(backend.isApplication(QUrl::fromLocalFile(path)));
 }
 
@@ -60,6 +61,7 @@ void TasksBackendTest::isApplicationRejectsPlainFiles()
     Backend backend;
     QTemporaryDir dir;
     const QString path = writeFile(dir, QStringLiteral("plain.txt"), QStringLiteral("hello"));
+    QVERIFY(!path.isEmpty());
     QVERIFY(!backend.isApplication(QUrl::fromLocalFile(path)));
     QVERIFY(!backend.isApplication(QUrl()));
 }
@@ -69,6 +71,7 @@ void TasksBackendTest::applicationCategoriesReadsCategories()
     QTemporaryDir dir;
     const QString path =
         writeFile(dir, QStringLiteral("cat.desktop"), QStringLiteral("[Desktop Entry]\nType=Application\nName=T\nExec=true\nCategories=Qt;KDE;\n"));
+    QVERIFY(!path.isEmpty());
     const QStringList cats = Backend::applicationCategories(QUrl::fromLocalFile(path));
     QVERIFY(cats.contains(QStringLiteral("Qt")));
     QVERIFY(cats.contains(QStringLiteral("KDE")));
