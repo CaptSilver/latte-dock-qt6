@@ -12,6 +12,7 @@
 #include "lattecorona.h"
 #include "layouts/importer.h"
 #include "templates/templatesmanager.h"
+#include "tools/commontools.h"
 
 // C++
 #include <memory>
@@ -312,11 +313,12 @@ int main(int argc, char **argv)
 
     //! clear-cache option
     if (parser.isSet(QStringLiteral("clear-cache"))) {
-        QDir cacheDir(QDir::homePath() + QStringLiteral("/.cache/lattedock/qmlcache"));
+        const QString cachePath = Latte::qmlDiskCachePath();
 
-        if (cacheDir.exists()) {
-            cacheDir.removeRecursively();
-            qDebug() << "Cache directory found and cleared...";
+        if (Latte::clearQmlDiskCache(cachePath) > 0) {
+            qInfo() << i18n("QML cache cleared in %1", cachePath);
+        } else {
+            qInfo() << i18n("No QML cache files found in %1", cachePath);
         }
     }
 

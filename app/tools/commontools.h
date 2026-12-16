@@ -33,6 +33,15 @@ QRect stringToRect(const QString &str);
 QString standardPath(QString subPath);
 
 QString configPath();
+
+//! Directory this process's QML disk cache lives in: QML_DISK_CACHE_PATH when it is
+//! non-empty, otherwise <CacheLocation>/qmlcache. Mirrors how Qt chooses it, so it must
+//! be called after the application name is set.
+QString qmlDiskCachePath();
+
+//! Removes Qt's compiled QML/JS cache files from directory and returns how many went.
+//! Only files Qt names itself are touched: the override directory can be shared.
+int clearQmlDiskCache(const QString &directory);
 }
 
 #endif

@@ -279,6 +279,7 @@ private Q_SLOTS:
     void dataTables_dropDeadCopyAndRedundantEarlyOuts();
     void alignmentStateSelfReadsResolve();
     void commonTools_standardPath_dropsTheDeadReverseSearch();
+    void main_clearCacheUsesTheQmlDiskCacheHelpers();
     void orphanHeaderDeclarationsAreGone();
     void mouseSensitivityChainIsGone();
     void editModeLogSinkExistsOnlyInDebugOutput();
@@ -1628,6 +1629,25 @@ void SourceGuardTest::dataTables_dropDeadCopyAndRedundantEarlyOuts()
              "LayoutsTable::subtracted must not keep an early-out that cannot change its result");
     QVERIFY2(!stripped(layouts).contains(QStringLiteral("#include<QDebug>")),
              "layoutstable.cpp must drop <QDebug>, nothing in it logs");
+}
+
+void SourceGuardTest::main_clearCacheUsesTheQmlDiskCacheHelpers()
+{
+    // main() cannot be linked into a test, so nothing behavioural reaches --clear-cache. A literal
+    // cache path or a recursive delete there would bypass the tested helpers and go back to
+    // clearing a directory Qt may not be writing to.
+    const QString raw = readRepoFile(QStringLiteral("app/main.cpp"));
+    QVERIFY2(!raw.isEmpty(), "main.cpp is unreadable");
+    const QString src = stripped(withoutComments(raw));
+
+    QVERIFY2(src.contains(QStringLiteral("Latte::clearQmlDiskCache(")),
+             "--clear-cache must delete through Latte::clearQmlDiskCache");
+    QVERIFY2(src.contains(QStringLiteral("Latte::qmlDiskCachePath()")),
+             "--clear-cache must locate the cache through Latte::qmlDiskCachePath");
+    QVERIFY2(!src.contains(QStringLiteral("/.cache/lattedock")),
+             "main.cpp must not hard-code the cache directory");
+    QVERIFY2(!src.contains(QStringLiteral("removeRecursively")),
+             "main.cpp must not delete a cache directory recursively");
 }
 
 void SourceGuardTest::alignmentStateSelfReadsResolve()

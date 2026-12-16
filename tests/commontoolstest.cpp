@@ -6,10 +6,12 @@
 #include "../app/tools/commontools.h"
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QRect>
+#include <QScopeGuard>
 #include <QStandardPaths>
 #include <QString>
 #include <QTemporaryDir>
@@ -21,6 +23,33 @@ class CommonToolsTest : public QObject
     Q_OBJECT
 
 private:
+    //! Puts an environment variable back the way it was, including back to unset: an
+    //! empty value and an absent one are different things to Qt's cache-path choice.
+    class EnvGuard
+    {
+    public:
+        explicit EnvGuard(const char *name)
+            : m_name(name)
+            , m_wasSet(qEnvironmentVariableIsSet(name))
+            , m_value(qgetenv(name))
+        {
+        }
+
+        ~EnvGuard()
+        {
+            if (m_wasSet) {
+                qputenv(m_name, m_value);
+            } else {
+                qunsetenv(m_name);
+            }
+        }
+
+    private:
+        const char *m_name;
+        bool m_wasSet;
+        QByteArray m_value;
+    };
+
     QTemporaryDir m_dataHome;
     QTemporaryDir m_dataDirs;
 
@@ -63,6 +92,12 @@ private Q_SLOTS:
     void standardPathFallsThroughToLowerPriorityDir();
     void standardPathHandlesSlashPrefixedSubPath();
     void standardPathReturnsEmptyWhenAbsent();
+
+    void qmlDiskCachePathFollowsXdgCacheHome();
+    void qmlDiskCachePathIsTheOverrideDirectoryItself();
+    void qmlDiskCachePathIgnoresAnEmptyOverride();
+    void clearQmlDiskCacheRemovesOnlyQtCacheFiles();
+    void clearQmlDiskCacheReportsNothingToClear();
 };
 
 void CommonToolsTest::initTestCase()
@@ -243,6 +278,107 @@ void CommonToolsTest::standardPathReturnsEmptyWhenAbsent()
     const QString sub = QStringLiteral("latte-absent-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
 
     QVERIFY(Latte::standardPath(sub).isEmpty());
+}
+
+void CommonToolsTest::qmlDiskCachePathFollowsXdgCacheHome()
+{
+    EnvGuard cacheHome("XDG_CACHE_HOME");
+    EnvGuard override("QML_DISK_CACHE_PATH");
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    qputenv("XDG_CACHE_HOME", tmp.path().toLocal8Bit());
+    qunsetenv("QML_DISK_CACHE_PATH");
+
+    // The app name is what puts "lattedock" in the path; the test binary is named otherwise.
+    const QString oldName = QCoreApplication::applicationName();
+    const auto restore = qScopeGuard([&oldName] { QCoreApplication::setApplicationName(oldName); });
+    QCoreApplication::setApplicationName(QStringLiteral("lattedock"));
+    QVERIFY(QCoreApplication::organizationName().isEmpty());
+
+    QCOMPARE(Latte::qmlDiskCachePath(), tmp.path() + QStringLiteral("/lattedock/qmlcache"));
+}
+
+void CommonToolsTest::qmlDiskCachePathIsTheOverrideDirectoryItself()
+{
+    EnvGuard cacheHome("XDG_CACHE_HOME");
+    EnvGuard override("QML_DISK_CACHE_PATH");
+
+    QTemporaryDir cache;
+    QTemporaryDir tmp;
+    QVERIFY(cache.isValid());
+    QVERIFY(tmp.isValid());
+    qputenv("XDG_CACHE_HOME", cache.path().toLocal8Bit());
+
+    // Qt writes straight into the override, with no qmlcache segment.
+    qputenv("QML_DISK_CACHE_PATH", tmp.path().toLocal8Bit());
+    QCOMPARE(Latte::qmlDiskCachePath(), tmp.path());
+
+    // A trailing slash must not leak into the answer.
+    qputenv("QML_DISK_CACHE_PATH", (tmp.path() + QLatin1Char('/')).toLocal8Bit());
+    QCOMPARE(Latte::qmlDiskCachePath(), tmp.path());
+}
+
+void CommonToolsTest::qmlDiskCachePathIgnoresAnEmptyOverride()
+{
+    EnvGuard cacheHome("XDG_CACHE_HOME");
+    EnvGuard override("QML_DISK_CACHE_PATH");
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    qputenv("XDG_CACHE_HOME", tmp.path().toLocal8Bit());
+    qputenv("QML_DISK_CACHE_PATH", QByteArray(""));
+    QVERIFY(qEnvironmentVariableIsSet("QML_DISK_CACHE_PATH"));
+
+    const QString oldName = QCoreApplication::applicationName();
+    const auto restore = qScopeGuard([&oldName] { QCoreApplication::setApplicationName(oldName); });
+    QCoreApplication::setApplicationName(QStringLiteral("lattedock"));
+    QVERIFY(QCoreApplication::organizationName().isEmpty());
+
+    // Qt treats set-but-empty as unset, so the helper has to as well.
+    QCOMPARE(Latte::qmlDiskCachePath(), tmp.path() + QStringLiteral("/lattedock/qmlcache"));
+}
+
+void CommonToolsTest::clearQmlDiskCacheRemovesOnlyQtCacheFiles()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+
+    const QString stem = QStringLiteral("0123456789abcdef0123456789abcdef01234567");
+    const QStringList cacheFiles = {stem + QStringLiteral(".qmlc"),
+                                    stem + QStringLiteral(".jsc"),
+                                    stem + QStringLiteral(".mjsc"),
+                                    stem + QStringLiteral(".ui.qmlc")};
+    const QStringList bystanders = {QStringLiteral("notes.txt"),
+                                    QStringLiteral("short.qmlc"),
+                                    QStringLiteral("keep/") + stem + QStringLiteral(".qmlc")};
+
+    for (const QString &name : cacheFiles + bystanders) {
+        QVERIFY(writeMarker(tmp.path() + QLatin1Char('/') + name));
+    }
+
+    QCOMPARE(Latte::clearQmlDiskCache(tmp.path()), 4);
+
+    for (const QString &name : cacheFiles) {
+        QVERIFY2(!QFileInfo::exists(tmp.path() + QLatin1Char('/') + name), qPrintable(name));
+    }
+    for (const QString &name : bystanders) {
+        QVERIFY2(QFileInfo::exists(tmp.path() + QLatin1Char('/') + name), qPrintable(name));
+    }
+    QVERIFY(QFileInfo(tmp.path()).isDir());
+}
+
+void CommonToolsTest::clearQmlDiskCacheReportsNothingToClear()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+
+    QCOMPARE(Latte::clearQmlDiskCache(tmp.path() + QStringLiteral("/missing")), 0);
+    QCOMPARE(Latte::clearQmlDiskCache(tmp.path()), 0);
+    QVERIFY(QFileInfo(tmp.path()).isDir());
+
+    // An empty string must not fall through to QDir(QString()), which is the working directory.
+    QCOMPARE(Latte::clearQmlDiskCache(QString()), 0);
 }
 
 QTEST_GUILESS_MAIN(CommonToolsTest)

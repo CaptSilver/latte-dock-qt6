@@ -8,7 +8,9 @@
 
 // Qt
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QtMath>
@@ -118,5 +120,42 @@ QString configPath()
     return configPaths[0];
 }
 
+QString qmlDiskCachePath()
+{
+    const QByteArray override = qgetenv("QML_DISK_CACHE_PATH");
+
+    if (!override.isEmpty()) {
+        return QDir::cleanPath(QString::fromLocal8Bit(override));
+    }
+
+    const QString cacheLocation = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+
+    if (cacheLocation.isEmpty()) {
+        return QString();
+    }
+
+    return cacheLocation + QStringLiteral("/qmlcache");
+}
+
+int clearQmlDiskCache(const QString &directory)
+{
+    if (directory.isEmpty()) {
+        return 0;
+    }
+
+    //! Qt names its cache files <40 hex chars of sha1>.<suffix ending in "c"> (.qmlc, .jsc, .mjsc, .ui.qmlc)
+    static const QRegularExpression cacheFileName(QRegularExpression::anchoredPattern(QStringLiteral("[0-9a-f]{40}\\..*c")));
+
+    const QDir dir(directory);
+    int removed = 0;
+
+    for (const QString &name : dir.entryList(QDir::Files)) {
+        if (cacheFileName.match(name).hasMatch() && QFile::remove(dir.filePath(name))) {
+            removed++;
+        }
+    }
+
+    return removed;
+}
 
 }
