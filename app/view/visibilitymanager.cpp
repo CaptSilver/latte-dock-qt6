@@ -547,11 +547,6 @@ void VisibilityManager::setRaiseOnActivity(bool enable)
     Q_EMIT raiseOnActivityChanged();
 }
 
-bool VisibilityManager::isBelowLayer() const
-{
-    return m_isBelowLayer;
-}
-
 void VisibilityManager::setIsBelowLayer(bool below)
 {
     if (m_isBelowLayer == below) {
@@ -561,8 +556,6 @@ void VisibilityManager::setIsBelowLayer(bool below)
     m_isBelowLayer = below;
 
     updateGhostWindowState();
-
-    Q_EMIT isBelowLayerChanged();
 }
 
 bool VisibilityManager::isHidden() const

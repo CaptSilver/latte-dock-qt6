@@ -201,7 +201,6 @@ private:
 
     //!used for relocation properties group
     bool m_repositionFromViewSettingsWindow{false};
-    bool m_repositionIsAnimated{false};
 
     QString m_nextLayoutName;
     Latte::Types::ScreensGroup m_nextScreensGroup{Latte::Types::SingleScreenGroup};

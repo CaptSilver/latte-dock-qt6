@@ -57,7 +57,6 @@ class ContainmentInterface: public QObject
     Q_PROPERTY(QObject *plasmoid READ plasmoid() WRITE setPlasmoid NOTIFY plasmoidChanged)
 
     Q_PROPERTY(QAbstractListModel *latteTasksModel READ latteTasksModel() NOTIFY latteTasksModelChanged)
-    Q_PROPERTY(QAbstractListModel *plasmaTasksModel READ plasmaTasksModel() NOTIFY plasmaTasksModelChanged)
 
     //! specified from containment qml side
     Q_PROPERTY(QObject* layoutManager READ layoutManager WRITE setLayoutManager NOTIFY layoutManagerChanged)
@@ -103,7 +102,6 @@ public:
     void setLayoutManager(QObject *manager);
 
     QAbstractListModel *latteTasksModel() const;
-    QAbstractListModel *plasmaTasksModel() const;
 
 public Q_SLOTS:
     Q_INVOKABLE void deactivateApplets();
@@ -133,7 +131,6 @@ Q_SIGNALS:
     void initializationCompleted();
     void latteTasksModelChanged();
     void layoutManagerChanged();
-    void plasmaTasksModelChanged();
     void plasmoidChanged();
 
     //! syncing signals

@@ -33,7 +33,6 @@ namespace ViewPart {
 class Effects: public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(bool animationsBlocked READ animationsBlocked NOTIFY animationsBlockedChanged)
     Q_PROPERTY(bool drawShadows READ drawShadows WRITE setDrawShadows NOTIFY drawShadowsChanged)
     Q_PROPERTY(bool drawEffects READ drawEffects WRITE setDrawEffects NOTIFY drawEffectsChanged)
 
@@ -60,9 +59,6 @@ class Effects: public QObject
 public:
     Effects(Latte::View *parent);
     virtual ~Effects();
-
-    bool animationsBlocked() const;
-    void setAnimationsBlocked(bool blocked);
 
     bool backgroundAllCorners() const;
     void setBackgroundAllCorners(bool allcorners);
@@ -120,7 +116,6 @@ public Q_SLOTS:
     void updateMask();
 
 Q_SIGNALS:
-    void animationsBlockedChanged();
     void appletsLayoutGeometryChanged();
     void backgroundAllCornersChanged();
     void backgroundCornersMaskChanged();
@@ -151,7 +146,6 @@ private:
     QRegion customMask(const QRect &rect);
 
 private:
-    bool m_animationsBlocked{false};
     bool m_backgroundAllCorners{false};
     bool m_backgroundRadiusEnabled{false};
     bool m_drawShadows{true};

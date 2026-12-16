@@ -770,7 +770,6 @@ void Positioner::updateFormFactor()
 
 void Positioner::onLastRepositionApplyEvent()
 {
-    m_view->effects()->setAnimationsBlocked(false);
     setInRelocationShowing(true);
     Q_EMIT showingAfterRelocationFinished();
     Q_EMIT edgeChanged();
@@ -845,12 +844,6 @@ void Positioner::initSignalingForLocationChangeSliding()
 
     //! APPLY CHANGES
     connect(this, &Positioner::hidingForRelocationFinished, this, [&]() {
-        //! must be called only if relocation is animated
-        if (m_repositionIsAnimated) {
-            m_repositionIsAnimated = false;
-            m_view->effects()->setAnimationsBlocked(true);
-        }
-
         //! LAYOUT
         if (!m_nextLayoutName.isEmpty()) {
             m_corona->layoutsManager()->moveView(m_view->layout()->name(), m_view->containment()->id(), m_nextLayoutName);
@@ -1074,7 +1067,6 @@ void Positioner::setNextLocation(const QString layoutName, const int screensGrou
         originalview->setNextLocationForClones(layoutName, edge, alignment);
     }
 
-    m_repositionIsAnimated = isanimated;
     m_repositionFromViewSettingsWindow = m_view->settingsWindowIsShown();
 
     if (isanimated) {

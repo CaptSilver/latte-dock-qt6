@@ -46,7 +46,6 @@ class VisibilityManager : public QObject
     Q_PROPERTY(bool raiseOnActivity READ raiseOnActivity WRITE setRaiseOnActivity NOTIFY raiseOnActivityChanged)    
     Q_PROPERTY(bool isHidden READ isHidden WRITE setIsHidden NOTIFY isHiddenChanged)
     Q_PROPERTY(bool isShownFully READ isShownFully WRITE setIsShownFully NOTIFY isShownFullyChanged)
-    Q_PROPERTY(bool isBelowLayer READ isBelowLayer NOTIFY isBelowLayerChanged)    
     Q_PROPERTY(bool isSidebar READ isSidebar NOTIFY isSidebarChanged)
     Q_PROPERTY(bool containsMouse READ containsMouse NOTIFY containsMouseChanged)
 
@@ -96,8 +95,6 @@ public:
 
     bool raiseOnActivity() const;
     void setRaiseOnActivity(bool enable);
-
-    bool isBelowLayer() const;
 
     bool isHidden() const;
     void setIsHidden(bool isHidden);
@@ -157,7 +154,6 @@ Q_SIGNALS:
     void modeChanged();
     void raiseOnDesktopChanged();
     void raiseOnActivityChanged();
-    void isBelowLayerChanged();
     void isFloatingGapWindowEnabledChanged();
     void isHiddenChanged();
     void isSidebarChanged();

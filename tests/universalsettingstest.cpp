@@ -55,6 +55,9 @@ private Q_SLOTS:
     void screenScalesRoundTrip();
     void kwinMetaForwardIsCachedAndReloaded();
     void advancedModeIsNotMirroredOnTheView();
+    void effectsDoNotExposeAnimationsBlocked();
+    void containmentInterfaceDoesNotExposePlasmaTasksModel();
+    void visibilityManagerDoesNotExposeIsBelowLayer();
 };
 
 KSharedConfig::Ptr UniversalSettingsTest::freshConfig()
@@ -338,6 +341,36 @@ void UniversalSettingsTest::advancedModeIsNotMirroredOnTheView()
     // against, so asking it is the one runtime check that the mirror is really gone.
     QCOMPARE(Latte::View::staticMetaObject.indexOfProperty("inSettingsAdvancedMode"), -1);
     QCOMPARE(Latte::View::staticMetaObject.indexOfSignal("inSettingsAdvancedModeChanged()"), -1);
+}
+
+// The next three check what the view parts expose to QML. They live in this target because it
+// already links the application objects.
+void UniversalSettingsTest::effectsDoNotExposeAnimationsBlocked()
+{
+    // Effects exposed animationsBlocked and the positioner set it around relocation, but no QML
+    // or C++ ever read it.
+    const QMetaObject &mo = Latte::ViewPart::Effects::staticMetaObject;
+    QCOMPARE(mo.indexOfProperty("animationsBlocked"), -1);
+    QCOMPARE(mo.indexOfSignal("animationsBlockedChanged()"), -1);
+}
+
+void UniversalSettingsTest::containmentInterfaceDoesNotExposePlasmaTasksModel()
+{
+    // plasmaTasksModel was a property nothing read, and its change signal was never emitted.
+    // latteTasksModel next to it is read by the settings window and must stay.
+    const QMetaObject &mo = Latte::ViewPart::ContainmentInterface::staticMetaObject;
+    QCOMPARE(mo.indexOfProperty("plasmaTasksModel"), -1);
+    QCOMPARE(mo.indexOfSignal("plasmaTasksModelChanged()"), -1);
+    QVERIFY(mo.indexOfProperty("latteTasksModel") >= 0);
+}
+
+void UniversalSettingsTest::visibilityManagerDoesNotExposeIsBelowLayer()
+{
+    // isBelowLayer was exposed with a getter and a change signal that no QML or C++ used; the
+    // state itself is still tracked privately by the visibility manager.
+    const QMetaObject &mo = Latte::ViewPart::VisibilityManager::staticMetaObject;
+    QCOMPARE(mo.indexOfProperty("isBelowLayer"), -1);
+    QCOMPARE(mo.indexOfSignal("isBelowLayerChanged()"), -1);
 }
 
 // The UniversalSettings ctor connects to QGuiApplication::screenAdded/screenRemoved

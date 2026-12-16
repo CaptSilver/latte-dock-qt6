@@ -90,21 +90,6 @@ void Effects::init()
     });
 }
 
-bool Effects::animationsBlocked() const
-{
-    return m_animationsBlocked;
-}
-
-void Effects::setAnimationsBlocked(bool blocked)
-{
-    if (m_animationsBlocked == blocked) {
-        return;
-    }
-
-    m_animationsBlocked = blocked;
-    Q_EMIT animationsBlockedChanged();
-}
-
 bool Effects::backgroundAllCorners() const
 {
     return m_backgroundAllCorners;

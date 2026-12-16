@@ -634,11 +634,6 @@ QAbstractListModel *ContainmentInterface::latteTasksModel() const
     return m_latteTasksModel;
 }
 
-QAbstractListModel *ContainmentInterface::plasmaTasksModel() const
-{
-    return m_plasmaTasksModel;
-}
-
 void ContainmentInterface::onAppletExpandedChanged()
 {
     PlasmaQuick::AppletQuickItem *appletItem = static_cast<PlasmaQuick::AppletQuickItem *>(QObject::sender());
