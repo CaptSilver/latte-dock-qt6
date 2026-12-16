@@ -56,13 +56,18 @@ private Q_SLOTS:
     void dockPosition_leftEdge_nonPanel();
     void dockPosition_rightEdge_nonPanel();
 
-    // dockPosition — panel alignment
+    // dockPosition — panel alignment: bottom edge at the origin, then every edge
+    // on an off-origin rect (dockPosition_panelAlignment)
     void dockPosition_bottomPanel_leftAlignment();
     void dockPosition_bottomPanel_rightAlignment();
     void dockPosition_bottomPanel_centerAlignment();
 
     // dockPosition — screenEdgeMargin + slideOffset correction
     void dockPosition_bottomPanel_screenEdgeMarginSlideOffset();
+
+    // dockPosition — panel alignment on every edge
+    void dockPosition_panelAlignment_data();
+    void dockPosition_panelAlignment();
 
     // windowSize
     void windowSize_horizontalNonPanel();
@@ -236,6 +241,87 @@ void PositionerGeometryTest::dockPosition_bottomPanel_screenEdgeMarginSlideOffse
 
     QPoint pos = dockPosition(in, screen1080p());
     QCOMPARE(pos, QPoint(0, 1019));
+}
+
+// ---------------------------------------------------------------------------
+// dockPosition — panel alignment on every edge
+// ---------------------------------------------------------------------------
+
+void PositionerGeometryTest::dockPosition_panelAlignment_data()
+{
+    QTest::addColumn<int>("location");
+    QTest::addColumn<int>("alignment");
+    QTest::addColumn<QPoint>("expected");
+
+    // int columns: Latte::Types is a Q_GADGET and this target does not link its
+    // meta-object, so the enum types cannot be QTest columns.
+    const int top = Plasma::Types::TopEdge;
+    const int bottom = Plasma::Types::BottomEdge;
+    const int left = Plasma::Types::LeftEdge;
+    const int right = Plasma::Types::RightEdge;
+
+    // Along the edge (inputs in the test body): start 120 / end 841 / centre 600
+    // over 1920, and 65 / 456 / 325 over 1040. The cross-axis values are top
+    // 40 + 6, bottom 40 + 1040 - 50 - 6, left 100 + 6 and right 2019 - 50 + 1 - 6.
+    // The rows with an alignment that is not the edge's own start or end pin the
+    // centred fallback, so a helper cannot merge the two axes' enumerators.
+    QTest::newRow("top-left") << top << int(Latte::Types::Left) << QPoint(220, 46);
+    QTest::newRow("top-right") << top << int(Latte::Types::Right) << QPoint(941, 46);
+    QTest::newRow("top-center") << top << int(Latte::Types::Center) << QPoint(700, 46);
+    QTest::newRow("top-justify") << top << int(Latte::Types::Justify) << QPoint(700, 46);
+    QTest::newRow("top-none") << top << int(Latte::Types::NoneAlignment) << QPoint(700, 46);
+    QTest::newRow("top-crossaxis-top") << top << int(Latte::Types::Top) << QPoint(700, 46);
+    QTest::newRow("top-crossaxis-bottom") << top << int(Latte::Types::Bottom) << QPoint(700, 46);
+
+    QTest::newRow("bottom-left") << bottom << int(Latte::Types::Left) << QPoint(220, 1024);
+    QTest::newRow("bottom-right") << bottom << int(Latte::Types::Right) << QPoint(941, 1024);
+    QTest::newRow("bottom-center") << bottom << int(Latte::Types::Center) << QPoint(700, 1024);
+    QTest::newRow("bottom-justify") << bottom << int(Latte::Types::Justify) << QPoint(700, 1024);
+    QTest::newRow("bottom-none") << bottom << int(Latte::Types::NoneAlignment) << QPoint(700, 1024);
+    QTest::newRow("bottom-crossaxis-top") << bottom << int(Latte::Types::Top) << QPoint(700, 1024);
+    QTest::newRow("bottom-crossaxis-bottom") << bottom << int(Latte::Types::Bottom) << QPoint(700, 1024);
+
+    QTest::newRow("left-top") << left << int(Latte::Types::Top) << QPoint(106, 105);
+    QTest::newRow("left-bottom") << left << int(Latte::Types::Bottom) << QPoint(106, 496);
+    QTest::newRow("left-center") << left << int(Latte::Types::Center) << QPoint(106, 365);
+    QTest::newRow("left-justify") << left << int(Latte::Types::Justify) << QPoint(106, 365);
+    QTest::newRow("left-none") << left << int(Latte::Types::NoneAlignment) << QPoint(106, 365);
+    QTest::newRow("left-crossaxis-left") << left << int(Latte::Types::Left) << QPoint(106, 365);
+    QTest::newRow("left-crossaxis-right") << left << int(Latte::Types::Right) << QPoint(106, 365);
+
+    QTest::newRow("right-top") << right << int(Latte::Types::Top) << QPoint(1964, 105);
+    QTest::newRow("right-bottom") << right << int(Latte::Types::Bottom) << QPoint(1964, 496);
+    QTest::newRow("right-center") << right << int(Latte::Types::Center) << QPoint(1964, 365);
+    QTest::newRow("right-justify") << right << int(Latte::Types::Justify) << QPoint(1964, 365);
+    QTest::newRow("right-none") << right << int(Latte::Types::NoneAlignment) << QPoint(1964, 365);
+    QTest::newRow("right-crossaxis-left") << right << int(Latte::Types::Left) << QPoint(1964, 365);
+    QTest::newRow("right-crossaxis-right") << right << int(Latte::Types::Right) << QPoint(1964, 365);
+}
+
+void PositionerGeometryTest::dockPosition_panelAlignment()
+{
+    QFETCH(int, location);
+    QFETCH(int, alignment);
+    QFETCH(QPoint, expected);
+
+    // Off-origin and non-square, so an x/y or width/height mix-up shows up.
+    // 0.0625 and 0.5 are exact in float32, which keeps the gaps exact.
+    const QRect available(100, 40, 1920, 1040);
+
+    ViewGeometryInputs in = baseInputs();
+    in.location = static_cast<Plasma::Types::Location>(location);
+    in.formFactor = (in.location == Plasma::Types::LeftEdge || in.location == Plasma::Types::RightEdge)
+        ? Plasma::Types::Vertical : Plasma::Types::Horizontal;
+    in.alignment = static_cast<Latte::Types::Alignment>(alignment);
+    in.behaveAsPlasmaPanel = true;
+    in.normalThickness = 56;
+    in.innerShadow = 6;
+    in.screenEdgeMargin = 10;
+    in.slideOffset = -4;
+    in.offset = 0.0625f;
+    in.maxLength = 0.5f;
+
+    QCOMPARE(dockPosition(in, available), expected);
 }
 
 // ---------------------------------------------------------------------------

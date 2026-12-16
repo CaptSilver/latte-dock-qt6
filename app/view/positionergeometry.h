@@ -64,7 +64,7 @@ enum class SlideEdge {
 };
 
 // -------------------------------------------------------------------------
-// Pure geometry functions — ported verbatim from positioner.cpp
+// Pure geometry functions — lifted out of positioner.cpp
 // -------------------------------------------------------------------------
 
 // From Positioner::updatePosition(): the window's top-left position for the
@@ -84,6 +84,20 @@ inline QPoint dockPosition(const ViewGeometryInputs &in, const QRect &availableS
     const auto gapReversed = [&](int scr_length) -> int {
         return static_cast<int>(scr_length - (scr_length * in.maxLength) - gap(scr_length));
     };
+    // Coordinate along the edge for a panel: offset from the start for the edge's
+    // start alignment, mirrored for its end alignment, centred for anything else
+    // (Center, Justify, and the other axis's Left/Right or Top/Bottom).
+    const auto alongEdge = [&](int start, int length, Latte::Types::Alignment startAlignment, Latte::Types::Alignment endAlignment) -> int {
+        if (in.alignment == startAlignment) {
+            return start + gap(length);
+        }
+
+        if (in.alignment == endAlignment) {
+            return start + gapReversed(length) + 1;
+        }
+
+        return start + gapCentered(length);
+    };
 
     int cleanThickness = in.normalThickness - in.innerShadow;
     int screenEdgeMargin = in.behaveAsPlasmaPanel ? in.screenEdgeMargin - qAbs(in.slideOffset) : 0;
@@ -93,13 +107,7 @@ inline QPoint dockPosition(const ViewGeometryInputs &in, const QRect &availableS
         if (in.behaveAsPlasmaPanel) {
             int y = screenGeometry.y() + screenEdgeMargin;
 
-            if (in.alignment == Latte::Types::Left) {
-                position = {screenGeometry.x() + gap(screenGeometry.width()), y};
-            } else if (in.alignment == Latte::Types::Right) {
-                position = {screenGeometry.x() + gapReversed(screenGeometry.width()) + 1, y};
-            } else {
-                position = {screenGeometry.x() + gapCentered(screenGeometry.width()), y};
-            }
+            position = {alongEdge(screenGeometry.x(), screenGeometry.width(), Latte::Types::Left, Latte::Types::Right), y};
         } else {
             position = {screenGeometry.x(), screenGeometry.y()};
         }
@@ -109,13 +117,7 @@ inline QPoint dockPosition(const ViewGeometryInputs &in, const QRect &availableS
         if (in.behaveAsPlasmaPanel) {
             int y = screenGeometry.y() + screenGeometry.height() - cleanThickness - screenEdgeMargin;
 
-            if (in.alignment == Latte::Types::Left) {
-                position = {screenGeometry.x() + gap(screenGeometry.width()), y};
-            } else if (in.alignment == Latte::Types::Right) {
-                position = {screenGeometry.x() + gapReversed(screenGeometry.width()) + 1, y};
-            } else {
-                position = {screenGeometry.x() + gapCentered(screenGeometry.width()), y};
-            }
+            position = {alongEdge(screenGeometry.x(), screenGeometry.width(), Latte::Types::Left, Latte::Types::Right), y};
         } else {
             position = {screenGeometry.x(), screenGeometry.y() + screenGeometry.height() - in.viewHeight};
         }
@@ -125,13 +127,7 @@ inline QPoint dockPosition(const ViewGeometryInputs &in, const QRect &availableS
         if (in.behaveAsPlasmaPanel) {
             int x = availableScreenRect.right() - cleanThickness + 1 - screenEdgeMargin;
 
-            if (in.alignment == Latte::Types::Top) {
-                position = {x, availableScreenRect.y() + gap(availableScreenRect.height())};
-            } else if (in.alignment == Latte::Types::Bottom) {
-                position = {x, availableScreenRect.y() + gapReversed(availableScreenRect.height()) + 1};
-            } else {
-                position = {x, availableScreenRect.y() + gapCentered(availableScreenRect.height())};
-            }
+            position = {x, alongEdge(availableScreenRect.y(), availableScreenRect.height(), Latte::Types::Top, Latte::Types::Bottom)};
         } else {
             position = {availableScreenRect.right() - in.viewWidth + 1, availableScreenRect.y()};
         }
@@ -141,13 +137,7 @@ inline QPoint dockPosition(const ViewGeometryInputs &in, const QRect &availableS
         if (in.behaveAsPlasmaPanel) {
             int x = availableScreenRect.x() + screenEdgeMargin;
 
-            if (in.alignment == Latte::Types::Top) {
-                position = {x, availableScreenRect.y() + gap(availableScreenRect.height())};
-            } else if (in.alignment == Latte::Types::Bottom) {
-                position = {x, availableScreenRect.y() + gapReversed(availableScreenRect.height()) + 1};
-            } else {
-                position = {x, availableScreenRect.y() + gapCentered(availableScreenRect.height())};
-            }
+            position = {x, alongEdge(availableScreenRect.y(), availableScreenRect.height(), Latte::Types::Top, Latte::Types::Bottom)};
         } else {
             position = {availableScreenRect.x(), availableScreenRect.y()};
         }
