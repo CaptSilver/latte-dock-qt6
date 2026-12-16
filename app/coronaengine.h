@@ -45,7 +45,6 @@ class Manager;
 }
 namespace PlasmaExtended {
 class ScreenGeometries;
-class ScreenPool;
 class Theme;
 }
 namespace Templates {
@@ -87,7 +86,6 @@ public:
     Indicator::Factory *indicatorFactory() const;
     UniversalSettings *universalSettings() const;
     GlobalShortcuts *globalShortcuts() const;
-    PlasmaExtended::ScreenPool *plasmaScreenPool() const;
     PlasmaExtended::Theme *themeExtended() const;
     ViewSettingsFactory *viewSettingsFactory() const;
     Templates::Manager *templatesManager() const;
@@ -131,7 +129,6 @@ private:
     Indicator::Factory *m_indicatorFactory{nullptr};
     UniversalSettings *m_universalSettings{nullptr};
     GlobalShortcuts *m_globalShortcuts{nullptr};
-    PlasmaExtended::ScreenPool *m_plasmaScreenPool{nullptr};
     PlasmaExtended::Theme *m_themeExtended{nullptr};
     //! Views ask the engine for this one and outlive it: it is built before the layouts manager,
     //! so the child sweep takes it down first. A QPointer is what makes that answer null.

@@ -16,6 +16,7 @@
 #include <KSharedConfig>
 
 #include "../app/coronaengine.h"
+#include "../app/plasma/extended/screenpool.h"
 #include "../app/wm/waylandinterface.h"
 #include "fakescreeninfo.h"
 
@@ -31,6 +32,7 @@ private Q_SLOTS:
     void availableRectUnknownScreenIsEmpty();
     void engineDoesNotOwnAnInjectedWindowInterface();
     void engineDestroysTheWindowInterfaceItCreated();
+    void engineBuildsNoPlasmaScreenPool();
 
 private:
     CoronaEngine::Deps depsWith(FakeScreenInfo *info)
@@ -111,6 +113,14 @@ void CoronaEngineGeometryTest::engineDestroysTheWindowInterfaceItCreated()
     // No sendPostedEvents here on purpose: parentage is what frees it, and the child sweep
     // in ~QObject is synchronous.
     QVERIFY2(alive.isNull(), "the engine-built window interface must be reaped with the engine");
+}
+
+void CoronaEngineGeometryTest::engineBuildsNoPlasmaScreenPool()
+{
+    FakeScreenInfo info;
+    CoronaEngine engine(nullptr, depsWith(&info));
+    QVERIFY2(engine.findChildren<PlasmaExtended::ScreenPool *>().isEmpty(),
+             "BackgroundCache owns the only Plasma screen pool; the engine must not build a second");
 }
 
 QTEST_MAIN(CoronaEngineGeometryTest)

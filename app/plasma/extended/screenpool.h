@@ -39,8 +39,6 @@ private Q_SLOTS:
     void insertScreenMapping(int id, const QString &connector);
 
 private:
-    QHash<int, QString> m_screens;
-
     //order is important
     QMap<int, QString> m_connectorForId;
     QHash<QString, int> m_idForConnector;

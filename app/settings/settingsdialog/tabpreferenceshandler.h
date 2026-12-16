@@ -54,7 +54,6 @@ public:
     void save() override;
 
 Q_SIGNALS:
-    void borderlessMaximizedChanged();
     void contextActionsChanged();
 
 private Q_SLOTS:

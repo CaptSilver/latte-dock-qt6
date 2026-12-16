@@ -15,7 +15,6 @@
 #include "layouts/synchronizer.h"
 #include "view/view.h"
 #include "plasma/extended/screengeometries.h"
-#include "plasma/extended/screenpool.h"
 #include "plasma/extended/theme.h"
 #include "settings/universalsettings.h"
 #include "shortcuts/globalshortcuts.h"
@@ -90,7 +89,6 @@ CoronaEngine::CoronaEngine(Latte::Corona *shell, const Deps &deps)
     m_indicatorFactory = new Indicator::Factory(this);
     m_universalSettings = new UniversalSettings(config, m_shell, this);
     m_globalShortcuts = new GlobalShortcuts(m_shell, this);
-    m_plasmaScreenPool = new PlasmaExtended::ScreenPool(this);
     m_themeExtended = new PlasmaExtended::Theme(config, this);
     m_viewSettingsFactory = new ViewSettingsFactory(this);
     m_templatesManager = new Templates::Manager(m_shell, this);
@@ -202,11 +200,6 @@ UniversalSettings *CoronaEngine::universalSettings() const
 GlobalShortcuts *CoronaEngine::globalShortcuts() const
 {
     return m_globalShortcuts;
-}
-
-PlasmaExtended::ScreenPool *CoronaEngine::plasmaScreenPool() const
-{
-    return m_plasmaScreenPool;
 }
 
 PlasmaExtended::Theme *CoronaEngine::themeExtended() const

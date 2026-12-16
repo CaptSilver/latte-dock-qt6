@@ -328,6 +328,8 @@ private Q_SLOTS:
     void qmldirExportsResolveToTheirFiles();
     void comboBoxDropsItsDeadMobileTextMachinery();
     void layout_deadTypeEnumIsGone();
+    void plasmaScreenPoolHasOneOwner();
+    void enumsNobodyReadsAreGone();
     void view_isSingleIsOriginalViewOnly();
     void layout_genericVirtualsMatchOverrides();
     void unreadAbilityMembersAndHostApiAreGone();
@@ -1897,6 +1899,7 @@ void SourceGuardTest::orphanHeaderDeclarationsAreGone()
         {"app/view/view.h", "updateAppletContainsMethod"},
         {"app/view/view.h", "containmentById"},
         {"app/settings/viewsdialog/viewscontroller.h", "sortByColumn"},
+        {"app/settings/settingsdialog/tabpreferenceshandler.h", "borderlessMaximizedChanged"},
     };
 
     for (const Orphan &orphan : orphans) {
@@ -2521,6 +2524,60 @@ void SourceGuardTest::comboBoxDropsItsDeadMobileTextMachinery()
     // Slider is the other live consumer of private/, and the reason the directory has to survive.
     QVERIFY2(withoutComments(readRepoFile(QStringLiteral("declarativeimports/components/Slider.qml"))).contains(QStringLiteral("Private.RoundShadow")),
              "Slider.qml must keep the live Private.RoundShadow");
+}
+
+void SourceGuardTest::plasmaScreenPoolHasOneOwner()
+{
+    // The engine built a PlasmaExtended::ScreenPool that nothing read: a second primary-output
+    // watcher and a second plasmashellrc reparse on every change. BackgroundCache builds the pool
+    // that is actually used. The runtime test sees the child object; this sees the accessors and
+    // the unused member, which it cannot.
+    const QStringList files = {QStringLiteral("app/coronaengine.h"),
+                               QStringLiteral("app/coronaengine.cpp"),
+                               QStringLiteral("app/lattecorona.h"),
+                               QStringLiteral("app/lattecorona.cpp")};
+
+    for (const QString &rel : files) {
+        const QString src = withoutComments(readRepoFile(rel));
+        QVERIFY2(!src.isEmpty(), qPrintable(QStringLiteral("%1 is unreadable").arg(rel)));
+        QVERIFY2(!src.contains(QStringLiteral("plasmaScreenPool")),
+                 qPrintable(QStringLiteral("%1 still names plasmaScreenPool").arg(rel)));
+        QVERIFY2(!src.contains(QStringLiteral("PlasmaExtended::ScreenPool")),
+                 qPrintable(QStringLiteral("%1 still names PlasmaExtended::ScreenPool").arg(rel)));
+        QVERIFY2(!src.contains(QStringLiteral("plasma/extended/screenpool.h")),
+                 qPrintable(QStringLiteral("%1 still includes plasma/extended/screenpool.h").arg(rel)));
+    }
+
+    // Word-bounded: m_screensGroup is live.
+    QVERIFY2(!withoutComments(readRepoFile(QStringLiteral("app/plasma/extended/screenpool.h"))).contains(QRegularExpression(QStringLiteral("\\bm_screens\\b"))),
+             "PlasmaExtended::ScreenPool::m_screens is declared and never used");
+
+    // The pool that remains, so this guard cannot pass by the class disappearing.
+    QVERIFY2(stripped(withoutComments(readRepoFile(QStringLiteral("app/plasma/extended/backgroundcache.cpp")))).contains(QStringLiteral("m_pool=newScreenPool(this);")),
+             "BackgroundCache must keep building the Plasma screen pool");
+}
+
+void SourceGuardTest::enumsNobodyReadsAreGone()
+{
+    // Read as raw text on purpose: half of what tasktools.h used to carry was commented-out
+    // declarations of functions nobody defined, which the compiler cannot see come back.
+    const QString config = readRepoFile(QStringLiteral("app/view/settings/primaryconfigview.h"));
+    QVERIFY2(!config.isEmpty(), "primaryconfigview.h is unreadable");
+    QVERIFY2(!config.contains(QRegularExpression(QStringLiteral("\\bConfigViewType\\b"))),
+             "primaryconfigview.h still declares the unread ConfigViewType");
+
+    const QString tasktools = readRepoFile(QStringLiteral("app/wm/tasktools.h"));
+    QVERIFY2(!tasktools.isEmpty(), "tasktools.h is unreadable");
+    for (const QString &name : {QStringLiteral("UrlComparisonMode"), QStringLiteral("launcherUrlsMatch"), QStringLiteral("appsMatch")}) {
+        QVERIFY2(!tasktools.contains(name), qPrintable(QStringLiteral("tasktools.h still names %1").arg(name)));
+    }
+    QVERIFY2(!tasktools.contains(QRegularExpression(QStringLiteral("^//"), QRegularExpression::MultilineOption)),
+             "tasktools.h has a column-0 // line: no commented-out declarations here; write prose as a /** */ block");
+
+    const QString types = readRepoFile(QStringLiteral("app/apptypes.h"));
+    QVERIFY2(!types.isEmpty(), "apptypes.h is unreadable");
+    QVERIFY2(!types.contains(QRegularExpression(QStringLiteral("\\bUpdatedState\\b"))),
+             "apptypes.h still declares ImportExport::UpdatedState, which nothing returns");
 }
 
 void SourceGuardTest::layout_deadTypeEnumIsGone()

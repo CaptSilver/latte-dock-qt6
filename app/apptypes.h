@@ -19,7 +19,6 @@ Q_NAMESPACE
 enum State
 {
     FailedState = 0,
-    UpdatedState = 2,
     InstalledState = 4
 };
 Q_ENUM_NS(State);

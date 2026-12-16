@@ -59,7 +59,6 @@ class Manager;
 }
 namespace PlasmaExtended{
 class ScreenGeometries;
-class ScreenPool;
 class Theme;
 }
 namespace Templates {
@@ -138,7 +137,6 @@ public:
 
     Indicator::Factory *indicatorFactory() const;
 
-    PlasmaExtended::ScreenPool *plasmaScreenPool() const;
     PlasmaExtended::Theme *themeExtended() const;
 
     WindowSystem::AbstractWindowInterface *wm() const;

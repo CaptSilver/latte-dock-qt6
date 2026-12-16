@@ -35,7 +35,6 @@
 #include "plasma/extended/backgroundcache.h"
 #include "plasma/extended/backgroundtracker.h"
 #include "plasma/extended/screengeometries.h"
-#include "plasma/extended/screenpool.h"
 #include "plasma/extended/theme.h"
 #include "settings/universalsettings.h"
 #include "templates/templatesmanager.h"
@@ -351,11 +350,6 @@ Layouts::Manager *Corona::layoutsManager() const
 Templates::Manager *Corona::templatesManager() const
 {
     return m_engine->templatesManager();
-}
-
-PlasmaExtended::ScreenPool *Corona::plasmaScreenPool() const
-{
-    return m_engine->plasmaScreenPool();
 }
 
 PlasmaExtended::Theme *Corona::themeExtended() const

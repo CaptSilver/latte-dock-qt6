@@ -71,12 +71,6 @@ class PrimaryConfigView : public SubConfigView
     Q_PROPERTY(Latte::ViewPart::Config::IndicatorUiManager *indicatorUiManager READ indicatorUiManager NOTIFY indicatorUiManagerChanged)
 
 public:
-    enum ConfigViewType
-    {
-        PrimaryConfig = 0,
-        SecondaryConfig
-    };
-
     PrimaryConfigView(Latte::View *view);
     ~PrimaryConfigView() override;
 
