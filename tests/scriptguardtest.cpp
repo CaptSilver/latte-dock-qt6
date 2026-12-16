@@ -27,9 +27,11 @@
 #include "sourcereader.h"
 
 #include <QDir>
+#include <QFileInfo>
 #include <QDirIterator>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QStandardPaths>
 #include <QString>
 #include <QSysInfo>
@@ -125,10 +127,16 @@ private Q_SLOTS:
     void renderGateScenes_pinTheirFontSize();
     void dockCtl_refusesTheRealSessionBus();
     void sandboxHome_overridesInheritedXdgPaths();
-    void liveHarnesses_seedTheirHomeThroughTheHelper();
+    void nestedKwinCallers_doNotSeedAHomeOfTheirOwn();
     void nestedKwinLauncher_doesNotForceTheVulkanRhi();
     void nestedKwinLauncher_propagatesTheSessionExitCode_data();
     void nestedKwinLauncher_propagatesTheSessionExitCode();
+    void nestedKwinLauncher_keepsARuntimeDirThatIsStillMounted_data();
+    void nestedKwinLauncher_keepsARuntimeDirThatIsStillMounted();
+    void nestedKwinLauncher_neverRemovesAcrossFilesystems();
+    void nestedKwinLauncher_startsTheBusAndCompositorInTheSandbox_data();
+    void nestedKwinLauncher_startsTheBusAndCompositorInTheSandbox();
+    void nestedKwinLauncher_sandboxReachesTheRealCompositor();
     void dockCtl_isDefinedOnce();
     void dockCtl_doesNotSwallowMutatingCallErrors();
 };
@@ -477,6 +485,97 @@ static std::tuple<int, QString, QString> runVulkanIcd(const QString &dir, const 
             QString::fromUtf8(p.readAllStandardError()).trimmed()};
 }
 
+static QString writeExecutable(const QString &dir, const QString &name, const QString &body)
+{
+    const QString path = QDir(dir).filePath(name);
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        return QString();
+    }
+    f.write(body.toUtf8());
+    f.close();
+    f.setPermissions(f.permissions() | QFileDevice::ExeOwner);
+    return path;
+}
+
+struct LauncherRun {
+    int exitCode = -1;
+    QString out;
+    QString err;
+    QString runtimeDir; //!< what the launcher set XDG_RUNTIME_DIR to, as the fake bus saw it
+    QString env;        //!< HOME and the four XDG_*_HOME values, as the fake bus saw them
+};
+
+//! Runs launch_nested_kwin with `dbus-run-session` and the fusermount helpers replaced by fakes
+//! on PATH, so no compositor and no FUSE mount is involved. The fake bus records what the
+//! launcher handed it and then runs the session in kwin's place. The mount table the launcher
+//! reads is `<tmp>/mountinfo`, so a session can describe a standing mount by writing one line.
+//! HOME and the XDG dirs of the caller are set to `decoy`: the launcher has to replace them.
+static LauncherRun runLauncherWithFakes(const QString &tmp, const QString &decoy, const QStringList &launcherArgs,
+                                        const QString &sessionBody, const QString &fusermountBody)
+{
+    LauncherRun run;
+    const QString bin = tmp + QStringLiteral("/bin");
+    const QString outDir = tmp + QStringLiteral("/out");
+    if (!QDir().mkpath(bin) || !QDir().mkpath(outDir)) {
+        run.err = QStringLiteral("could not create the fake tool directories");
+        return run;
+    }
+
+    const QString fakeBus = QStringLiteral(
+        "#!/bin/bash\n"
+        "printf '%s\\n' \"$XDG_RUNTIME_DIR\" > \"$FAKE_OUT/runtime_dir\"\n"
+        "printf 'HOME=%s\\nXDG_CONFIG_HOME=%s\\nXDG_DATA_HOME=%s\\nXDG_CACHE_HOME=%s\\nXDG_STATE_HOME=%s\\n' "
+        "\"$HOME\" \"$XDG_CONFIG_HOME\" \"$XDG_DATA_HOME\" \"$XDG_CACHE_HOME\" \"$XDG_STATE_HOME\" > \"$FAKE_OUT/env\"\n"
+        "exec \"${@: -1}\"\n");
+    const QString fusermount = QStringLiteral("#!/bin/bash\n%1\n").arg(fusermountBody);
+    const QString session = writeExecutable(tmp, QStringLiteral("session.sh"), QStringLiteral("#!/bin/bash\n%1\n").arg(sessionBody));
+    if (writeExecutable(bin, QStringLiteral("dbus-run-session"), fakeBus).isEmpty()
+        || writeExecutable(bin, QStringLiteral("fusermount3"), fusermount).isEmpty()
+        || writeExecutable(bin, QStringLiteral("fusermount"), fusermount).isEmpty() || session.isEmpty()) {
+        run.err = QStringLiteral("could not write the fake tools");
+        return run;
+    }
+    QFile mountinfo(tmp + QStringLiteral("/mountinfo"));
+    if (!mountinfo.open(QIODevice::WriteOnly)) {
+        run.err = QStringLiteral("could not write the empty mount table");
+        return run;
+    }
+    mountinfo.close();
+
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("PATH"), bin + QLatin1Char(':') + env.value(QStringLiteral("PATH")));
+    env.insert(QStringLiteral("NESTED_KWIN_MOUNTINFO"), tmp + QStringLiteral("/mountinfo"));
+    env.insert(QStringLiteral("FAKE_OUT"), outDir);
+    env.insert(QStringLiteral("HOME"), decoy);
+    for (const QString &var : {QStringLiteral("XDG_CONFIG_HOME"), QStringLiteral("XDG_DATA_HOME"),
+                               QStringLiteral("XDG_CACHE_HOME"), QStringLiteral("XDG_STATE_HOME")}) {
+        env.insert(var, decoy);
+    }
+
+    QProcess p;
+    p.setProcessEnvironment(env);
+    p.start(QStringLiteral("bash"),
+            {QStringLiteral("-c"),
+             QStringLiteral(". %1; launch_nested_kwin %2 -- %3")
+                 .arg(repoPath(QStringLiteral("tests/lib/nested_kwin.sh")), launcherArgs.join(QLatin1Char(' ')), session)});
+    if (!p.waitForFinished(60000)) {
+        run.err = QStringLiteral("launch_nested_kwin did not terminate");
+        return run;
+    }
+    run.exitCode = p.exitCode();
+    run.out = QString::fromUtf8(p.readAllStandardOutput());
+    run.err = QString::fromUtf8(p.readAllStandardError());
+
+    const auto slurp = [&outDir](const QString &name) {
+        QFile f(outDir + QLatin1Char('/') + name);
+        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+    };
+    run.runtimeDir = slurp(QStringLiteral("runtime_dir")).trimmed();
+    run.env = slurp(QStringLiteral("env"));
+    return run;
+}
+
 static void seedIcd(const QString &dir, const QString &name)
 {
     QFile f(QStringLiteral("%1/%2").arg(dir, name));
@@ -527,16 +626,14 @@ void ScriptGuardTest::sandboxHome_overridesInheritedXdgPaths()
     }
 }
 
-void ScriptGuardTest::liveHarnesses_seedTheirHomeThroughTheHelper()
+void ScriptGuardTest::nestedKwinCallers_doNotSeedAHomeOfTheirOwn()
 {
-    // Getting this right once in a shared helper only holds if the harnesses use it. Seeding
-    // HOME by hand is what left the XDG variables pointing at the real config.
-    for (const QString &rel : {QStringLiteral("tests/e2e/run.sh"), QStringLiteral("tests/coverage/live_capture.sh")}) {
-        const QString src = readRepoFile(rel);
-        QVERIFY2(!src.isEmpty(), qPrintable(QStringLiteral("%1 unreadable").arg(rel)));
-        QVERIFY2(src.contains(QStringLiteral("seed_sandbox_home")),
-                 qPrintable(QStringLiteral("%1 must sandbox through seed_sandbox_home, not a bare HOME export").arg(rel)));
-    }
+    // The launcher sandboxes HOME and the XDG dirs before it starts the bus. A caller that
+    // seeds again from inside its session script only reaches its own children -- the bus and
+    // the compositor were already running with the real profile -- and a bare HOME export is
+    // what left the XDG variables pointing at the real config in the first place.
+    verifyOnlyOwnerHas(QStringLiteral("seed_sandbox_home"), QStringLiteral("tests/lib/nested_kwin.sh"));
+    verifyOnlyOwnerHas(QStringLiteral("export HOME="), QStringLiteral("tests/lib/nested_kwin.sh"));
 }
 
 void ScriptGuardTest::dockCtl_refusesTheRealSessionBus()
@@ -687,25 +784,13 @@ void ScriptGuardTest::nestedKwinLauncher_propagatesTheSessionExitCode()
     QTemporaryDir tmp;
     QVERIFY(tmp.isValid());
 
-    const auto writeScript = [&tmp](const QString &name, const QString &body) {
-        const QString path = tmp.filePath(name);
-        QFile f(path);
-        if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            return QString();
-        }
-        f.write(body.toUtf8());
-        f.close();
-        f.setPermissions(f.permissions() | QFileDevice::ExeOwner);
-        return path;
-    };
-
-    const QString session = writeScript(QStringLiteral("session.sh"),
-                                        QStringLiteral("#!/bin/bash\nexit %1\n").arg(sessionExitCode));
+    const QString session = writeExecutable(tmp.path(), QStringLiteral("session.sh"),
+                                            QStringLiteral("#!/bin/bash\nexit %1\n").arg(sessionExitCode));
     QVERIFY2(!session.isEmpty(), "could not write the session script");
 
-    const QString driver = writeScript(QStringLiteral("driver.sh"),
-                                       QStringLiteral("#!/bin/bash\nset -u\n. %1\nlaunch_nested_kwin --width 64 --height 64 --timeout 60 -- %2\n")
-                                           .arg(repoPath(QStringLiteral("tests/lib/nested_kwin.sh")), session));
+    const QString driver = writeExecutable(tmp.path(), QStringLiteral("driver.sh"),
+                                           QStringLiteral("#!/bin/bash\nset -u\n. %1\nlaunch_nested_kwin --width 64 --height 64 --timeout 60 -- %2\n")
+                                               .arg(repoPath(QStringLiteral("tests/lib/nested_kwin.sh")), session));
     QVERIFY2(!driver.isEmpty(), "could not write the driver script");
 
     QProcess p;
@@ -715,6 +800,201 @@ void ScriptGuardTest::nestedKwinLauncher_propagatesTheSessionExitCode()
 
     QCOMPARE(p.exitStatus(), QProcess::NormalExit);
     QCOMPARE(p.exitCode(), sessionExitCode);
+}
+
+void ScriptGuardTest::nestedKwinLauncher_keepsARuntimeDirThatIsStillMounted_data()
+{
+    QTest::addColumn<QString>("sessionBody");
+    QTest::addColumn<QString>("fusermountBody");
+    QTest::addColumn<bool>("kept");
+
+    // A live document-portal mount is described by one mountinfo line; nothing is really mounted.
+    const QString mounted = QStringLiteral(
+        "mkdir -p \"$XDG_RUNTIME_DIR/doc\"; : > \"$XDG_RUNTIME_DIR/doc/canary\"\n"
+        "printf '99 1 0:99 / %s rw,nosuid,nodev - fuse.portal portal rw\\n' \"$XDG_RUNTIME_DIR/doc\" > \"$NESTED_KWIN_MOUNTINFO\"\n");
+
+    QTest::newRow("unmount fails") << mounted + QStringLiteral("exit 7") << QStringLiteral("exit 1") << true;
+    QTest::newRow("unmount succeeds") << mounted + QStringLiteral("exit 7") << QStringLiteral(": > \"$NESTED_KWIN_MOUNTINFO\"; exit 0") << false;
+    QTest::newRow("nothing mounted") << QStringLiteral("exit 7") << QStringLiteral("exit 1") << false;
+    QTest::newRow("mount table unreadable") << mounted + QStringLiteral("rm -f \"$NESTED_KWIN_MOUNTINFO\"\nexit 7") << QStringLiteral("exit 1") << true;
+}
+
+void ScriptGuardTest::nestedKwinLauncher_keepsARuntimeDirThatIsStillMounted()
+{
+    // rm -rf on a directory with a live FUSE mount in it descends into the mount and tries to
+    // unlink whatever the mount exports -- for the document portal, the user's own files. The
+    // launcher ignored whether its unmount worked and removed the directory regardless.
+    QFETCH(QString, sessionBody);
+    QFETCH(QString, fusermountBody);
+    QFETCH(bool, kept);
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QTemporaryDir decoy;
+    QVERIFY(decoy.isValid());
+
+    const LauncherRun run = runLauncherWithFakes(tmp.path(), decoy.path(), {QStringLiteral("--home"), tmp.filePath(QStringLiteral("home"))}, sessionBody, fusermountBody);
+    QVERIFY2(!run.runtimeDir.isEmpty(), qPrintable(QStringLiteral("the fake bus never ran: %1").arg(run.err)));
+
+    // A failing QVERIFY returns from the slot, so remove what the launcher kept with a guard
+    // rather than a trailing statement. Only ever touch what the launcher itself would have made.
+    const auto cleanup = qScopeGuard([&run] {
+        if (run.runtimeDir.startsWith(QLatin1String("/tmp/nested-kwin-xdg."))) {
+            QDir(run.runtimeDir).removeRecursively();
+        }
+    });
+
+    QCOMPARE(run.exitCode, 7);
+    if (kept) {
+        QVERIFY2(QFileInfo::exists(run.runtimeDir + QStringLiteral("/doc/canary")),
+                 qPrintable(QStringLiteral("%1 was removed while a mount was standing in it").arg(run.runtimeDir)));
+        QVERIFY2(run.err.contains(run.runtimeDir) && run.err.contains(QStringLiteral("still mounted")),
+                 qPrintable(QStringLiteral("expected a warning naming the kept directory, got: %1").arg(run.err)));
+    } else {
+        QVERIFY2(!QFileInfo::exists(run.runtimeDir), qPrintable(QStringLiteral("%1 was left behind").arg(run.runtimeDir)));
+    }
+}
+
+void ScriptGuardTest::nestedKwinLauncher_neverRemovesAcrossFilesystems()
+{
+    // Source-text guard, because the property only shows with a foreign mount inside the
+    // directory and a unit test cannot make one unprivileged. The behavioural test above covers
+    // the mount-table check; this covers the second line of defence if that check ever misses.
+    const QString src = codeOnly(readRepoFile(QStringLiteral("tests/lib/nested_kwin.sh")));
+    QVERIFY2(!src.isEmpty(), "tests/lib/nested_kwin.sh unreadable");
+
+    int removals = 0;
+    for (const QString &line : src.split(QLatin1Char('\n'))) {
+        if (line.contains(QStringLiteral("rm -rf"))) {
+            ++removals;
+            QVERIFY2(line.contains(QStringLiteral("--one-file-system")),
+                     qPrintable(QStringLiteral("recursive removal without --one-file-system: %1").arg(line.trimmed())));
+        }
+    }
+    QVERIFY2(removals > 0, "no rm -rf found; the guard no longer looks at the removal it exists for");
+}
+
+void ScriptGuardTest::nestedKwinLauncher_startsTheBusAndCompositorInTheSandbox_data()
+{
+    QTest::addColumn<bool>("callerSuppliesHome");
+
+    QTest::newRow("caller's home") << true;
+    QTest::newRow("no home given") << false;
+}
+
+void ScriptGuardTest::nestedKwinLauncher_startsTheBusAndCompositorInTheSandbox()
+{
+    // Services the private bus activates inherit the daemon's environment, and the compositor
+    // inherits the launcher's. Seeding from inside the session script is therefore too late for
+    // everything except the session itself, so look at what the launcher hands to the bus.
+    QFETCH(bool, callerSuppliesHome);
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QTemporaryDir decoy;
+    QVERIFY(decoy.isValid());
+
+    const QString callerHome = tmp.filePath(QStringLiteral("home"));
+    const QStringList args = callerSuppliesHome ? QStringList{QStringLiteral("--home"), callerHome} : QStringList();
+
+    const LauncherRun run = runLauncherWithFakes(tmp.path(), decoy.path(), args, QStringLiteral("exit 0"), QStringLiteral("exit 1"));
+    QVERIFY2(!run.env.isEmpty(), qPrintable(QStringLiteral("the fake bus never ran: %1").arg(run.err)));
+    QCOMPARE(run.exitCode, 0);
+
+    const QString prefix = callerSuppliesHome ? callerHome : QStringLiteral("/tmp/nested-kwin-home.");
+    const QStringList lines = run.env.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    QCOMPARE(lines.size(), 5);
+    QString home;
+    for (const QString &line : lines) {
+        const QString value = line.section(QLatin1Char('='), 1);
+        if (line.startsWith(QLatin1String("HOME="))) {
+            home = value;
+        }
+        QVERIFY2(value.startsWith(prefix) && !value.startsWith(decoy.path()),
+                 qPrintable(QStringLiteral("%1 must live under %2, not the inherited %3").arg(line, prefix, decoy.path())));
+    }
+
+    if (callerSuppliesHome) {
+        QVERIFY2(QFileInfo(callerHome).isDir(), "the launcher removed a home directory it did not make");
+    } else {
+        // Reaching here with the throwaway home still on disk would leak one per run.
+        const auto cleanup = qScopeGuard([&home] {
+            if (home.startsWith(QLatin1String("/tmp/nested-kwin-home."))) {
+                QDir(home).removeRecursively();
+            }
+        });
+        QVERIFY2(!QFileInfo::exists(home), qPrintable(QStringLiteral("%1 was left behind").arg(home)));
+    }
+}
+
+void ScriptGuardTest::nestedKwinLauncher_sandboxReachesTheRealCompositor()
+{
+    // The fake bus above proves what the launcher passes on; this proves a real dbus-run-session,
+    // its dbus-daemon and the session kwin starts end up with it. kwin_wayland itself cannot be
+    // read back: it carries file capabilities, so /proc/<pid>/environ is root-only. Its parent
+    // (dbus-run-session) and that parent's dbus-daemon child are readable, and the session
+    // script's own $HOME shows kwin passed its environment on.
+    if (QStandardPaths::findExecutable(QStringLiteral("kwin_wayland")).isEmpty()
+        || QStandardPaths::findExecutable(QStringLiteral("dbus-run-session")).isEmpty()
+        || QStandardPaths::findExecutable(QStringLiteral("pgrep")).isEmpty()) {
+        QSKIP("needs kwin_wayland, dbus-run-session and pgrep");
+    }
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QTemporaryDir decoy;
+    QVERIFY(decoy.isValid());
+
+    const QString home = tmp.filePath(QStringLiteral("home"));
+    const QString busFile = tmp.filePath(QStringLiteral("bus"));
+    const QString homeFile = tmp.filePath(QStringLiteral("session_home"));
+
+    const QString session = writeExecutable(
+        tmp.path(), QStringLiteral("session.sh"),
+        QStringLiteral("#!/bin/bash\n"
+                       "bus=$(awk '/^PPid:/{print $2}' /proc/$PPID/status)\n"
+                       "for p in $bus $(pgrep -P $bus -x dbus-daemon); do\n"
+                       "  comm=$(cat /proc/$p/comm)\n"
+                       "  tr '\\0' '\\n' < /proc/$p/environ | grep -E '^(HOME|XDG_(CONFIG|DATA|CACHE|STATE)_HOME)=' | sed \"s|^|$comm:|\"\n"
+                       "done > '%1'\n"
+                       "printf '%s\\n' \"$HOME\" > '%2'\n")
+            .arg(busFile, homeFile));
+    QVERIFY2(!session.isEmpty(), "could not write the session script");
+
+    const QString driver = writeExecutable(
+        tmp.path(), QStringLiteral("driver.sh"),
+        QStringLiteral("#!/bin/bash\nset -u\n. %1\nlaunch_nested_kwin --home %2 --width 64 --height 64 --timeout 60 -- %3\n")
+            .arg(repoPath(QStringLiteral("tests/lib/nested_kwin.sh")), home, session));
+    QVERIFY2(!driver.isEmpty(), "could not write the driver script");
+
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("HOME"), decoy.path());
+    for (const QString &var : {QStringLiteral("XDG_CONFIG_HOME"), QStringLiteral("XDG_DATA_HOME"),
+                               QStringLiteral("XDG_CACHE_HOME"), QStringLiteral("XDG_STATE_HOME")}) {
+        env.insert(var, decoy.path());
+    }
+
+    QProcess p;
+    p.setProcessEnvironment(env);
+    p.setWorkingDirectory(tmp.path());
+    p.start(QStringLiteral("bash"), {driver});
+    QVERIFY2(p.waitForFinished(120000), "the nested kwin session did not terminate");
+    QCOMPARE(p.exitCode(), 0);
+
+    const auto slurp = [](const QString &path) {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+    };
+    const QStringList lines = slurp(busFile).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    QVERIFY2(lines.size() == 10,
+             qPrintable(QStringLiteral("expected five variables from each of dbus-run-session and dbus-daemon, got: %1").arg(lines.join(QLatin1Char(' ')))));
+    for (const QString &line : lines) {
+        QVERIFY2(line.section(QLatin1Char('='), 1).startsWith(home),
+                 qPrintable(QStringLiteral("%1 must live under %2, not the inherited %3").arg(line, home, decoy.path())));
+    }
+    QVERIFY2(lines.filter(QStringLiteral("dbus-daemon:")).size() == 5, "the private dbus-daemon was not inspected");
+    QVERIFY2(slurp(homeFile).trimmed().startsWith(home),
+             qPrintable(QStringLiteral("the session's own HOME is %1, expected it under %2").arg(slurp(homeFile).trimmed(), home)));
 }
 
 void ScriptGuardTest::dockCtl_isDefinedOnce()

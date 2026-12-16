@@ -55,10 +55,35 @@ seed_sandbox_home() {
     export XDG_STATE_HOME="$home/.local/state"
 }
 
+# Remove a directory the launcher made -- unless something is still mounted in it.
+#
+# rm descends into a live mount, and what the document portal mounts under the runtime dir is
+# the user's exported documents. So: read the mount table, and keep the directory (with a
+# warning) if anything is mounted at or under it, or if the table cannot be read. awk exits 2
+# on an unreadable file, which lands in the "cannot tell" branch on purpose. The table path is a
+# parameter so a test can describe a standing mount without making one. mountinfo escapes
+# spaces in field 5 as \040; the directories here come from fixed mktemp templates under /tmp,
+# so there is nothing to unescape. --one-file-system is the second line of defence.
+remove_nested_kwin_dir() {
+    local dir="$1" mounts="${NESTED_KWIN_MOUNTINFO:-/proc/self/mountinfo}"
+    if ! awk -v d="$dir" '$5 == d || index($5, d "/") == 1 { busy = 1 } END { exit busy ? 1 : 0 }' "$mounts"; then
+        echo "launch_nested_kwin: $dir is still mounted (or $mounts could not be read); leaving it in place" >&2
+        return 1
+    fi
+    rm -rf --one-file-system -- "$dir"
+}
+
 # Run a session script under a throwaway nested kwin_wayland, and return what the session
 # returned.
 #
-#   launch_nested_kwin [--width N] [--height N] [--timeout SECS] [--env K=V]... -- SESSION
+#   launch_nested_kwin [--width N] [--height N] [--timeout SECS] [--home DIR] [--env K=V]...
+#                      -- SESSION
+#
+# HOME and the XDG base dirs are pointed at a sandbox before the bus and the compositor start,
+# not from inside the session script: by the time the session runs, kwin_wayland and the private
+# dbus-daemon already have their environment, and every service the bus activates (portal,
+# kactivitymanagerd, ksecretd) inherits the daemon's. --home DIR names the sandbox for a caller
+# that pre-seeds a profile; without it the launcher makes a throwaway one and removes it after.
 #
 # --env puts a variable on kwin's OWN process environment. That distinction matters: the
 # compositor reads its permission flags there (KWIN_SCREENSHOT_NO_PERMISSION_CHECKS is checked
@@ -70,7 +95,7 @@ seed_sandbox_home() {
 # means a two-minute e2e run says nothing at all while it works, and loses most of the trail
 # if the timeout fires mid-run.
 launch_nested_kwin() {
-    local width=1280 height=800 timeout=120
+    local width=1280 height=800 timeout=120 home="" own_home=""
     local -a outer_env=()
 
     while [ $# -gt 0 ]; do
@@ -78,6 +103,7 @@ launch_nested_kwin() {
             --width) width="$2"; shift 2;;
             --height) height="$2"; shift 2;;
             --timeout) timeout="$2"; shift 2;;
+            --home) home="$2"; shift 2;;
             --env) outer_env+=("$2"); shift 2;;
             --) shift; break;;
             *) echo "launch_nested_kwin: unknown option $1" >&2; return 2;;
@@ -91,6 +117,11 @@ launch_nested_kwin() {
     rt="$(mktemp -d /tmp/nested-kwin-xdg.XXXXXX)" || return 2
     chmod 700 "$rt"
 
+    if [ -z "$home" ]; then
+        own_home="$(mktemp -d /tmp/nested-kwin-home.XXXXXX)" || { rmdir "$rt"; return 2; }
+        home="$own_home"
+    fi
+
     # --exit-with-session propagates the session's exit code verbatim, so this status is the
     # caller's answer. scriptguardtest pins that, because it is a compositor behaviour the
     # scripts depend on and cannot see.
@@ -98,17 +129,23 @@ launch_nested_kwin() {
     # LATTE_NESTED_SESSION is what lets dockctl.sh tell this bus from the developer's own.
     # dbus-run-session gives the session its own bus, but nothing downstream could see that
     # it had, so a harness sourced outside here silently drove the real desktop.
-    env XDG_RUNTIME_DIR="$rt" KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LATTE_NESTED_SESSION=1 "${outer_env[@]}" \
-        timeout "$timeout" dbus-run-session -- \
-        kwin_wayland --virtual --width "$width" --height "$height" \
-        --no-lockscreen --exit-with-session "$session"
+    #
+    # The sandbox is exported in a subshell so it does not leak into the calling harness.
+    (
+        seed_sandbox_home "$home" || exit 2
+        exec env XDG_RUNTIME_DIR="$rt" KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LATTE_NESTED_SESSION=1 "${outer_env[@]}" \
+            timeout "$timeout" dbus-run-session -- \
+            kwin_wayland --virtual --width "$width" --height "$height" \
+            --no-lockscreen --exit-with-session "$session"
+    )
     rc=$?
 
     # xdg-document-portal FUSE-mounts $XDG_RUNTIME_DIR/doc when the session activates it, and
-    # rm cannot unlink a mountpoint. Without this, every run leaked its runtime dir and said so
-    # as "rm: cannot remove '.../doc': Is a directory" -- an EISDIR that reads like a bug in the
-    # cleanup rather than a mount still standing. Which helper exists varies: the distrobox has
-    # only fusermount3, the host has both.
+    # rm cannot unlink a mountpoint. Without the unmount, every run leaked its runtime dir and
+    # said so as "rm: cannot remove '.../doc': Is a directory" -- an EISDIR that reads like a bug
+    # in the cleanup rather than a mount still standing. Which helper exists varies: the
+    # distrobox has only fusermount3, the host has both. The unmount can still fail (EBUSY),
+    # so remove_nested_kwin_dir checks the mount table before it deletes anything.
     local unmount
     for unmount in fusermount3 fusermount; do
         command -v "$unmount" >/dev/null 2>&1 || continue
@@ -116,7 +153,10 @@ launch_nested_kwin() {
             break
         fi
     done
-    rm -rf "$rt"
+    # A kept directory is already reported on stderr; it must not change the session's status
+    # or, under a caller's set -e, end the harness before it can report.
+    remove_nested_kwin_dir "$rt" || :
+    [ -z "$own_home" ] || remove_nested_kwin_dir "$own_home" || :
 
     return "$rc"
 }

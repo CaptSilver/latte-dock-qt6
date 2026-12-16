@@ -35,8 +35,6 @@ SESS="$WORK/session.sh"
 cat > "$SESS" <<EOF
 #!/bin/bash
 set -u
-. "$REPO/tests/lib/nested_kwin.sh"
-seed_sandbox_home "$HOMEDIR"
 export USER=lattelive USERNAME=lattelive
 export QT_QPA_PLATFORM=wayland
 export XDG_DATA_DIRS="$STAGE/usr/share:\${XDG_DATA_DIRS:-/usr/share}"
@@ -75,7 +73,7 @@ echo "== run the instrumented dock under nested kwin =="
 ICD="$(vulkan_icd lvp)" || exit 2
 # The exit code is ignored on purpose: this run is judged on whether the dock flushed profraw,
 # not on how the session ended.
-launch_nested_kwin --width 1280 --height 800 --timeout 180 \
+launch_nested_kwin --home "$HOMEDIR" --width 1280 --height 800 --timeout 180 \
   --env "VK_ICD_FILENAMES=$ICD" --env LP_NUM_THREADS=0 \
   -- "$SESS"
 

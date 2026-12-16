@@ -38,8 +38,6 @@ SESS="$WORK/session.sh"
 cat > "$SESS" <<EOF
 #!/bin/bash
 set -u
-. "$REPO/tests/lib/nested_kwin.sh"
-seed_sandbox_home "$HOMEDIR"
 export USER=lattee2e USERNAME=lattee2e
 rm -f /tmp/latte-dock.lattee2e.lock
 export QT_QPA_PLATFORM=wayland
@@ -108,7 +106,7 @@ ICD="$(vulkan_icd lvp)" || exit 2
 # KWIN_SCREENSHOT_NO_PERMISSION_CHECKS goes on kwin's own environment, not the session's: it
 # is read by kwin's ScreenShot2 effect, so forwarding it to shot.py instead would just get
 # every capture denied and pin pass_pix at 0.
-launch_nested_kwin --width 1280 --height 800 --timeout 120 \
+launch_nested_kwin --home "$HOMEDIR" --width 1280 --height 800 --timeout 120 \
   --env "VK_ICD_FILENAMES=$ICD" --env LP_NUM_THREADS=0 \
   --env KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 \
   -- "$SESS"
