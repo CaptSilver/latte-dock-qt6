@@ -55,6 +55,8 @@ ecm_add_test(datatypestest.cpp
     ${CMAKE_SOURCE_DIR}/app/data/screendata.cpp
     ${CMAKE_SOURCE_DIR}/app/data/viewstable.cpp
     ${CMAKE_SOURCE_DIR}/app/data/layoutstable.cpp
+    ${CMAKE_SOURCE_DIR}/app/data/preferencesdata.cpp
+    ${CMAKE_SOURCE_DIR}/app/data/uniqueidinfo.cpp
     ${CMAKE_SOURCE_DIR}/app/tools/commontools.cpp
     TEST_NAME datatypestest
     LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui KF6::ConfigCore Plasma::Plasma

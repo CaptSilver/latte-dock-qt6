@@ -5,6 +5,7 @@
 
 #include "data/activitydata.h"
 #include "data/appletdata.h"
+#include "data/contextmenudata.h"
 #include "data/errordata.h"
 #include "data/errorinformationdata.h"
 #include "data/genericbasictable.h"
@@ -14,7 +15,9 @@
 #include "data/layoutdata.h"
 #include "data/layouticondata.h"
 #include "data/layoutstable.h"
+#include "data/preferencesdata.h"
 #include "data/screendata.h"
+#include "data/uniqueidinfo.h"
 #include "data/viewdata.h"
 #include "data/viewstable.h"
 
@@ -59,7 +62,60 @@ private Q_SLOTS:
     void viewsTable_subtractedAndOnlyOriginals();
     void viewsTable_appendTemporaryView();
     void layoutsTable_subtractedAndFreeActivities();
+    void preferences_defaultsMatchTheConstants();
+    void preferences_everyFieldCounts_data();
+    void preferences_everyFieldCounts();
+    void uniqueIdInfo_everyFieldCounts_data();
+    void uniqueIdInfo_everyFieldCounts();
 };
+
+namespace {
+//! Changes exactly one Preferences member away from its default; the row order of
+//! preferences_everyFieldCounts_data() is the order of the cases here.
+void changePreferencesField(int field, Latte::Data::Preferences &p)
+{
+    using Latte::Data::Preferences;
+
+    switch (field) {
+    case 0:
+        p.badgeStyle3D = !Preferences::BADGE3DSTYLE;
+        break;
+    case 1:
+        p.layoutsInformationWindow = !Preferences::LAYOUTSINFORMATIONWINDOW;
+        break;
+    case 2:
+        p.autostart = !Preferences::AUTOSTART;
+        break;
+    case 3:
+        p.borderlessMaximized = !Preferences::BORDERLESSMAXIMIZED;
+        break;
+    case 4:
+        p.contextMenuAlwaysActions << QStringLiteral("_extra");
+        break;
+    case 5:
+        p.isAvailableGeometryBroadcastedToPlasma = !Preferences::ISAVAILABLEGEOMETRYBROADCASTEDTOPLASMA;
+        break;
+    case 6:
+        p.metaPressForAppLauncher = !Preferences::METAPRESSFORAPPLAUNCHER;
+        break;
+    case 7:
+        p.metaHoldForBadges = !Preferences::METAHOLDFORBADGES;
+        break;
+    case 8:
+        p.parabolicSpread = Preferences::PARABOLICSPREAD + 1;
+        break;
+    case 9:
+        p.thicknessMarginInfluence = Preferences::THICKNESSMARGININFLUENCE + 0.5f;
+        break;
+    case 10:
+        p.screensDelay = Preferences::SCREENSDELAY + 1;
+        break;
+    default:
+        QTest::qFail("unknown field row", __FILE__, __LINE__);
+        break;
+    }
+}
+}
 
 //! These types are passed and returned by value all over the settings layer. Their
 //! copy and move members were written out by hand, and every hand-written move
@@ -74,6 +130,8 @@ void DataTypesTest::dataTypes_movesAreRealMoves()
     QVERIFY(std::is_nothrow_move_constructible_v<Latte::Data::GenericTable<Latte::Data::Generic>>);
     QVERIFY(std::is_nothrow_move_constructible_v<Latte::Data::ViewsTable>);
     QVERIFY(std::is_nothrow_move_constructible_v<Latte::Data::LayoutsTable>);
+    QVERIFY(std::is_nothrow_move_constructible_v<Latte::Data::Preferences>);
+    QVERIFY(std::is_nothrow_move_constructible_v<Latte::Data::UniqueIdInfo>);
 
     //! GenericBasicTable declared copy and move constructors and no assignment, which
     //! left assignment deleted. Defaulting them would not have fixed that -- a
@@ -696,6 +754,121 @@ void DataTypesTest::screenIdSentinels()
     QCOMPARE(Data::View().screen, Data::Screen::FIRSTSCREENID);
     // QVERIFY: QCOMPARE would format the enum through the namespace meta-object, which this target does not compile
     QVERIFY(Data::Layout().backgroundStyle == Layout::ColorBackgroundStyle);
+}
+
+void DataTypesTest::preferences_defaultsMatchTheConstants()
+{
+    using Latte::Data::Preferences;
+    const Preferences p;
+
+    QCOMPARE(p.badgeStyle3D, Preferences::BADGE3DSTYLE);
+    QCOMPARE(p.layoutsInformationWindow, Preferences::LAYOUTSINFORMATIONWINDOW);
+    QCOMPARE(p.autostart, Preferences::AUTOSTART);
+    QCOMPARE(p.borderlessMaximized, Preferences::BORDERLESSMAXIMIZED);
+    QCOMPARE(p.contextMenuAlwaysActions, Latte::Data::ContextMenu::ACTIONSALWAYSVISIBLE);
+    QCOMPARE(p.isAvailableGeometryBroadcastedToPlasma, Preferences::ISAVAILABLEGEOMETRYBROADCASTEDTOPLASMA);
+    QCOMPARE(p.metaPressForAppLauncher, Preferences::METAPRESSFORAPPLAUNCHER);
+    QCOMPARE(p.metaHoldForBadges, Preferences::METAHOLDFORBADGES);
+    QCOMPARE(p.parabolicSpread, Preferences::PARABOLICSPREAD);
+    QCOMPARE(p.screensDelay, Preferences::SCREENSDELAY);
+    QCOMPARE(p.thicknessMarginInfluence, Preferences::THICKNESSMARGININFLUENCE);
+
+    QVERIFY(p.inDefaultValues());
+    const Preferences other;
+    QVERIFY(p == other);
+    QVERIFY(!(p != other));
+}
+
+void DataTypesTest::preferences_everyFieldCounts_data()
+{
+    QTest::addColumn<int>("field");
+
+    QTest::newRow("badgeStyle3D") << 0;
+    QTest::newRow("layoutsInformationWindow") << 1;
+    QTest::newRow("autostart") << 2;
+    QTest::newRow("borderlessMaximized") << 3;
+    QTest::newRow("contextMenuAlwaysActions") << 4;
+    QTest::newRow("isAvailableGeometryBroadcastedToPlasma") << 5;
+    QTest::newRow("metaPressForAppLauncher") << 6;
+    QTest::newRow("metaHoldForBadges") << 7;
+    QTest::newRow("parabolicSpread") << 8;
+    QTest::newRow("thicknessMarginInfluence") << 9;
+    QTest::newRow("screensDelay") << 10;
+}
+
+//! operator==, inDefaultValues() and setToDefaults() each list every member by hand,
+//! so a member dropped from one of them only shows when that member alone is changed.
+void DataTypesTest::preferences_everyFieldCounts()
+{
+    using Latte::Data::Preferences;
+    QFETCH(int, field);
+
+    const Preferences pristine;
+    Preferences changed;
+    changePreferencesField(field, changed);
+
+    QVERIFY(!(changed == pristine));
+    QVERIFY(changed != pristine);
+    QVERIFY(!changed.inDefaultValues());
+
+    Preferences copied(changed);
+    QVERIFY(copied == changed);
+    Preferences assigned;
+    assigned = changed;
+    QVERIFY(assigned == changed);
+
+    changed.setToDefaults();
+    QVERIFY(changed.inDefaultValues());
+    QVERIFY(changed == pristine);
+}
+
+void DataTypesTest::uniqueIdInfo_everyFieldCounts_data()
+{
+    QTest::addColumn<int>("field");
+
+    QTest::newRow("newId") << 0;
+    QTest::newRow("newName") << 1;
+    QTest::newRow("oldId") << 2;
+    QTest::newRow("oldName") << 3;
+}
+
+void DataTypesTest::uniqueIdInfo_everyFieldCounts()
+{
+    using Latte::Data::UniqueIdInfo;
+    QFETCH(int, field);
+
+    const UniqueIdInfo pristine;
+    QVERIFY(pristine.newId.isEmpty() && pristine.newName.isEmpty()
+            && pristine.oldId.isEmpty() && pristine.oldName.isEmpty());
+    QVERIFY(pristine == UniqueIdInfo());
+
+    UniqueIdInfo changed;
+    switch (field) {
+    case 0:
+        changed.newId = QStringLiteral("x");
+        break;
+    case 1:
+        changed.newName = QStringLiteral("x");
+        break;
+    case 2:
+        changed.oldId = QStringLiteral("x");
+        break;
+    case 3:
+        changed.oldName = QStringLiteral("x");
+        break;
+    default:
+        QFAIL("unknown field row");
+    }
+
+    QVERIFY(!(changed == pristine));
+    QVERIFY(changed != pristine);
+
+    const UniqueIdInfo copied(changed);
+    QVERIFY(copied == changed);
+
+    changed = pristine;
+    QVERIFY(changed == pristine);
+    QVERIFY(!(changed != pristine));
 }
 
 QTEST_GUILESS_MAIN(DataTypesTest)
