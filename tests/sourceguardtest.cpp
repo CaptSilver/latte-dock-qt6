@@ -363,6 +363,7 @@ private Q_SLOTS:
     void layoutsController_save_checksTheLayoutRemoval();
     void tabLayouts_addedLayouts_areCheckedBeforeTheSuccessMessage();
     void abilityMemberReadsResolve();
+    void abilityGroupMembersAreBoundByTheContainment();
     void shippedJavaScriptIsImported();
     void everyScriptImportResolves();
     void unreadImportAliases_classifiesEachCase();
@@ -1759,6 +1760,28 @@ void SourceGuardTest::abilityMemberReadsResolve()
           QStringLiteral("declarativeimports/abilities/bridge/BridgeItem.qml"),
           QStringLiteral("containment/package/contents/ui/abilities/MyView.qml"),
           QStringLiteral("containment/package/contents/ui/abilities/privates/MyViewPrivate.qml")}},
+        {QStringLiteral("metrics.mask"),
+         {QStringLiteral("declarativeimports/abilities/definition/metrics/Mask.qml")}},
+        {QStringLiteral("mask.thickness"),
+         {QStringLiteral("declarativeimports/abilities/definition/metrics/mask/Thickness.qml")}},
+        {QStringLiteral("metrics.padding"),
+         {QStringLiteral("declarativeimports/abilities/definition/metrics/Padding.qml")}},
+        {QStringLiteral("metrics.marginsArea"),
+         {QStringLiteral("declarativeimports/abilities/definition/metrics/MarginsArea.qml")}},
+        {QStringLiteral("parabolic.factor"),
+         {QStringLiteral("declarativeimports/abilities/definition/paraboliceffect/Factor.qml")}},
+        {QStringLiteral("animations.speedFactor"),
+         {QStringLiteral("declarativeimports/abilities/definition/animations/SpeedFactor.qml")}},
+        {QStringLiteral("animations.requirements"),
+         {QStringLiteral("declarativeimports/abilities/definition/animations/Requirements.qml")}},
+        {QStringLiteral("animations.needBothAxis"),
+         {QStringLiteral("declarativeimports/abilities/definition/animations/Tracker.qml")}},
+        {QStringLiteral("animations.needLength"),
+         {QStringLiteral("declarativeimports/abilities/definition/animations/Tracker.qml")}},
+        {QStringLiteral("animations.needThickness"),
+         {QStringLiteral("declarativeimports/abilities/definition/animations/Tracker.qml")}},
+        {QStringLiteral("indicators.info"),
+         {QStringLiteral("declarativeimports/abilities/definition/indicators/IndicatorInfo.qml")}},
     };
 
     QStringList unresolved;
@@ -1771,6 +1794,69 @@ void SourceGuardTest::abilityMemberReadsResolve()
     QVERIFY2(unresolved.isEmpty(),
              qPrintable(QStringLiteral("ability member reads that resolve to undefined:\n  %1")
                             .arg(unresolved.join(QStringLiteral("\n  ")))));
+}
+
+void SourceGuardTest::abilityGroupMembersAreBoundByTheContainment()
+{
+    // A group member nobody binds reads as its placeholder default, and a placeholder looks like a
+    // real measurement: the deleted mask.thickness.mediumForItems read 48 for as long as it lived.
+    // For the value groups below the containment binds every writable member today, so a member
+    // added to a definition without a binding in the containment layer is a bug, not a default.
+    struct Group
+    {
+        QString prefix;     // how the containment spells the group in its bindings
+        QString definition; // the file that declares the group's members
+        QString bindings;   // the containment file that binds them
+    };
+
+    const QString defs = QStringLiteral("declarativeimports/abilities/definition/");
+    const QString impl = QStringLiteral("containment/package/contents/ui/abilities/");
+    const QList<Group> groups = {
+        {QStringLiteral("margin"), defs + QStringLiteral("metrics/Margin.qml"), impl + QStringLiteral("Metrics.qml")},
+        {QStringLiteral("marginsArea"), defs + QStringLiteral("metrics/MarginsArea.qml"), impl + QStringLiteral("Metrics.qml")},
+        {QStringLiteral("padding"), defs + QStringLiteral("metrics/Padding.qml"), impl + QStringLiteral("Metrics.qml")},
+        {QStringLiteral("mask"), defs + QStringLiteral("metrics/Mask.qml"), impl + QStringLiteral("Metrics.qml")},
+        {QStringLiteral("mask.thickness"), defs + QStringLiteral("metrics/mask/Thickness.qml"), impl + QStringLiteral("Metrics.qml")},
+        {QStringLiteral("duration"), defs + QStringLiteral("animations/Duration.qml"), impl + QStringLiteral("Animations.qml")},
+        {QStringLiteral("speedFactor"), defs + QStringLiteral("animations/SpeedFactor.qml"), impl + QStringLiteral("Animations.qml")},
+        {QStringLiteral("factor"), defs + QStringLiteral("paraboliceffect/Factor.qml"), impl + QStringLiteral("ParabolicEffect.qml")},
+        {QStringLiteral("itemShadow"), defs + QStringLiteral("myview/ItemShadow.qml"), impl + QStringLiteral("MyView.qml")},
+    };
+
+    // `readonly property` is derived, so it is not a binding target. The type may be dotted
+    // (`MaskTypes.Thickness`), which a bare \w+ would silently skip.
+    static const QRegularExpression writable(
+        QStringLiteral("^\\s*property\\s+[A-Za-z_][\\w.<>]*\\s+([A-Za-z_]\\w*)\\s*[:{]"),
+        QRegularExpression::MultilineOption);
+
+    QStringList unbound;
+    for (const Group &g : groups) {
+        const QString def = withoutComments(readRepoFile(g.definition));
+        const QString bind = withoutComments(readRepoFile(g.bindings));
+        QVERIFY2(!def.isEmpty() && !bind.isEmpty(), qPrintable(QStringLiteral("cannot read %1 or %2").arg(g.definition, g.bindings)));
+
+        QStringList names;
+        QRegularExpressionMatchIterator it = writable.globalMatch(def);
+        while (it.hasNext()) {
+            names << it.next().captured(1);
+        }
+        QVERIFY2(!names.isEmpty(), qPrintable(QStringLiteral("no writable members found in %1").arg(g.definition)));
+
+        for (const QString &name : names) {
+            // Anchored at the line start: a looser match would take the false branch of a ternary
+            // (`cond ? a : margin.length`) for a binding.
+            const QRegularExpression bound(QStringLiteral("^\\s*%1\\.%2(\\.\\w+)*\\s*:")
+                                               .arg(QRegularExpression::escape(g.prefix), QRegularExpression::escape(name)),
+                                           QRegularExpression::MultilineOption);
+            if (!bound.match(bind).hasMatch()) {
+                unbound << QStringLiteral("%1  %2.%3").arg(g.bindings, g.prefix, name);
+            }
+        }
+    }
+
+    QVERIFY2(unbound.isEmpty(),
+             qPrintable(QStringLiteral("declared with a placeholder default and never bound by the containment: bind it or delete it:\n  %1")
+                            .arg(unbound.join(QStringLiteral("\n  ")))));
 }
 
 void SourceGuardTest::sandboxUsersLeaveTheXdgHomesToTheSandbox()
