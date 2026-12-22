@@ -8,6 +8,8 @@ import org.kde.plasma.plasmoid 2.0
 
 import "./privates" as Ability
 
+import "../../code/AppletLayouts.js" as AppletLayouts
+
 Ability.IndexerPrivate {
     objectName: "IndexerAbilityHost"
 
@@ -32,33 +34,8 @@ Ability.IndexerPrivate {
     }
 
     function appletIdForVisibleIndex(itemVisibleIndex) {
-        var sLayout = layouts.startLayout;
-        for (var i=0; i<sLayout.children.length; ++i){
-            var appletItem = sLayout.children[i];
+        var appletItem = AppletLayouts.findItem(layouts, item => visibleIndexBelongsAtApplet(item, itemVisibleIndex));
 
-            if (visibleIndexBelongsAtApplet(appletItem, itemVisibleIndex)) {
-                return appletItem.applet ? appletItem.applet.plasmoid.id : -1;
-            }
-        }
-
-        var mLayout = layouts.mainLayout;
-        for (var i=0; i<mLayout.children.length; ++i){
-            var appletItem = mLayout.children[i];
-
-            if (visibleIndexBelongsAtApplet(appletItem, itemVisibleIndex)) {
-                return appletItem.applet ? appletItem.applet.plasmoid.id : -1;
-            }
-        }
-
-        var eLayout = layouts.endLayout;
-        for (var i=0; i<eLayout.children.length; ++i){
-            var appletItem = eLayout.children[i];
-
-            if (visibleIndexBelongsAtApplet(appletItem, itemVisibleIndex)) {
-                return appletItem.applet ? appletItem.applet.plasmoid.id : -1;
-            }
-        }
-
-        return -1;
+        return appletItem && appletItem.applet ? appletItem.applet.plasmoid.id : -1;
     }
 }

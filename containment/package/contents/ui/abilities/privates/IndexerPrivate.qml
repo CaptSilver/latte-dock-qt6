@@ -8,6 +8,8 @@ import org.kde.plasma.plasmoid 2.0
 
 import org.kde.latte.abilities.definition 0.1 as AbilityDefinition
 
+import "../../../code/AppletLayouts.js" as AppletLayouts
+
 AbilityDefinition.Indexer {
     id: indxr
     property Item layouts: null
@@ -28,29 +30,11 @@ AbilityDefinition.Indexer {
         value: {
             var seps = [];
 
-            var sLayout = layouts.startLayout;
-            for (var i=0; i<sLayout.children.length; ++i){
-                var appletItem = sLayout.children[i];
-                if (appletItem && appletItem.isSeparator && appletItem.index>=0) {
+            AppletLayouts.forEachItem(layouts, appletItem => {
+                if (appletItem.isSeparator && appletItem.index>=0) {
                     seps.push(appletItem.index);
                 }
-            }
-
-            var mLayout = layouts.mainLayout;
-            for (var i=0; i<mLayout.children.length; ++i){
-                var appletItem = mLayout.children[i];
-                if (appletItem && appletItem.isSeparator && appletItem.index>=0) {
-                    seps.push(appletItem.index);
-                }
-            }
-
-            var eLayout = layouts.endLayout;
-            for (var i=0; i<eLayout.children.length; ++i){
-                var appletItem = eLayout.children[i];
-                if (appletItem && appletItem.isSeparator && appletItem.index>=0) {
-                    seps.push(appletItem.index);
-                }
-            }
+            });
 
             return seps;
         }
@@ -64,29 +48,11 @@ AbilityDefinition.Indexer {
         value: {
             var hdn = [];
 
-            var sLayout = layouts.startLayout;
-            for (var i=0; i<sLayout.children.length; ++i){
-                var appletItem = sLayout.children[i];
-                if (appletItem && appletItem.isHidden && appletItem.index>=0) {
+            AppletLayouts.forEachItem(layouts, appletItem => {
+                if (appletItem.isHidden && appletItem.index>=0) {
                     hdn.push(appletItem.index);
                 }
-            }
-
-            var mLayout = layouts.mainLayout;
-            for (var i=0; i<mLayout.children.length; ++i){
-                var appletItem = mLayout.children[i];
-                if (appletItem && appletItem.isHidden && appletItem.index>=0) {
-                    hdn.push(appletItem.index);
-                }
-            }
-
-            var eLayout = layouts.endLayout;
-            for (var i=0; i<eLayout.children.length; ++i){
-                var appletItem = eLayout.children[i];
-                if (appletItem && appletItem.isHidden && appletItem.index>=0) {
-                    hdn.push(appletItem.index);
-                }
-            }
+            });
 
             return hdn;
         }
@@ -99,26 +65,13 @@ AbilityDefinition.Indexer {
         restoreMode: Binding.RestoreNone
         value: {
             var seps = [];
-            var grid;
 
-            for (var l=0; l<=2; ++l) {
-                if (l===0) {
-                    grid = layouts.startLayout;
-                } else if (l===1) {
-                    grid = layouts.mainLayout;
-                } else if (l===2) {
-                    grid = layouts.endLayout;
+            AppletLayouts.forEachItem(layouts, appletItem => {
+                if (appletItem.isMarginsAreaSeparator
+                        && appletItem.index>=0) {
+                    seps.push(appletItem.index);
                 }
-
-                for (var i=0; i<grid.children.length; ++i){
-                    var appletItem = grid.children[i];
-                    if (appletItem
-                            && appletItem.isMarginsAreaSeparator
-                            && appletItem.index>=0) {
-                        seps.push(appletItem.index);
-                    }
-                }
-            }
+            });
 
             return seps;
         }
@@ -132,38 +85,13 @@ AbilityDefinition.Indexer {
         value: {
             var clns = [];
 
-            var sLayout = layouts.startLayout;
-            for (var i=0; i<sLayout.children.length; ++i){
-                var appletItem = sLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
+            AppletLayouts.forEachItem(layouts, appletItem => {
+                if (appletItem.index>=0
                         && appletItem.communicator
                         && appletItem.communicator.indexerIsSupported) {
                     clns.push(appletItem.index);
                 }
-            }
-
-            var mLayout = layouts.mainLayout;
-            for (var i=0; i<mLayout.children.length; ++i){
-                var appletItem = mLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.indexerIsSupported) {
-                    clns.push(appletItem.index);
-                }
-            }
-
-            var eLayout = layouts.endLayout;
-            for (var i=0; i<eLayout.children.length; ++i){
-                var appletItem = eLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.indexerIsSupported) {
-                    clns.push(appletItem.index);
-                }
-            }
+            });
 
             return clns;
         }
@@ -177,44 +105,15 @@ AbilityDefinition.Indexer {
         value: {
             var bdgs = [];
 
-            var sLayout = layouts.startLayout;
-            for (var i=0; i<sLayout.children.length; ++i){
-                var appletItem = sLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
+            AppletLayouts.forEachItem(layouts, appletItem => {
+                if (appletItem.index>=0
                         && appletItem.communicator
                         && appletItem.communicator.indexerIsSupported
                         && appletItem.communicator.bridge
                         && appletItem.communicator.bridge.indexer) {
                     bdgs.push(appletItem.communicator.bridge.indexer);
                 }
-            }
-
-            var mLayout = layouts.mainLayout;
-            for (var i=0; i<mLayout.children.length; ++i){
-                var appletItem = mLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.indexerIsSupported
-                        && appletItem.communicator.bridge
-                        && appletItem.communicator.bridge.indexer) {
-                    bdgs.push(appletItem.communicator.bridge.indexer);
-                }
-            }
-
-            var eLayout = layouts.endLayout;
-            for (var i=0; i<eLayout.children.length; ++i){
-                var appletItem = eLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.indexerIsSupported
-                        && appletItem.communicator.bridge
-                        && appletItem.communicator.bridge.indexer) {
-                    bdgs.push(appletItem.communicator.bridge.indexer);
-                }
-            }
+            });
 
             return bdgs;
         }
@@ -227,26 +126,13 @@ AbilityDefinition.Indexer {
         restoreMode: Binding.RestoreNone
         value: {
             var cnts = 0;
-            var grid;
 
-            for (var l=0; l<=2; ++l) {
-                if (l===0) {
-                    grid = layouts.startLayout;
-                } else if (l===1) {
-                    grid = layouts.mainLayout;
-                } else if (l===2) {
-                    grid = layouts.endLayout;
+            AppletLayouts.forEachItem(layouts, appletItem => {
+                if (appletItem.communicator
+                        && appletItem.communicator.requires.windowsTrackingEnabled) {
+                    cnts = cnts + 1;
                 }
-
-                for (var i=0; i<grid.children.length; ++i){
-                    var appletItem = grid.children[i];
-                    if (appletItem
-                            && appletItem.communicator
-                            && appletItem.communicator.requires.windowsTrackingEnabled) {
-                        cnts = cnts + 1;
-                    }
-                }
-            }
+            });
 
             return cnts;
         }

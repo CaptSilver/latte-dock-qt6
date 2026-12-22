@@ -6,11 +6,11 @@
 // component's creation context, so we name the TestCase `id: root` and shape
 // each name like the real object here.
 //
-// The inherited LaunchersPrivate stealing-applet Bindings walk an unqualified
+// The inherited LaunchersPrivate stealing-applet Bindings read an unqualified
 // `layouts` model (layouts.start/main/endLayout.children). A live containment
-// supplies it; headlessly we give it empty Item layouts so the binding loops
-// over zero children and returns -1/null cleanly instead of throwing on a null
-// deref. The stealing-applet helpers are then driven directly by assigning
+// supplies it; headlessly we give it empty Item layouts so the bindings find no
+// children and return -1/null cleanly instead of throwing on a null deref.
+// The stealing-applet helpers are then driven directly by assigning
 // appletStealingDroppedLaunchers, a `property Item` on the private overridable
 // from here.
 //
@@ -40,10 +40,10 @@ TestCase {
     // root.dragOverlay is read by the updateIsBlocked binding; null is fine.
     property var dragOverlay: null
 
-    // LaunchersPrivate's two stealing-applet Bindings walk layouts.start/main/
+    // LaunchersPrivate's two stealing-applet Bindings read layouts.start/main/
     // endLayout.children. Give them real empty Item layouts so the binding
-    // evaluates cleanly (loops over zero children, returns -1/null) instead of
-    // dereferencing a null `layouts` and emitting a TypeError.
+    // evaluates cleanly (no children, returns -1/null) instead of dereferencing
+    // a null `layouts` and emitting a TypeError.
     Item {
         id: layouts
         property Item startLayout: Item {}

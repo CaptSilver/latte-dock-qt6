@@ -369,6 +369,7 @@ private Q_SLOTS:
     void abilityMemberReadsResolve();
     void abilityGroupMembersAreBoundByTheContainment();
     void shippedJavaScriptIsImported();
+    void abilityLayoutWalksShareOneScript();
     void everyScriptImportResolves();
     void unreadImportAliases_classifiesEachCase();
     void aliasedQmlImportsAreRead();
@@ -2120,6 +2121,55 @@ void SourceGuardTest::shippedJavaScriptIsImported()
 
     QVERIFY2(orphans.isEmpty(),
              qPrintable(QStringLiteral("shipped JavaScript no QML imports:\n  %1").arg(orphans.join(QStringLiteral("\n  ")))));
+}
+
+void SourceGuardTest::abilityLayoutWalksShareOneScript()
+{
+    // The containment abilities read the start, main and end layouts through
+    // code/AppletLayouts.js. A file that spells the walk out again can drift from the others on
+    // which entries it skips or whether it stops at the first match, and nothing else would
+    // notice. IndexerPrivate keeps exactly one direct reference pair: the per-layout
+    // visibleIndex / visibleItemsBeforeCount helpers.
+    const QString dir = QStringLiteral("containment/package/contents/ui/abilities/");
+    const QStringList files = {QStringLiteral("privates/IndexerPrivate.qml"),
+                               QStringLiteral("privates/AnimationsPrivate.qml"),
+                               QStringLiteral("privates/LaunchersPrivate.qml"),
+                               QStringLiteral("privates/PositionShortcutsPrivate.qml"),
+                               QStringLiteral("privates/ParabolicEffectPrivate.qml"),
+                               QStringLiteral("privates/MyViewPrivate.qml"),
+                               QStringLiteral("privates/ThinTooltipPrivate.qml"),
+                               QStringLiteral("Indexer.qml")};
+
+    static const QRegularExpression scriptImport(
+        QStringLiteral("^[ \\t]*import\\s+\"(?:\\.\\./)+code/AppletLayouts\\.js\"\\s+as\\s+AppletLayouts\\b"),
+        QRegularExpression::MultilineOption);
+
+    QStringList problems;
+    for (const QString &file : files) {
+        const QString rel = dir + file;
+        const QString src = readRepoFile(rel);
+        QVERIFY2(!src.isEmpty(), qPrintable(rel + QStringLiteral(" is missing or empty")));
+        const QString live = withoutComments(src);
+
+        if (!scriptImport.match(live).hasMatch()) {
+            problems << rel + QStringLiteral(": does not import code/AppletLayouts.js as AppletLayouts");
+        }
+
+        const bool keepsVisibleIndexPair = file == QLatin1String("privates/IndexerPrivate.qml");
+        const int expectedStarts = keepsVisibleIndexPair ? 1 : 0;
+        const int expectedLengths = keepsVisibleIndexPair ? 1 : 0;
+        if (live.count(QStringLiteral("startLayout")) != expectedStarts) {
+            problems << rel + QStringLiteral(": reads startLayout %1 times, expected %2")
+                                  .arg(live.count(QStringLiteral("startLayout"))).arg(expectedStarts);
+        }
+        if (live.count(QStringLiteral("children.length")) != expectedLengths) {
+            problems << rel + QStringLiteral(": has %1 children.length loops, expected %2")
+                                  .arg(live.count(QStringLiteral("children.length"))).arg(expectedLengths);
+        }
+    }
+
+    QVERIFY2(problems.isEmpty(),
+             qPrintable(QStringLiteral("layout walks not shared:\n  %1").arg(problems.join(QStringLiteral("\n  ")))));
 }
 
 void SourceGuardTest::eventsSink_mouseCasesShareOneBody()

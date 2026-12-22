@@ -1,6 +1,6 @@
 // Coverage for the containment's MyViewPrivate ability. The component derives from
 // AbilityHost.MyView and the coverage instrumentation injects Cov.tick into exactly
-// two units: onIsHidingBlockedChanged@44 and decimalToHex@84. Those are the units
+// two units: onIsHidingBlockedChanged and decimalToHex. Those are the units
 // this test claims.
 //
 // onIsHidingBlockedChanged fires when the inherited `isHidingBlocked` bool flips. The
@@ -17,8 +17,9 @@
 // itemShadowCurrentColor) read Plasmoid.configuration + unqualified metrics/background.
 // They are NOT instrumented and only evaluate when read, so we never touch them; the
 // attached Plasmoid singleton has no live containment headlessly. The
-// isHidingBlockedFromApplet Binding walks `layouts` (null by default); we hand it an
-// empty layouts so its value block returns false cleanly without throwing.
+// isHidingBlockedFromApplet Binding reads the children of `layouts` (null by default);
+// we hand it an empty layouts so it settles to false without throwing, and populated
+// ones to check it follows the applets in all three sub-layouts.
 import QtQuick
 import QtTest
 import Stage 1.0
@@ -52,8 +53,8 @@ TestCase {
         }
     }
 
-    // Empty layouts so the isHidingBlockedFromApplet Binding's value block walks
-    // three empty grids and returns false instead of dereferencing null.
+    // Empty layouts so the isHidingBlockedFromApplet Binding finds three empty
+    // sub-layouts and returns false instead of dereferencing null.
     Component {
         id: layoutsComp
         Item {
@@ -63,19 +64,19 @@ TestCase {
         }
     }
 
-    function make() {
+    function make(layoutsItem) {
         const c = Qt.createComponent(targetUrl);
         verify(c.status === Component.Ready, "compile failed: " + c.errorString());
         const obj = createTemporaryObject(c, root, {
             view: viewComp.createObject(root),
-            layouts: layoutsComp.createObject(root)
+            layouts: layoutsItem || layoutsComp.createObject(root)
         });
         verify(obj, "instantiate failed");
         return obj;
     }
 
     // The empty-layouts Binding must settle isHidingBlockedFromApplet to false
-    // (its value block walked three empty grids and found no blocking applet).
+    // (its value block found no children in the three sub-layouts, so no applet blocks).
     function test_isHidingBlockedFromApplet_emptyLayouts() {
         const m = make();
         compare(m.isHidingBlockedFromApplet, false,
@@ -122,5 +123,70 @@ TestCase {
         compare(m.decimalToHex(255, 4), "00ff", "pad to 4");
         compare(m.decimalToHex(255, 1), "ff", "padding 1 < 2 digits leaves it");
         compare(m.decimalToHex(16, 2), "10", "16 -> 10 hex, already 2 wide");
+    }
+
+    Component {
+        id: appletComp
+        Item {
+            property int index: -1
+            property var communicator: null
+        }
+    }
+
+    Component {
+        id: communicatorComp
+        QtObject {
+            property bool myViewIsSupported: true
+            property QtObject bridge: QtObject {
+                property QtObject myView: QtObject {
+                    property QtObject client: QtObject {
+                        property QtObject local: QtObject {
+                            property bool isHidingBlocked: false
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function makeBlockingApplet(parentLayout, idx, blocking) {
+        const a = appletComp.createObject(parentLayout, {index: idx});
+        verify(a, "applet create failed");
+        const comm = communicatorComp.createObject(a, {});
+        verify(comm, "communicator create failed");
+        comm.bridge.myView.client.local.isHidingBlocked = blocking === true;
+        a.communicator = comm;
+        return a;
+    }
+
+    // An applet in the end layout that blocks hiding turns the property on, and it
+    // follows the applet's flag back off.
+    function test_isHidingBlockedFromApplet_followsEndLayoutApplet() {
+        const L = layoutsComp.createObject(root);
+        const a = makeBlockingApplet(L.endLayout, 4, true);
+        const m = make(L);
+        compare(m.isHidingBlockedFromApplet, true);
+
+        a.communicator.bridge.myView.client.local.isHidingBlocked = false;
+        compare(m.isHidingBlockedFromApplet, false);
+        a.communicator.bridge.myView.client.local.isHidingBlocked = true;
+        compare(m.isHidingBlockedFromApplet, true);
+    }
+
+    // Blocking has no index guard: the only blocking applet may have index -1.
+    function test_isHidingBlockedFromApplet_countsNegativeIndexApplet() {
+        const L = layoutsComp.createObject(root);
+        makeBlockingApplet(L.startLayout, -1, true);
+        compare(make(L).isHidingBlockedFromApplet, true);
+    }
+
+    // Each of the three sub-layouts is consulted.
+    function test_isHidingBlockedFromApplet_everyLayoutIsWalked() {
+        const names = ["startLayout", "mainLayout", "endLayout"];
+        for (let i = 0; i < names.length; ++i) {
+            const L = layoutsComp.createObject(root);
+            makeBlockingApplet(L[names[i]], i, true);
+            compare(make(L).isHidingBlockedFromApplet, true, names[i]);
+        }
     }
 }

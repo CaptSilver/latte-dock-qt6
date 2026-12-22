@@ -8,6 +8,8 @@ import org.kde.plasma.plasmoid 2.0
 
 import org.kde.latte.abilities.host 0.1 as AbilityHost
 
+import "../../../code/AppletLayouts.js" as AppletLayouts
+
 AbilityHost.Animations {
     id: animationsPrivate
     property Item layouts: null
@@ -22,38 +24,13 @@ AbilityHost.Animations {
         value: {
             var zoom = 1.0;
 
-            var sLayout = layouts.startLayout;
-            for (var i=0; i<sLayout.children.length; ++i){
-                var appletItem = sLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
+            AppletLayouts.forEachItem(layouts, appletItem => {
+                if (appletItem.index>=0
                         && appletItem.communicator
                         && appletItem.communicator.animationsAreSupported) {
                     zoom = Math.max(zoom, appletItem.communicator.bridge.animations.client.requirements.zoomFactor);
                 }
-            }
-
-            var mLayout = layouts.mainLayout;
-            for (var i=0; i<mLayout.children.length; ++i){
-                var appletItem = mLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.animationsAreSupported) {
-                    zoom = Math.max(zoom, appletItem.communicator.bridge.animations.client.requirements.zoomFactor);
-                }
-            }
-
-            var eLayout = layouts.endLayout;
-            for (var i=0; i<eLayout.children.length; ++i){
-                var appletItem = eLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.animationsAreSupported) {
-                    zoom = Math.max(zoom, appletItem.communicator.bridge.animations.client.requirements.zoomFactor);
-                }
-            }
+            });
 
             return zoom;
         }

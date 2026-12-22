@@ -10,8 +10,8 @@
 //
 // Loaded from the staged (instrumented) package by file URL so each unit fires a Cov
 // tick. `layouts` carries startLayout/mainLayout/endLayout Items so the
-// restoreZoomIsBlockedFromApplet Binding evaluates cleanly (its value loop walks
-// grid.children) and so the onContextMenuIsShownChanged Connections has a live target.
+// restoreZoomIsBlockedFromApplet Binding evaluates cleanly (it reads the children of the
+// three sub-layouts) and so the onContextMenuIsShownChanged Connections has a live target.
 import QtQuick
 import QtTest
 import Stage 1.0
@@ -26,7 +26,7 @@ TestCase {
     // ---- unqualified context names the component reads ----
 
     // The isBindingUpdateEnabled drag guard reads root.dragOverlay; null keeps the
-    // binding enabled (the real "not dragging" state) so the value loop runs.
+    // binding enabled (the real "not dragging" state) so the value block runs.
     property QtObject dragOverlay: null
 
     // `debug` is the component's `property Item debug` slot, read by the restore-zoom
@@ -44,7 +44,7 @@ TestCase {
     QtObject { id: settings }
 
     // `layouts` is the component's `property Item layouts` slot. It feeds the
-    // restoreZoomIsBlockedFromApplet Binding (walks startLayout/mainLayout/endLayout
+    // restoreZoomIsBlockedFromApplet Binding (reads startLayout/mainLayout/endLayout
     // .children) and is the onContextMenuIsShownChanged Connections target. It must be an
     // Item, not a QtObject (the typed slot rejects a QtObject and leaves layouts null,
     // which makes the Binding throw and the Connections target null). Empty grids -> the
@@ -76,13 +76,13 @@ TestCase {
         property QtObject parabolic: viewParabolicObj
     }
 
-    function make() {
+    function make(layoutsItem) {
         const c = Qt.createComponent(targetUrl);
         verify(c.status === Component.Ready, "compile failed: " + c.errorString());
         const obj = createTemporaryObject(c, root, {
             animations: animations,
             debug: debug,
-            layouts: layouts,
+            layouts: layoutsItem || layouts,
             view: view,
             settings: settings
         });
@@ -308,5 +308,79 @@ TestCase {
     Component {
         id: spyComp
         SignalSpy {}
+    }
+
+    // Populated layouts for the restoreZoomIsBlockedFromApplet cases; the shared
+    // `layouts` above stays empty for every other test.
+    Component {
+        id: layoutsComp
+        Item {
+            property Item startLayout: Item {}
+            property Item mainLayout: Item {}
+            property Item endLayout: Item {}
+            property bool contextMenuIsShown: false
+        }
+    }
+
+    Component {
+        id: appletComp
+        Item {
+            property int index: -1
+            property var communicator: null
+        }
+    }
+
+    Component {
+        id: communicatorComp
+        QtObject {
+            property bool parabolicEffectIsSupported: true
+            property QtObject bridge: QtObject {
+                property QtObject parabolic: QtObject {
+                    property QtObject client: QtObject {
+                        property QtObject local: QtObject {
+                            property bool restoreZoomIsBlocked: false
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function makeBlockingApplet(parentLayout, idx, blocking) {
+        const a = appletComp.createObject(parentLayout, {index: idx});
+        verify(a, "applet create failed");
+        const comm = communicatorComp.createObject(a, {});
+        verify(comm, "communicator create failed");
+        comm.bridge.parabolic.client.local.restoreZoomIsBlocked = blocking === true;
+        a.communicator = comm;
+        return a;
+    }
+
+    function test_restoreZoomIsBlockedFromApplet_followsEndLayoutApplet() {
+        const L = layoutsComp.createObject(root);
+        const a = makeBlockingApplet(L.endLayout, 4, true);
+        const m = make(L);
+        compare(m.restoreZoomIsBlockedFromApplet, true);
+
+        a.communicator.bridge.parabolic.client.local.restoreZoomIsBlocked = false;
+        compare(m.restoreZoomIsBlockedFromApplet, false);
+        a.communicator.bridge.parabolic.client.local.restoreZoomIsBlocked = true;
+        compare(m.restoreZoomIsBlockedFromApplet, true);
+    }
+
+    // Blocking has no index guard: the only blocking applet may have index -1.
+    function test_restoreZoomIsBlockedFromApplet_countsNegativeIndexApplet() {
+        const L = layoutsComp.createObject(root);
+        makeBlockingApplet(L.mainLayout, -1, true);
+        compare(make(L).restoreZoomIsBlockedFromApplet, true);
+    }
+
+    function test_restoreZoomIsBlockedFromApplet_everyLayoutIsWalked() {
+        const names = ["startLayout", "mainLayout", "endLayout"];
+        for (let i = 0; i < names.length; ++i) {
+            const L = layoutsComp.createObject(root);
+            makeBlockingApplet(L[names[i]], i, true);
+            compare(make(L).restoreZoomIsBlockedFromApplet, true, names[i]);
+        }
     }
 }

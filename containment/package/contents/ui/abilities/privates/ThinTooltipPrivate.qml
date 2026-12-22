@@ -7,6 +7,8 @@ import QtQuick 2.7
 
 import org.kde.latte.abilities.host 0.1 as AbilityHost
 
+import "../../../code/AppletLayouts.js" as AppletLayouts
+
 AbilityHost.ThinTooltip {
     id: _tooltip
     property Item layouts: null
@@ -23,33 +25,10 @@ AbilityHost.ThinTooltip {
         when: isBindingUpdateEnabled
         restoreMode: Binding.RestoreNone
         value: {
-            var grid;
-
-            for (var l=0; l<=2; ++l) {
-                if (l===0) {
-                    grid = layouts.startLayout;
-                } else if (l===1) {
-                    grid = layouts.mainLayout;
-                } else if (l===2) {
-                    grid = layouts.endLayout;
-                }
-
-                for (var i=0; i<grid.children.length; ++i){
-                    var appletItem = grid.children[i];
-                    if (appletItem.isExpanded) {
-                        return true;
-                    }
-
-                    if (appletItem
-                            && appletItem.communicator
-                            && appletItem.communicator.thinTooltipIsSupported
-                            && appletItem.communicator.bridge.thinTooltip.client.local.showIsBlocked) {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
+            return AppletLayouts.findItem(layouts, appletItem => appletItem.isExpanded
+                                          || (appletItem.communicator
+                                              && appletItem.communicator.thinTooltipIsSupported
+                                              && appletItem.communicator.bridge.thinTooltip.client.local.showIsBlocked)) !== null;
         }
     }
 

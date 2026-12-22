@@ -8,7 +8,7 @@
 // The instantiated tree reads a few unqualified creation-context names: the
 // updateIsBlocked override reads root.dragOverlay + layouter.appletsInParentChange;
 // the inherited badges Binding reads shortcutsEngine; the inherited
-// appletIdStealingPositionShortcuts Binding walks layouts.start/main/endLayout
+// appletIdStealingPositionShortcuts Binding reads layouts.start/main/endLayout
 // .children; and appletIdForIndex reads indexer. QML resolves those against the
 // component's creation context, so we name the TestCase `id: root` and shape
 // each name like the real object here (the private's own `property Item layouts`
@@ -36,9 +36,9 @@ TestCase {
     // null short-circuits both, so the binding settles to [] without throwing.
     property var shortcutsEngine: null
 
-    // The inherited appletIdStealingPositionShortcuts Binding walks
+    // The inherited appletIdStealingPositionShortcuts Binding reads
     // layouts.start/main/endLayout.children. Give it real empty Item layouts so
-    // the loops iterate over zero children and the binding returns -1 cleanly
+    // it finds no children and the binding returns -1 cleanly
     // instead of dereferencing a null `layouts`. Passed to the instance in
     // make() because the private declares its own `property Item layouts` which
     // shadows this creation-context name.

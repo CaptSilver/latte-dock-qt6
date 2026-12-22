@@ -9,11 +9,13 @@
 // isMarginsAreaSeparator / communicator{indexerIsSupported, requires, bridge}).
 //
 // The coverage instrumentation injects Cov.tick ONLY into the three functions
-// (visibleItemsBeforeCount@255, visibleIndex@279, visibleIndexBelongsAtApplet@291);
+// (visibleItemsBeforeCount, visibleIndex, visibleIndexBelongsAtApplet);
 // the Binding value blocks are not instrumented. So those three functions are the
 // units this test claims. We let the real Bindings populate separators / hidden /
-// marginsAreaSeparators / clients from the mock layout (asserted as observable
-// values), then drive each function across its branches and assert the returns.
+// marginsAreaSeparators / clients / clientsBridges / clientsTrackingWindowsCount
+// from the mock layout (asserted as observable values, including that they follow
+// the layouts after construction), then drive each function across its branches
+// and assert the returns.
 import QtQuick
 import QtTest
 import Stage 1.0
@@ -242,5 +244,83 @@ TestCase {
         compare(m.visibleIndexBelongsAtApplet(a1, 2), true);   // == base
         compare(m.visibleIndexBelongsAtApplet(a1, 4), true);   // within base..base+visCount
         compare(m.visibleIndexBelongsAtApplet(a1, 5), false);  // == base+visCount, out of range
+    }
+
+    // Attach an indexer-client communicator to an applet that already exists, the
+    // way a live applet gains its bridge after its item was created.
+    function attachClient(applet, tracking) {
+        const comm = communicatorComp.createObject(applet, {});
+        verify(comm, "communicator create failed");
+        comm.indexerIsSupported = true;
+        comm.requires.windowsTrackingEnabled = tracking === true;
+        applet.communicator = comm;
+        return comm;
+    }
+
+    // clientsBridges lists the bridge.indexer of every supported client in layout
+    // order and ignores an applet whose index is negative. clientsTrackingWindowsCount
+    // has no index guard, so the negative-index applet still counts there.
+    function test_boundBridgesAndTrackingCount() {
+        const L = layoutsComp.createObject(root, {});
+        verify(L, "layouts create failed");
+
+        const first = makeApplet(L.startLayout, 0, {client: true, tracking: true});
+        const last = makeApplet(L.endLayout, 5, {client: true});
+        makeApplet(L.endLayout, -1, {client: true, tracking: true});
+
+        const m = make(L);
+
+        compare(m.clients, [0, 5], "the negative-index client is not listed");
+        compare(m.clientsBridges.length, 2, "only the two real clients have bridges listed");
+        compare(m.clientsBridges[0], first.communicator.bridge.indexer);
+        compare(m.clientsBridges[1], last.communicator.bridge.indexer);
+        compare(m.clientsTrackingWindowsCount, 2,
+                "tracking is counted for every applet, negative index included");
+    }
+
+    // The bindings built over an empty layouts must follow applets added, flipped
+    // and given a communicator afterwards: a binding that stopped re-evaluating
+    // would leave these arrays stale.
+    function test_bindingsFollowTheLayoutsAfterConstruction() {
+        const L = layoutsComp.createObject(root, {});
+        verify(L, "layouts create failed");
+        const m = make(L);
+
+        compare(m.separators, []);
+        compare(m.hidden, []);
+        compare(m.clients, []);
+        compare(m.clientsBridges.length, 0);
+
+        const plain = makeApplet(L.startLayout, 1, {});
+        makeApplet(L.mainLayout, 2, {isSeparator: true});
+        compare(m.separators, [2], "a separator added later is picked up");
+
+        plain.isHidden = true;
+        compare(m.hidden, [1], "a hidden flip is followed");
+        plain.isHidden = false;
+        compare(m.hidden, []);
+
+        const comm = attachClient(plain, true);
+        compare(m.clients, [1], "a communicator attached later is picked up");
+        compare(m.clientsBridges.length, 1);
+        compare(m.clientsBridges[0], comm.bridge.indexer);
+        compare(m.clientsTrackingWindowsCount, 1);
+    }
+
+    // While updateIsBlocked is set the arrays keep their last value; clearing it
+    // makes them catch up with whatever changed meanwhile.
+    function test_updateIsBlockedFreezesTheArrays() {
+        const L = layoutsComp.createObject(root, {});
+        verify(L, "layouts create failed");
+        makeApplet(L.startLayout, 0, {isSeparator: true});
+        const m = make(L);
+        compare(m.separators, [0]);
+
+        m.updateIsBlocked = true;
+        makeApplet(L.mainLayout, 1, {isSeparator: true});
+        compare(m.separators, [0], "blocked: the new separator is not reflected");
+
+        m.updateIsBlocked = false;
+        compare(m.separators, [0, 1], "unblocked: the array catches up");
     }
 }

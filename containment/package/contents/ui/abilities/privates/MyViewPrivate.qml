@@ -9,6 +9,8 @@ import org.kde.kirigami 2.20 as Kirigami
 
 import org.kde.latte.abilities.host 0.1 as AbilityHost
 
+import "../../../code/AppletLayouts.js" as AppletLayouts
+
 import org.kde.latte.private.containment 0.1 as LatteContainment
 
 AbilityHost.MyView {
@@ -53,29 +55,9 @@ AbilityHost.MyView {
         when: isBindingUpdateEnabled
         restoreMode: Binding.RestoreNone
         value: {
-            var grid;
-
-            for (var l=0; l<=2; ++l) {
-                if (l===0) {
-                    grid = layouts.startLayout;
-                } else if (l===1) {
-                    grid = layouts.mainLayout;
-                } else if (l===2) {
-                    grid = layouts.endLayout;
-                }
-
-                for (var i=0; i<grid.children.length; ++i){
-                    var appletItem = grid.children[i];
-                    if (appletItem
-                            && appletItem.communicator
-                            && appletItem.communicator.myViewIsSupported
-                            && appletItem.communicator.bridge.myView.client.local.isHidingBlocked) {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
+            return AppletLayouts.findItem(layouts, appletItem => appletItem.communicator
+                                          && appletItem.communicator.myViewIsSupported
+                                          && appletItem.communicator.bridge.myView.client.local.isHidingBlocked) !== null;
         }
     }
 

@@ -5,6 +5,8 @@
 
 import QtQuick 2.7
 
+import "../../../code/AppletLayouts.js" as AppletLayouts
+
 Item {
     id: _launchersprivate
     property Item layouts: null
@@ -23,44 +25,12 @@ Item {
         when: !updateIsBlocked
         restoreMode: Binding.RestoreNone
         value: {
-            var sLayout = layouts.startLayout;
-            for (var i=0; i<sLayout.children.length; ++i){
-                var appletItem = sLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.launchersAreSupported
-                        && appletItem.communicator.bridge.launchers.client.isStealingDroppedLaunchers) {
-                    return appletItem.index;
-                }
-            }
+            var stealer = AppletLayouts.findItem(layouts, appletItem => appletItem.index>=0
+                                                 && appletItem.communicator
+                                                 && appletItem.communicator.launchersAreSupported
+                                                 && appletItem.communicator.bridge.launchers.client.isStealingDroppedLaunchers);
 
-            var mLayout = layouts.mainLayout;
-            for (var i=0; i<mLayout.children.length; ++i){
-                var appletItem = mLayout.children[i];
-
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.launchersAreSupported
-                        && appletItem.communicator.bridge.launchers.client.isStealingDroppedLaunchers) {
-                    return appletItem.index;
-                }
-            }
-
-            var eLayout = layouts.endLayout;
-            for (var i=0; i<eLayout.children.length; ++i){
-                var appletItem = eLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.launchersAreSupported
-                        && appletItem.communicator.bridge.launchers.client.isStealingDroppedLaunchers) {
-                    return appletItem.index;
-                }
-            }
-
-            return -1;
+            return stealer ? stealer.index : -1;
         }
     }
 
@@ -71,43 +41,12 @@ Item {
         when: !updateIsBlocked
         restoreMode: Binding.RestoreNone
         value: {
-            var sLayout = layouts.startLayout;
-            for (var i=0; i<sLayout.children.length; ++i){
-                var appletItem = sLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.launchersAreSupported
-                        && appletItem.communicator.bridge.launchers.client.isStealingDroppedLaunchers) {
-                    return appletItem.communicator.bridge.launchers.client;
-                }
-            }
+            var stealer = AppletLayouts.findItem(layouts, appletItem => appletItem.index>=0
+                                                 && appletItem.communicator
+                                                 && appletItem.communicator.launchersAreSupported
+                                                 && appletItem.communicator.bridge.launchers.client.isStealingDroppedLaunchers);
 
-            var mLayout = layouts.mainLayout;
-            for (var i=0; i<mLayout.children.length; ++i){
-                var appletItem = mLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.launchersAreSupported
-                        && appletItem.communicator.bridge.launchers.client.isStealingDroppedLaunchers) {
-                    return appletItem.communicator.bridge.launchers.client;
-                }
-            }
-
-            var eLayout = layouts.endLayout;
-            for (var i=0; i<eLayout.children.length; ++i){
-                var appletItem = eLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.launchersAreSupported
-                        && appletItem.communicator.bridge.launchers.client.isStealingDroppedLaunchers) {
-                    return appletItem.communicator.bridge.launchers.client;
-                }
-            }
-
-            return null;
+            return stealer ? stealer.communicator.bridge.launchers.client : null;
         }
     }
 }

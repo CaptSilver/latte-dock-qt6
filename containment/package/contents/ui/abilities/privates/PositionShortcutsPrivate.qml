@@ -7,6 +7,8 @@ import QtQuick 2.7
 
 import org.kde.latte.abilities.definition 0.1 as AbilityDefinition
 
+import "../../../code/AppletLayouts.js" as AppletLayouts
+
 AbilityDefinition.PositionShortcuts {
     id: _shortcutsprivate
     property Item layouts: null
@@ -36,43 +38,12 @@ AbilityDefinition.PositionShortcuts {
         when: !updateIsBlocked
         restoreMode: Binding.RestoreNone
         value: {
-            var sLayout = layouts.startLayout;
-            for (var i=0; i<sLayout.children.length; ++i){
-                var appletItem = sLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.positionShortcutsAreSupported
-                        && appletItem.communicator.bridge.shortcuts.client.isStealingGlobalPositionShortcuts) {
-                    return appletItem.index;
-                }
-            }
+            var stealer = AppletLayouts.findItem(layouts, appletItem => appletItem.index>=0
+                                                 && appletItem.communicator
+                                                 && appletItem.communicator.positionShortcutsAreSupported
+                                                 && appletItem.communicator.bridge.shortcuts.client.isStealingGlobalPositionShortcuts);
 
-            var mLayout = layouts.mainLayout;
-            for (var i=0; i<mLayout.children.length; ++i){
-                var appletItem = mLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.positionShortcutsAreSupported
-                        && appletItem.communicator.bridge.shortcuts.client.isStealingGlobalPositionShortcuts) {
-                    return appletItem.index;
-                }
-            }
-
-            var eLayout = layouts.endLayout;
-            for (var i=0; i<eLayout.children.length; ++i){
-                var appletItem = eLayout.children[i];
-                if (appletItem
-                        && appletItem.index>=0
-                        && appletItem.communicator
-                        && appletItem.communicator.positionShortcutsAreSupported
-                        && appletItem.communicator.bridge.shortcuts.client.isStealingGlobalPositionShortcuts) {
-                    return appletItem.index;
-                }
-            }
-
-            return -1;
+            return stealer ? stealer.index : -1;
         }
     }
 }
