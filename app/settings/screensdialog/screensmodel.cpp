@@ -77,11 +77,6 @@ int Screens::row(const QString &id)
     return -1;
 }
 
-bool Screens::inDefaultValues() const
-{
-    return c_screens == o_screens;
-}
-
 void Screens::initDefaults()
 {
     for(int i=0; i<c_screens.rowCount(); ++i) {

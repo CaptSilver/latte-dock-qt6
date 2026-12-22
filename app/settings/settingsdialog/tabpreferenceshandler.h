@@ -44,13 +44,13 @@ public:
     TabPreferences(Latte::Settings::Dialog::SettingsDialog *parent);
 
     bool hasChangedData() const override;
-    bool inDefaultValues() const override;
+    bool inDefaultValues() const;
 
     QStringList contextMenuAlwaysActions() const;
     void setContextMenuAlwaysActions(const QStringList &actions);
 
     void reset() override;
-    void resetDefaults() override;
+    void resetDefaults();
     void save() override;
 
 Q_SIGNALS:

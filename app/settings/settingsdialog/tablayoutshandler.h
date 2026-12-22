@@ -53,7 +53,6 @@ public:
     ~TabLayouts();
 
     bool hasChangedData() const override;
-    bool inDefaultValues() const override;
     bool isCurrentTab() const;
 
     bool isViewsDialogVisible() const;
@@ -72,7 +71,6 @@ public Q_SLOTS:
     void showViewsDialog();
 
     void reset() override;
-    void resetDefaults() override;
     void save() override;
 
 Q_SIGNALS:

@@ -75,11 +75,6 @@ bool ScreensHandler::hasChangedData() const
     return m_screensModel->hasChangedData();
 }
 
-bool ScreensHandler::inDefaultValues() const
-{
-    return m_screensModel->inDefaultValues();
-}
-
 void ScreensHandler::deselectAll()
 {
     m_screensModel->deselectAll();
@@ -90,11 +85,6 @@ void ScreensHandler::reset()
     if (m_screensModel->hasChangedData()) {
         m_screensModel->reset();
     }
-}
-
-void ScreensHandler::resetDefaults()
-{
-    reset();
 }
 
 void ScreensHandler::onRemoveNow()

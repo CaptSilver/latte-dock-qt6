@@ -243,7 +243,7 @@ void SettingsModelsTest::screensModel_emptyByDefault()
     QCOMPARE(model.rowCount(), 0);
     QCOMPARE(model.columnCount(QModelIndex()), 1);
     QVERIFY(!model.hasChecked());
-    QVERIFY(model.inDefaultValues());
+    QVERIFY(!model.hasChangedData());
 }
 
 void SettingsModelsTest::screensModel_setDataPopulatesRowsAndData()

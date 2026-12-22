@@ -52,7 +52,6 @@ public:
 
     bool hasChangedData() const;
     bool hasChecked() const;
-    bool inDefaultValues() const;
 
     int rowCount() const;
     int rowCount(const QModelIndex &parent) const override;

@@ -285,11 +285,6 @@ void ExportTemplateHandler::reset()
     }
 }
 
-void ExportTemplateHandler::resetDefaults()
-{
-    reset();
-}
-
 void ExportTemplateHandler::save()
 {
     //do nothing

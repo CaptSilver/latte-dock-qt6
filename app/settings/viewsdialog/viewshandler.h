@@ -55,7 +55,6 @@ public:
     ~ViewsHandler();
 
     bool hasChangedData() const override;
-    bool inDefaultValues() const override;
 
     bool isSelectedLayoutOriginal() const;
 
@@ -68,7 +67,6 @@ public:
 
 public Q_SLOTS:
     void reset() override;
-    void resetDefaults() override;
     void save() override;
 
 Q_SIGNALS:

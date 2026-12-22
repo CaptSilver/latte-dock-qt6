@@ -252,12 +252,6 @@ bool ViewsHandler::hasChangedData() const
     return m_viewsController->hasChangedData();
 }
 
-bool ViewsHandler::inDefaultValues() const
-{
-    //nothing special
-    return true;
-}
-
 bool ViewsHandler::isSelectedLayoutOriginal() const
 {
     return m_dialog->layoutsController()->isSelectedLayoutOriginal();
@@ -266,11 +260,6 @@ bool ViewsHandler::isSelectedLayoutOriginal() const
 void ViewsHandler::reset()
 {
     m_viewsController->reset();
-}
-
-void ViewsHandler::resetDefaults()
-{
-    //do nothing
 }
 
 void ViewsHandler::save()

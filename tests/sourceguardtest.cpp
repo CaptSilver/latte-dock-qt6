@@ -349,6 +349,7 @@ private Q_SLOTS:
     void canvasConfigView_showEvent_staysAboveTheDock();
     void iconItem_appliesEffectsThroughTheStaticApi();
     void tabLayouts_onRawLayoutDropped_reportsAFailedImport();
+    void settingsHandlerBase_declaresNoDefaultsHooks();
     void tabLayouts_importLayout_reportsARejectedFile();
     void settingsDialog_importFullConfiguration_reportsARejectedFile();
     void layoutsController_addLayoutByText_guardsTheTemporaryFile();
@@ -1505,6 +1506,38 @@ void SourceGuardTest::tabLayouts_onRawLayoutDropped_reportsAFailedImport()
              "a failed raw-layout drop must be detected before the success message");
     QVERIFY2(s.contains(QStringLiteral("KMessageWidget::Error")),
              "a failed raw-layout drop must be reported as an error");
+}
+
+void SourceGuardTest::settingsHandlerBase_declaresNoDefaultsHooks()
+{
+    // Only the handlers whose dialog has a Restore Defaults or Reset button own the pair; a page
+    // without defaults should not have to answer for them, so the base must not require them.
+    const QStringList headers = {
+        QStringLiteral("app/settings/generic/generichandler.h"),
+        QStringLiteral("app/settings/detailsdialog/detailshandler.h"),
+        QStringLiteral("app/settings/viewsdialog/viewshandler.h"),
+        QStringLiteral("app/settings/settingsdialog/tablayoutshandler.h"),
+        QStringLiteral("app/settings/screensdialog/screenshandler.h")
+    };
+    for (const QString &rel : headers) {
+        const QString s = stripped(readRepoFile(rel));
+        QVERIFY2(!s.isEmpty(), qPrintable(rel + QStringLiteral(" not found")));
+        QVERIFY2(!s.contains(QStringLiteral("inDefaultValues")), qPrintable(rel + QStringLiteral(" still declares inDefaultValues")));
+        QVERIFY2(!s.contains(QStringLiteral("resetDefaults")), qPrintable(rel + QStringLiteral(" still declares resetDefaults")));
+    }
+
+    // The export dialog's Reset button is wired to reset(); its resetDefaults() had no caller.
+    // inDefaultValues() stays there, so only the other name is checked.
+    const QString exportHeader = stripped(readRepoFile(QStringLiteral("app/settings/exporttemplatedialog/exporttemplatehandler.h")));
+    QVERIFY2(!exportHeader.isEmpty(), "exporttemplatehandler.h not found");
+    QVERIFY2(!exportHeader.contains(QRegularExpression(QStringLiteral("\\bresetDefaults\\b"))),
+             "ExportTemplateHandler still declares resetDefaults");
+
+    // Screens::inDefaultValues() was the negation of hasChangedData() and only fed the removed override.
+    const QString modelHeader = stripped(readRepoFile(QStringLiteral("app/settings/screensdialog/screensmodel.h")));
+    QVERIFY2(!modelHeader.isEmpty(), "screensmodel.h not found");
+    QVERIFY2(!modelHeader.contains(QRegularExpression(QStringLiteral("\\binDefaultValues\\b"))),
+             "Screens model still declares inDefaultValues");
 }
 
 void SourceGuardTest::tabLayouts_importLayout_reportsARejectedFile()

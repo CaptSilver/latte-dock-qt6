@@ -36,9 +36,7 @@ public:
     }
 
     bool hasChangedData() const override { return false; }
-    bool inDefaultValues() const override { return true; }
     void reset() override {}
-    void resetDefaults() override {}
     void save() override {}
 
     using Handler::Generic::addTwinAction;

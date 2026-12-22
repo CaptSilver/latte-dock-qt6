@@ -339,11 +339,6 @@ bool TabLayouts::hasChangedData() const
     return m_layoutsController->hasChangedData();
 }
 
-bool TabLayouts::inDefaultValues() const
-{
-    return true;
-}
-
 bool TabLayouts::isViewsDialogVisible() const
 {
     return m_isViewsDialogVisible;
@@ -358,11 +353,6 @@ void TabLayouts::reset()
     } else {
         m_ui->singleToolBtn->setChecked(true);
     }
-}
-
-void TabLayouts::resetDefaults()
-{
-    //do nothing because there are no defaults
 }
 
 void TabLayouts::save()

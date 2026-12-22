@@ -57,13 +57,12 @@ public:
     ~ExportTemplateHandler();
 
     bool hasChangedData() const override;
-    bool inDefaultValues() const override;
+    bool inDefaultValues() const;
 
     Latte::Data::AppletsTable currentData() const;
 
 public Q_SLOTS:
     void reset() override;
-    void resetDefaults() override;
     void save() override;
 
 Q_SIGNALS:

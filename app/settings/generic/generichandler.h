@@ -45,7 +45,6 @@ public:
     Generic(Dialog::GenericDialog *parentDialog, QObject *parent);
 
     virtual bool hasChangedData() const = 0;
-    virtual bool inDefaultValues() const = 0;
 
     //! Builds an action without a twin button. Same parameter order as addTwinAction.
     //! Pass a null menu for an action that lives in no menu.
@@ -60,7 +59,6 @@ public:
 
 public Q_SLOTS:
     virtual void reset() = 0;
-    virtual void resetDefaults() = 0;
     virtual void save() = 0;
 
 Q_SIGNALS:

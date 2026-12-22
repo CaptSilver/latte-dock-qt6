@@ -41,14 +41,12 @@ public:
     ~ScreensHandler();
 
     bool hasChangedData() const override;
-    bool inDefaultValues() const override;
 
     Latte::Data::ScreensTable currentData() const;
 
 public Q_SLOTS:
     void deselectAll();
     void reset() override;
-    void resetDefaults() override;
     void save() override;
 
 private:

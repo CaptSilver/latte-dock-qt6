@@ -216,22 +216,10 @@ bool DetailsHandler::hasChangedData() const
     return o_data != c_data;
 }
 
-bool DetailsHandler::inDefaultValues() const
-{
-    //nothing special
-    return true;
-}
-
-
 void DetailsHandler::reset()
 {
     c_data = o_data;
     Q_EMIT currentLayoutChanged();
-}
-
-void DetailsHandler::resetDefaults()
-{
-    //do nothing
 }
 
 void DetailsHandler::save()

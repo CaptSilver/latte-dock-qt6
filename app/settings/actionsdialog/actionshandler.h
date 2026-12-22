@@ -44,13 +44,13 @@ public:
     ~ActionsHandler();
 
     bool hasChangedData() const override;
-    bool inDefaultValues() const override;
+    bool inDefaultValues() const;
 
     QStringList currentAlwaysData() const;
 
 public Q_SLOTS:
     void reset() override;
-    void resetDefaults() override;
+    void resetDefaults();
     void save() override;
     void updateButtonEnablement();
 
