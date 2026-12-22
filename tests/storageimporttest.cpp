@@ -9,11 +9,13 @@
 // containments are created first, take whatever ids the corona hands out, and every id the
 // file mentions (the containment an applet points at, the applets themselves) is rewritten to
 // match. These tests import a file into a headless Latte::Corona and read the result back out
-// of the corona's own configuration.
+// of the corona's own configuration. They also cover writing an attached layout's live
+// containments back to its file.
 
 #include "../app/lattecorona.h"
 #include "../app/layout/centrallayout.h"
 #include "../app/data/viewdata.h"
+#include "../app/layouts/manager.h"
 #include "../app/layouts/storage.h"
 #include "../app/screenpool.h"
 #include "coronafixture.h"
@@ -24,6 +26,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <KConfig>
 #include <KConfigGroup>
 #include <KSharedConfig>
 
@@ -51,6 +54,11 @@ private Q_SLOTS:
     void templateWithTwoLatteContainmentsReturnsInvalidView();
     void templateWhoseLattePluginIsMissingReturnsInvalidView();
 
+    void layoutReportsTheContainmentsAssignedToIt();
+    void syncWritesTheLayoutsContainmentsIntoItsFile();
+    void syncCanClearTheLayoutIdOfTheLiveContainments();
+    void syncLeavesTheFileAloneWithoutACorona();
+
 private:
     //! Latte containment 1 holding an applet that points at subcontainment 99, the
     //! subcontainment, and a desktop containment that must not be imported.
@@ -61,6 +69,13 @@ private:
 
     //! Imports the file as a new view of the layout.
     Latte::Data::View newViewFromFile(CentralLayout &layout, const QString &templateFile);
+
+    //! Imports a view into the corona and hands its two containments to the layout, the way a view
+    //! that moves between layouts is handed over. Empty when the import or a lookup fails.
+    QList<Plasma::Containment *> assignImportedView(CentralLayout &layout, const QString &templateName);
+
+    //! Ids of the groups under Containments, read from disk rather than from a cached config.
+    static QSet<QString> containmentGroupsOnDisk(const QString &path);
 
     Plasma::Containment *containmentById(uint id) const;
     KConfigGroup coronaContainment(uint id) const;
@@ -146,6 +161,30 @@ Latte::Data::View StorageImportTest::newViewFromFile(CentralLayout &layout, cons
     next.screen = 12;
     next.setState(Data::View::OriginFromViewTemplate, templateFile);
     return Storage::self()->newView(&layout, next);
+}
+
+QList<Plasma::Containment *> StorageImportTest::assignImportedView(CentralLayout &layout, const QString &templateName)
+{
+    const Data::View view = newView(layout, templateName);
+    if (!view.isValid()) {
+        return {};
+    }
+
+    Plasma::Containment *latte = containmentById(view.id.toUInt());
+    Plasma::Containment *sub = latte ? containmentById(subcontainmentIdOf(latte)) : nullptr;
+    if (!latte || !sub || latte == sub) {
+        return {};
+    }
+
+    layout.assignToLayout(nullptr, {latte, sub});
+    return {latte, sub};
+}
+
+QSet<QString> StorageImportTest::containmentGroupsOnDisk(const QString &path)
+{
+    const KConfig file(path, KConfig::SimpleConfig);
+    const QStringList ids = KConfigGroup(&file, QStringLiteral("Containments")).groupList();
+    return QSet<QString>(ids.begin(), ids.end());
 }
 
 void StorageImportTest::importedViewCarriesTheCoronasIds()
@@ -410,6 +449,109 @@ void StorageImportTest::templateWhoseLattePluginIsMissingReturnsInvalidView()
 
     //! the search path is back and no failed lookup stayed cached
     QVERIFY(newView(layout, QStringLiteral("after-missing.latte")).isValid());
+}
+
+void StorageImportTest::layoutReportsTheContainmentsAssignedToIt()
+{
+    m_corona->layoutsManager()->setMemoryUsage(MemoryUsage::SingleLayout);
+    QCOMPARE(m_corona->layoutsManager()->memoryUsage(), MemoryUsage::SingleLayout);
+
+    CentralLayout layout(nullptr, writeLayout(QStringLiteral("assigned.latte")), QStringLiteral("assigned"));
+    layout.setCorona(m_corona);
+    QVERIFY(layout.containments().isEmpty());
+
+    const QList<Plasma::Containment *> assigned = assignImportedView(layout, QStringLiteral("assigned-template.latte"));
+    QCOMPARE(assigned.size(), 2);
+
+    QCOMPARE(layout.containments().size(), assigned.size());
+    for (int i = 0; i < assigned.size(); ++i) {
+        QCOMPARE(layout.containments().at(i), assigned.at(i));
+        QVERIFY(layout.contains(assigned.at(i)));
+        QCOMPARE(coronaContainment(assigned.at(i)->id()).readEntry(QStringLiteral("layoutId"), QString()), QStringLiteral("assigned"));
+    }
+}
+
+void StorageImportTest::syncWritesTheLayoutsContainmentsIntoItsFile()
+{
+    m_corona->layoutsManager()->setMemoryUsage(MemoryUsage::SingleLayout);
+    QCOMPARE(m_corona->layoutsManager()->memoryUsage(), MemoryUsage::SingleLayout);
+
+    const QString path = writeLayout(QStringLiteral("sync.latte"));
+    {
+        //! through the shared config the layout will hold, so the sync deletes a group it knows
+        KSharedConfigPtr ptr = KSharedConfig::openConfig(path);
+        KConfigGroup stale = KConfigGroup(ptr, QStringLiteral("Containments")).group(QStringLiteral("987654"));
+        stale.writeEntry(QStringLiteral("plugin"), QStringLiteral("org.example.stale"));
+        ptr->sync();
+    }
+    QVERIFY2(containmentGroupsOnDisk(path).contains(QStringLiteral("987654")), "the file must hold the stale group before the sync");
+
+    CentralLayout layout(nullptr, path, QStringLiteral("sync-written"));
+    layout.setCorona(m_corona);
+
+    const QList<Plasma::Containment *> assigned = assignImportedView(layout, QStringLiteral("sync-template.latte"));
+    QCOMPARE(assigned.size(), 2);
+
+    Storage::self()->syncToLayoutFile(&layout, false);
+
+    QSet<QString> expected;
+    for (Plasma::Containment *containment : assigned) {
+        expected << QString::number(containment->id());
+    }
+    QVERIFY2(containmentGroupsOnDisk(path) == expected, "the file's own groups are replaced by exactly the layout's containments");
+
+    const KConfig file(path, KConfig::SimpleConfig);
+    const KConfigGroup written(&file, QStringLiteral("Containments"));
+    Plasma::Containment *latte = assigned.at(0);
+    const KConfigGroup latteGroup = written.group(QString::number(latte->id()));
+    QCOMPARE(latteGroup.readEntry(QStringLiteral("plugin"), QString()), QStringLiteral("org.kde.latte.containment"));
+    QCOMPARE(latteGroup.readEntry(QStringLiteral("name"), QString()), QStringLiteral("Imported Dock"));
+    QVERIFY(!coronaContainment(latte->id()).group(QStringLiteral("Applets")).groupList().isEmpty());
+    QCOMPARE(latteGroup.group(QStringLiteral("Applets")).groupList(), coronaContainment(latte->id()).group(QStringLiteral("Applets")).groupList());
+
+    for (Plasma::Containment *containment : assigned) {
+        const KConfigGroup group = written.group(QString::number(containment->id()));
+        QVERIFY(group.hasKey(QStringLiteral("layoutId")));
+        QVERIFY(group.readEntry(QStringLiteral("layoutId"), QString()).isEmpty());
+        //! the live configuration keeps its owner when the layout id is not being removed
+        QCOMPARE(coronaContainment(containment->id()).readEntry(QStringLiteral("layoutId"), QString()), QStringLiteral("sync-written"));
+    }
+}
+
+void StorageImportTest::syncCanClearTheLayoutIdOfTheLiveContainments()
+{
+    m_corona->layoutsManager()->setMemoryUsage(MemoryUsage::SingleLayout);
+    QCOMPARE(m_corona->layoutsManager()->memoryUsage(), MemoryUsage::SingleLayout);
+
+    const QString path = writeLayout(QStringLiteral("syncclear.latte"));
+    CentralLayout layout(nullptr, path, QStringLiteral("sync-cleared"));
+    layout.setCorona(m_corona);
+
+    const QList<Plasma::Containment *> assigned = assignImportedView(layout, QStringLiteral("syncclear-template.latte"));
+    QCOMPARE(assigned.size(), 2);
+    for (Plasma::Containment *containment : assigned) {
+        QCOMPARE(coronaContainment(containment->id()).readEntry(QStringLiteral("layoutId"), QString()), QStringLiteral("sync-cleared"));
+    }
+
+    Storage::self()->syncToLayoutFile(&layout, true);
+
+    QSet<QString> expected;
+    for (Plasma::Containment *containment : assigned) {
+        expected << QString::number(containment->id());
+        QVERIFY(coronaContainment(containment->id()).readEntry(QStringLiteral("layoutId"), QString()).isEmpty());
+    }
+    QVERIFY(containmentGroupsOnDisk(path) == expected);
+}
+
+void StorageImportTest::syncLeavesTheFileAloneWithoutACorona()
+{
+    const QString path = writeLayout(QStringLiteral("syncdetached.latte"));
+    CentralLayout layout(nullptr, path, QStringLiteral("sync-detached"));
+
+    Storage::self()->syncToLayoutFile(&layout, false);
+
+    const QSet<QString> original{QStringLiteral("1"), QStringLiteral("5"), QStringLiteral("99")};
+    QVERIFY(containmentGroupsOnDisk(path) == original);
 }
 
 QTEST_MAIN(StorageImportTest)

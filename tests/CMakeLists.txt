@@ -1041,7 +1041,8 @@ set_tests_properties(genericlayoutaddviewtest PROPERTIES
 
 # Storage::importLayoutFile creates containments in a real corona, so the prebuilt-objects
 # trick links storage.cpp.o (minus main.cpp) and drives it through a headless Corona with
-# the staged shell package, which supplies the Latte containment plugin.
+# the staged shell package, which supplies the Latte containment plugin. It also covers
+# writing an attached layout's containments back to its file.
 ecm_add_test(storageimporttest.cpp
     TEST_NAME storageimporttest
     LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::Network
