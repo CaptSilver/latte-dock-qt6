@@ -40,7 +40,9 @@ const QString LatteContainmentPlugin = QStringLiteral("org.kde.latte.containment
 class RecordingFactory : public Layout::IViewFactory
 {
 public:
-    enum Answer { NoView, MakesView, MakesAndRegistersView };
+    enum Answer { NoView,
+                  MakesView,
+                  MakesAndRegistersView };
 
     ~RecordingFactory() override { deleteViews(); }
 

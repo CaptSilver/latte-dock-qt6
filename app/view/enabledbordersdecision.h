@@ -26,7 +26,8 @@ namespace EnabledBordersDecision {
 
 // Everything the border decision reads off the live View. Populated by
 // Effects::updateEnabledBorders() before calling into the pure layer.
-struct Inputs {
+struct Inputs
+{
     Plasma::Types::Location location{Plasma::Types::BottomEdge};
     Latte::Types::Alignment alignment{Latte::Types::Center};
     bool screenEdgeMarginEnabled{false};
@@ -37,7 +38,8 @@ struct Inputs {
     float offset{0.0f};
 };
 
-struct Corners {
+struct Corners
+{
     bool topLeft{false};
     bool topRight{false};
     bool bottomLeft{false};

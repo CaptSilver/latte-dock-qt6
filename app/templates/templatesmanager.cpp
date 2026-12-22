@@ -150,9 +150,7 @@ Data::LayoutsTable Manager::layoutTemplates()
     templates << m_layoutTemplates[id];
 
     for (int i=0; i<m_layoutTemplates.rowCount(); ++i) {
-        if ( m_layoutTemplates[i].name != QLatin1String(DEFAULTLAYOUTTEMPLATENAME)
-             && m_layoutTemplates[i].name != QLatin1String(EMPTYLAYOUTTEMPLATENAME)
-             && m_layoutTemplates[i].name != QLatin1String(Layout::MULTIPLELAYOUTSHIDDENNAME)) {
+        if (m_layoutTemplates[i].name != QLatin1String(DEFAULTLAYOUTTEMPLATENAME) && m_layoutTemplates[i].name != QLatin1String(EMPTYLAYOUTTEMPLATENAME) && m_layoutTemplates[i].name != QLatin1String(Layout::MULTIPLELAYOUTSHIDDENNAME)) {
             templates << m_layoutTemplates[i];
         }
     }

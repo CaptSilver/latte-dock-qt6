@@ -905,16 +905,16 @@ CentralLayout *Synchronizer::activateLayout(const QString &layoutName, bool impo
     //! Step3: layout connects to corona signals and slots
     //! Step4: layout is added in manager and is accessible for others to find
     //! Step5: layout is attaching its initial containmens and is now considered ACTIVE
-    newLayout->setCorona(m_manager->corona()); //step1
+    newLayout->setCorona(m_manager->corona());                //step1
     if (importContainments && !newLayout->importToCorona()) { //step2
         //! Activating it anyway would sync an empty layout over its file later on.
         qWarning() << "not activating layout" << layoutName << "because its containments could not be imported";
         delete newLayout;
         return nullptr;
     }
-    newLayout->initCorona();                   //step3
-    addLayout(newLayout);                      //step4
-    newLayout->initContainments();             //step5
+    newLayout->initCorona();       //step3
+    addLayout(newLayout);          //step4
+    newLayout->initContainments(); //step5
 
     return newLayout;
 }

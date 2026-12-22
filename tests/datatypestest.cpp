@@ -838,8 +838,7 @@ void DataTypesTest::uniqueIdInfo_everyFieldCounts()
     QFETCH(int, field);
 
     const UniqueIdInfo pristine;
-    QVERIFY(pristine.newId.isEmpty() && pristine.newName.isEmpty()
-            && pristine.oldId.isEmpty() && pristine.oldName.isEmpty());
+    QVERIFY(pristine.newId.isEmpty() && pristine.newName.isEmpty() && pristine.oldId.isEmpty() && pristine.oldName.isEmpty());
     QVERIFY(pristine == UniqueIdInfo());
 
     UniqueIdInfo changed;

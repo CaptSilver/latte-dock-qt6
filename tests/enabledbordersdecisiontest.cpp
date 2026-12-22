@@ -22,7 +22,10 @@ constexpr int L = KSvg::FrameSvg::LeftBorder;
 constexpr int R = KSvg::FrameSvg::RightBorder;
 constexpr int All = T | B | L | R;
 
-QRegion square() { return QRegion(QRect(0, 0, 4, 4)); }
+QRegion square()
+{
+    return QRegion(QRect(0, 0, 4, 4));
+}
 }
 
 class EnabledBordersDecisionTest : public QObject

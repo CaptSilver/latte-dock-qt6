@@ -22,7 +22,7 @@ DetailsDialog::DetailsDialog(SettingsDialog *parent, Controller::Layouts *contro
       m_parentDlg(parent),
       m_ui(std::make_unique<Ui::DetailsDialog>()),
       m_layoutsController(controller),
-      m_storage(KConfigGroup(KSharedConfig::openConfig(),QStringLiteral("LatteSettingsDialog")).group(QStringLiteral("DetailsDialog")))
+      m_storage(KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("LatteSettingsDialog")).group(QStringLiteral("DetailsDialog")))
 {
     setAttribute(Qt::WA_DeleteOnClose, true);
     loadConfig();

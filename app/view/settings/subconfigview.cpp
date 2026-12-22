@@ -264,7 +264,7 @@ void SubConfigView::applyDialogBackgroundEffects()
 
     QRegion mask = m_background->mask();
 
-    QRegion fixedMask = mask.isNull() ? QRegion(QRect(0,0,width(),height())) : mask;
+    QRegion fixedMask = mask.isNull() ? QRegion(QRect(0, 0, width(), height())) : mask;
 
     if (!fixedMask.isEmpty()) {
         setMask(fixedMask);

@@ -861,7 +861,6 @@ QString Importer::existingLayoutFilePath(const QString &layoutName)
     return QFile::exists(path) ? path : QString();
 }
 
-
 QString Importer::layoutUserDir()
 {
     return Latte::configPath() + QStringLiteral("/latte");

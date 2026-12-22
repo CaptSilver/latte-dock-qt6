@@ -374,7 +374,8 @@ QList<int> LayoutManager::plannedAppletOrder(const QList<int> &recordedOrder, co
 QQuickItem *LayoutManager::createAppletItem(QQuickItem *appletGraphic)
 {
     QVariant appletItemVariant;
-    QVariant appletVariant; appletVariant.setValue(appletGraphic);
+    QVariant appletVariant;
+    appletVariant.setValue(appletGraphic);
     m_createAppletItemMethod.invoke(m_rootItem, Q_RETURN_ARG(QVariant, appletItemVariant), Q_ARG(QVariant, appletVariant));
     return appletItemVariant.value<QQuickItem *>();
 }
@@ -1373,9 +1374,9 @@ void LayoutManager::addJustifySplittersInMainLayout()
     if (splitterItem) {
         splitterItem->setParentItem(m_mainLayout);
 
-        if (size>0 && splitterIndex>=0) {
+        if (size > 0 && splitterIndex >= 0) {
             bool atend = (splitterIndex >= size);
-            int validindex = (atend ? size-1 : splitterIndex) + 1; //we need to take into account first parabolic spacer
+            int validindex = (atend ? size - 1 : splitterIndex) + 1; //we need to take into account first parabolic spacer
             QQuickItem *currentitem = m_mainLayout->childItems()[validindex];
 
             if (atend) {
@@ -1383,7 +1384,7 @@ void LayoutManager::addJustifySplittersInMainLayout()
             } else {
                 splitterItem->stackBefore(currentitem);
             }
-        } else if (size>0) {
+        } else if (size > 0) {
             //! add in first position
             QQuickItem *currentitem = m_mainLayout->childItems()[0];
             splitterItem->stackBefore(currentitem);
@@ -1398,9 +1399,9 @@ void LayoutManager::addJustifySplittersInMainLayout()
     if (splitterItem2) {
         splitterItem2->setParentItem(m_mainLayout);
 
-        if (size2>0 && splitterIndex2>=0) {
+        if (size2 > 0 && splitterIndex2 >= 0) {
             bool atend = (splitterIndex2 >= size2);
-            int validindex2 = (atend ? size2-1 : splitterIndex2) + 1; //we need to take into account first parabolic spacer
+            int validindex2 = (atend ? size2 - 1 : splitterIndex2) + 1; //we need to take into account first parabolic spacer
             QQuickItem *currentitem2 = m_mainLayout->childItems()[validindex2];
 
             if (atend) {
@@ -1408,9 +1409,9 @@ void LayoutManager::addJustifySplittersInMainLayout()
             } else {
                 splitterItem2->stackBefore(currentitem2);
             }
-        } else if (size2>1){
+        } else if (size2 > 1) {
             //! add in last position
-            QQuickItem *currentitem2 = m_mainLayout->childItems()[size2-1+1]; //we need to take into account first parabolic spacer
+            QQuickItem *currentitem2 = m_mainLayout->childItems()[size2 - 1 + 1]; //we need to take into account first parabolic spacer
             splitterItem2->stackAfter(currentitem2);
         }
     }

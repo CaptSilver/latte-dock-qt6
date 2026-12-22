@@ -1657,8 +1657,7 @@ void SourceGuardTest::settingsHandlerBase_declaresNoDefaultsHooks()
         QStringLiteral("app/settings/detailsdialog/detailshandler.h"),
         QStringLiteral("app/settings/viewsdialog/viewshandler.h"),
         QStringLiteral("app/settings/settingsdialog/tablayoutshandler.h"),
-        QStringLiteral("app/settings/screensdialog/screenshandler.h")
-    };
+        QStringLiteral("app/settings/screensdialog/screenshandler.h")};
     for (const QString &rel : headers) {
         const QString s = stripped(readRepoFile(rel));
         QVERIFY2(!s.isEmpty(), qPrintable(rel + QStringLiteral(" not found")));
@@ -1792,7 +1791,8 @@ void SourceGuardTest::tabLayouts_addedLayouts_areCheckedBeforeTheSuccessMessage(
     const QString file = readRepoFile(QStringLiteral("app/settings/settingsdialog/tablayoutshandler.cpp"));
     // addLayoutForFile() returns a default-constructed layout when the copy fails; every caller has
     // to look at the variable it stored that in before announcing success.
-    const struct {
+    const struct
+    {
         QString signature;
         QString check;
     } sites[] = {
@@ -2204,11 +2204,13 @@ void SourceGuardTest::abilityLayoutWalksShareOneScript()
         const int expectedLengths = keepsVisibleIndexPair ? 1 : 0;
         if (live.count(QStringLiteral("startLayout")) != expectedStarts) {
             problems << rel + QStringLiteral(": reads startLayout %1 times, expected %2")
-                                  .arg(live.count(QStringLiteral("startLayout"))).arg(expectedStarts);
+                                  .arg(live.count(QStringLiteral("startLayout")))
+                                  .arg(expectedStarts);
         }
         if (live.count(QStringLiteral("children.length")) != expectedLengths) {
             problems << rel + QStringLiteral(": has %1 children.length loops, expected %2")
-                                  .arg(live.count(QStringLiteral("children.length"))).arg(expectedLengths);
+                                  .arg(live.count(QStringLiteral("children.length")))
+                                  .arg(expectedLengths);
         }
     }
 
@@ -4466,8 +4468,7 @@ void SourceGuardTest::buildPortability_widgetsAddonsIsFoundAndLinkedWhereItIsUse
 void SourceGuardTest::appLinkingTests_takeAppObjectsFromTheObjectLibrary()
 {
     static const QRegularExpression glob(QStringLiteral("^[ \\t]*file\\([ \\t]*GLOB"),
-                                         QRegularExpression::MultilineOption
-                                             | QRegularExpression::CaseInsensitiveOption);
+                                         QRegularExpression::MultilineOption | QRegularExpression::CaseInsensitiveOption);
     const QStringList files{QStringLiteral("CMakeLists.txt"), QStringLiteral("app/CMakeLists.txt"),
                             QStringLiteral("tests/CMakeLists.txt")};
     QString app;
@@ -4937,7 +4938,8 @@ void SourceGuardTest::coprRecipe_chrootDenylist_sparesDistrosTheSpecBuilds()
     QVERIFY2(readme.contains(QStringLiteral("copr-cli add-package-scm")),
              "the package-creation recipe is no longer in rpm/README.md; this guard must follow it to wherever it went");
 
-    struct Row {
+    struct Row
+    {
         QString macro;
         QString prefix;
     };
@@ -4988,7 +4990,8 @@ void SourceGuardTest::configWindows_shareTheirHideBordersAndBlurCode()
     QVERIFY2(!secondary.contains(QStringLiteral("::hideConfigWindow()")), "secondaryconfigview.cpp defines its own hideConfigWindow");
     QVERIFY2(!canvas.contains(QStringLiteral("::hideConfigWindow()")), "canvasconfigview.cpp defines its own hideConfigWindow");
 
-    struct Borders {
+    struct Borders
+    {
         const char *name;
         const QString *src;
         const char *sig;
@@ -5003,7 +5006,8 @@ void SourceGuardTest::configWindows_shareTheirHideBordersAndBlurCode()
         QVERIFY2(!body.contains(QStringLiteral("dialogShadows()")), qPrintable(QStringLiteral("%1 updateEnabledBorders still repeats the shadow tail").arg(QString::fromUtf8(b.name))));
     }
 
-    struct Effects {
+    struct Effects
+    {
         const char *name;
         const QString *src;
         const char *sig;

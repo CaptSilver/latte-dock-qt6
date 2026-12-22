@@ -14,7 +14,8 @@ namespace PlasmaExtended {
 
 // The four regions cut out of a view's blur/contrast area for a custom background
 // radius. Each one is placed inside the bounding box of topLeft by Effects::customMask.
-struct CornerRegions {
+struct CornerRegions
+{
     QRegion topLeft;
     QRegion topRight;
     QRegion bottomLeft;

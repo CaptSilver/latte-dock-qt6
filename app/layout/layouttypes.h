@@ -13,8 +13,7 @@ namespace Latte {
 namespace Layout {
 Q_NAMESPACE
 
-enum BackgroundStyle
-{
+enum BackgroundStyle {
     ColorBackgroundStyle = 0,
     PatternBackgroundStyle
 };

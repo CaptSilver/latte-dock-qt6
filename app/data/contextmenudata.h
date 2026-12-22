@@ -43,8 +43,7 @@ inline const QString ENTRYSEPARATOR = QStringLiteral("**");
 //! PAYLOADFIELDSCOUNT and assigns each field by these names, and the reader looks
 //! fields up by them, so adding or moving a field is one edit here. Unscoped so the
 //! values convert straight to the index QStringList takes.
-enum PayloadField
-{
+enum PayloadField {
     MEMORYUSAGEFIELD = 0,
     ACTIVELAYOUTSFIELD,
     CURRENTLAYOUTSFIELD,
@@ -128,7 +127,6 @@ inline const QStringList ACTIONSALWAYSHIDDEN = {QLatin1String(PRINTACTION)};
 
 inline const QStringList ACTIONSSPECIAL = {QLatin1String(SECTIONACTION),
                                            QLatin1String(EDITVIEWACTION)};
-
 }
 }
 }

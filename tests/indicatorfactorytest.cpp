@@ -68,8 +68,7 @@ private:
             return QString();
         }
         tool.close();
-        if (!tool.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner)
-            || !QFileInfo(tool.fileName()).isExecutable()) {
+        if (!tool.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner) || !QFileInfo(tool.fileName()).isExecutable()) {
             return QString();
         }
         return argsFile;

@@ -1665,9 +1665,7 @@ static bool seedMultiarchStage(const QString &stage)
 {
     const QString shell = stage + QStringLiteral("/usr/share/plasma/shells/org.kde.latte.shell");
     const QString module = stage + QLatin1Char('/') + s_multiarchQmlRel + QStringLiteral("/org/kde/latte/components");
-    return QDir().mkpath(shell) && QDir().mkpath(module)
-        && !writeExecutable(shell, QStringLiteral("Kept.qml"), QStringLiteral("import QtQuick\n")).isEmpty()
-        && !writeExecutable(module, QStringLiteral("Probe.qml"), QStringLiteral("import QtQuick\n")).isEmpty();
+    return QDir().mkpath(shell) && QDir().mkpath(module) && !writeExecutable(shell, QStringLiteral("Kept.qml"), QStringLiteral("import QtQuick\n")).isEmpty() && !writeExecutable(module, QStringLiteral("Probe.qml"), QStringLiteral("import QtQuick\n")).isEmpty();
 }
 
 //! Runs `script` with STAGE and a recording QMLTESTRUNNER. `recorder` is the runner's body; it
@@ -1759,10 +1757,12 @@ static HarnessRun runHarnessToTheLauncher(const QString &tmp, const QString &scr
         return run;
     }
     const bool wrote = !writeExecutable(bin, QStringLiteral("cmake"),
-                                        QStringLiteral("#!/bin/bash\nmkdir -p \"$DESTDIR/%1/org/kde/latte\"\nexit 0\n").arg(s_multiarchQmlRel)).isEmpty()
-        && !writeExecutable(bin, QStringLiteral("dbus-run-session"),
-                            QStringLiteral("#!/bin/bash\ncp \"${@: -1}\" \"$FAKE_OUT/session.sh\"\ntouch \"$FAKE_OUT/bus-ran\"\nexit 0\n")).isEmpty()
-        && !writeExecutable(bin, QStringLiteral("kwin_wayland"), QStringLiteral("#!/bin/bash\ntouch \"$FAKE_OUT/kwin-ran\"\nexit 1\n")).isEmpty();
+                                        QStringLiteral("#!/bin/bash\nmkdir -p \"$DESTDIR/%1/org/kde/latte\"\nexit 0\n").arg(s_multiarchQmlRel))
+                            .isEmpty() &&
+                       !writeExecutable(bin, QStringLiteral("dbus-run-session"),
+                                        QStringLiteral("#!/bin/bash\ncp \"${@: -1}\" \"$FAKE_OUT/session.sh\"\ntouch \"$FAKE_OUT/bus-ran\"\nexit 0\n"))
+                            .isEmpty() &&
+                       !writeExecutable(bin, QStringLiteral("kwin_wayland"), QStringLiteral("#!/bin/bash\ntouch \"$FAKE_OUT/kwin-ran\"\nexit 1\n")).isEmpty();
     if (!wrote) {
         run.out = QStringLiteral("could not write the fake tools");
         return run;

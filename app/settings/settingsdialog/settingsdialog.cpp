@@ -46,7 +46,7 @@ SettingsDialog::SettingsDialog(QWidget *parent, Latte::Corona *corona)
     : GenericDialog(parent),
       m_ui(std::make_unique<Ui::SettingsDialog>()),
       m_corona(corona),
-      m_storage(KConfigGroup(KSharedConfig::openConfig(),QStringLiteral("LatteSettingsDialog")))
+      m_storage(KConfigGroup(KSharedConfig::openConfig(), QStringLiteral("LatteSettingsDialog")))
 {
     setAttribute(Qt::WA_DeleteOnClose, true);
     setAcceptDrops(true);

@@ -226,7 +226,6 @@ void Storage::unlock(const Layout::GenericLayout *layout)
     }
 }
 
-
 bool Storage::importToCorona(const Layout::GenericLayout *layout)
 {
     if (!layout->corona()) {

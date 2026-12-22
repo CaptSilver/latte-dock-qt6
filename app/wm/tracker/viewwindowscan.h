@@ -15,16 +15,18 @@ namespace WindowSystem {
 namespace Tracker {
 
 //! What the tracker knows about one tracked window relative to one view
-struct ViewWindowFacts {
+struct ViewWindowFacts
+{
     WindowId wid;
-    bool active{false};                //! raw WindowInfoWrap::isActive(), valid or not
+    bool active{false}; //! raw WindowInfoWrap::isActive(), valid or not
     bool activeInViewScreen{false};
     bool maximizedInViewScreen{false};
     bool touchingView{false};
     bool touchingViewEdge{false};
 };
 
-struct ViewWindowScan {
+struct ViewWindowScan
+{
     bool activeInScreen{false};
     bool activeTouch{false};
     bool activeEdgeTouch{false};
@@ -40,7 +42,8 @@ struct ViewWindowScan {
     WindowId activeTouchEdgeWinId;
 };
 
-struct ViewWindowHints {
+struct ViewWindowHints
+{
     bool existsWindowActive{false};
     bool activeWindowTouching{false};
     bool activeWindowTouchingEdge{false};
@@ -65,8 +68,7 @@ inline ViewWindowScan scanWindowsForView(const QList<ViewWindowFacts> &windows)
         }
 
         //! active maximized windows have higher priority than the rest maximized windows
-        if ((w.active && w.maximizedInViewScreen)
-                || (!scan.maximizedInScreen && w.maximizedInViewScreen)) {
+        if ((w.active && w.maximizedInViewScreen) || (!scan.maximizedInScreen && w.maximizedInViewScreen)) {
             scan.maximizedInScreen = true;
             scan.maxWinId = w.wid;
         }
@@ -102,8 +104,7 @@ inline ViewWindowHints hintsFor(const ViewWindowScan &scan, bool activeGroupTouc
     hints.existsWindowActive = scan.activeInScreen;
     hints.activeWindowTouching = scan.activeTouch || activeGroupTouching;
     hints.activeWindowTouchingEdge = scan.activeEdgeTouch;
-    hints.activeWindowMaximized = !scan.maxWinId.toString().isEmpty()
-            && (scan.maxWinId == scan.activeTouchWinId || scan.maxWinId == scan.activeTouchEdgeWinId);
+    hints.activeWindowMaximized = !scan.maxWinId.toString().isEmpty() && (scan.maxWinId == scan.activeTouchWinId || scan.maxWinId == scan.activeTouchEdgeWinId);
     hints.existsWindowMaximized = scan.maximizedInScreen;
     hints.existsWindowTouching = scan.touch || scan.activeTouch || activeGroupTouching;
     hints.existsWindowTouchingEdge = scan.activeEdgeTouch || scan.edgeTouch;

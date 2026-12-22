@@ -441,7 +441,8 @@ void LayoutManagerTest::justifySplitterIdConstant()
 //! answers "configuration", so the applet list is empty and nothing touches Plasma or the real
 //! config home. A bare root has neither createAppletItem nor createJustifySplitter, so every
 //! item the manager asks it for comes back null.
-struct ConfiguredManager {
+struct ConfiguredManager
+{
     QTemporaryDir dir;
     KSharedConfig::Ptr config;
     int alignment{0};
@@ -465,9 +466,7 @@ struct ConfiguredManager {
     }
 
     explicit ConfiguredManager(int alignmentValue)
-        : config(openConfig(dir))
-        , alignment(alignmentValue)
-        , skeleton(config)
+        : config(openConfig(dir)), alignment(alignmentValue), skeleton(config)
     {
         skeleton.addItemInt(QStringLiteral("alignment"), alignment, alignmentValue);
         skeleton.addItemInt(QStringLiteral("splitterPosition"), splitterPosition, -1);
@@ -527,14 +526,15 @@ void LayoutManagerTest::restore_justifyParksSplittersInStartAndEndLayouts()
     QQmlEngine engine;
     QQmlComponent component(&engine);
     component.setData(QByteArrayLiteral(
-        "import QtQuick\n"
-        "Item {\n"
-        "    id: root\n"
-        "    function createAppletItem(applet) { return null }\n"
-        "    function createJustifySplitter() {\n"
-        "        return Qt.createQmlObject('import QtQuick; Item { property bool isInternalViewSplitter: true }', root)\n"
-        "    }\n"
-        "}\n"), QUrl());
+                          "import QtQuick\n"
+                          "Item {\n"
+                          "    id: root\n"
+                          "    function createAppletItem(applet) { return null }\n"
+                          "    function createJustifySplitter() {\n"
+                          "        return Qt.createQmlObject('import QtQuick; Item { property bool isInternalViewSplitter: true }', root)\n"
+                          "    }\n"
+                          "}\n"),
+                      QUrl());
     QVERIFY2(component.isReady(), qPrintable(component.errorString()));
     std::unique_ptr<QObject> created(component.create());
     QVERIFY(created);

@@ -252,11 +252,26 @@ void ViewWindowScanTest::touchingSchemeWindow_priority()
 
     //! the arm under test plus every lower-priority one, each with its own id
     ViewWindowScan s;
-    if (arm <= 0) { s.activeTouch = true; s.activeTouchWinId = id(QStringLiteral("at")); }
-    if (arm <= 1) { s.activeEdgeTouch = true; s.activeTouchEdgeWinId = id(QStringLiteral("aet")); }
-    if (arm <= 2) { s.maximizedInScreen = true; s.maxWinId = id(QStringLiteral("max")); }
-    if (arm <= 3) { s.touch = true; s.touchWinId = id(QStringLiteral("t")); }
-    if (arm <= 4) { s.edgeTouch = true; s.touchEdgeWinId = id(QStringLiteral("et")); }
+    if (arm <= 0) {
+        s.activeTouch = true;
+        s.activeTouchWinId = id(QStringLiteral("at"));
+    }
+    if (arm <= 1) {
+        s.activeEdgeTouch = true;
+        s.activeTouchEdgeWinId = id(QStringLiteral("aet"));
+    }
+    if (arm <= 2) {
+        s.maximizedInScreen = true;
+        s.maxWinId = id(QStringLiteral("max"));
+    }
+    if (arm <= 3) {
+        s.touch = true;
+        s.touchWinId = id(QStringLiteral("t"));
+    }
+    if (arm <= 4) {
+        s.edgeTouch = true;
+        s.touchEdgeWinId = id(QStringLiteral("et"));
+    }
 
     const auto w = touchingSchemeWindow(s);
     QVERIFY(w.has_value());

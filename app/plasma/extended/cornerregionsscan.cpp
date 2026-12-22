@@ -37,17 +37,17 @@ CornerRegions cornerRegionsForRadius(int radius)
         pen.setWidth(1);
         painter.setPen(pen);
 
-        QRect rectArea(0,0,axis,axis);
+        QRect rectArea(0, 0, axis, axis);
         painter.fillRect(rectArea, Qt::white);
         painter.drawRoundedRect(rectArea, axis, axis);
     }
 
     QRegion topleft;
-    for(int y=0; y<radius; ++y) {
+    for (int y = 0; y < radius; ++y) {
         QRgb *line = (QRgb *)cornerimage.scanLine(y);
 
         int width{0};
-        for(int x=0; x<radius; ++x) {
+        for (int x = 0; x < radius; ++x) {
             QRgb point = line[x];
 
             if (QColor(point) != Qt::white) {
@@ -56,7 +56,7 @@ CornerRegions cornerRegionsForRadius(int radius)
             }
         }
 
-        if (width>0) {
+        if (width > 0) {
             topleft += QRect(0, y, width, 1);
         }
     }

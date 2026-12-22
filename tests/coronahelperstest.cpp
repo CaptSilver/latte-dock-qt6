@@ -274,7 +274,7 @@ void CoronaHelpersTest::contextMenu_readerFindsEveryFieldByItsName()
 
     const auto entries = parseLayoutsMenuField(payload.value(LAYOUTSMENUFIELD));
     QCOMPARE(entries.count(), in.menuLayouts.count());
-    for (int i=0; i<entries.count(); ++i) {
+    for (int i = 0; i < entries.count(); ++i) {
         QCOMPARE(entries.at(i).name, in.menuLayouts.at(i).name);
         QCOMPARE(entries.at(i).isBackgroundFile, in.menuLayouts.at(i).isBackgroundFile);
         QCOMPARE(entries.at(i).iconName, in.menuLayouts.at(i).iconName);
@@ -378,8 +378,7 @@ void CoronaHelpersTest::parseWindowIdAndScheme_handlesEdges()
 
 static const QStringList s_ordinaryLayoutNames{
     QStringLiteral("My Layout"), QStringLiteral("Plasma 5.27"), QStringLiteral("a;b"), QStringLiteral("Work *2"),
-    QStringLiteral(";start"), QStringLiteral("*start"), QStringLiteral("back\\slash"), QStringLiteral("ends.")
-};
+    QStringLiteral(";start"), QStringLiteral("*start"), QStringLiteral("back\\slash"), QStringLiteral("ends.")};
 
 void CoronaHelpersTest::isValidLayoutName_acceptsOrdinaryNames()
 {
@@ -408,8 +407,8 @@ void CoronaHelpersTest::isValidLayoutName_rejectsNamesTheMenuPayloadCannotCarry(
         // the real encoding does not give the name back, with neighbours on both sides
         const QStringList names = QStringList{QStringLiteral("prev"), name, QStringLiteral("next")}.join(Data::ContextMenu::FIELDSEPARATOR).split(Data::ContextMenu::FIELDSEPARATOR);
         const auto entries = Data::ContextMenu::parseLayoutsMenuField(Data::ContextMenu::joinLayoutsMenuField({{QStringLiteral("prev"), true, QStringLiteral("i0")},
-                                                                                                                {name, false, QStringLiteral("icon")},
-                                                                                                                {QStringLiteral("next"), true, QStringLiteral("i2")}}));
+                                                                                                               {name, false, QStringLiteral("icon")},
+                                                                                                               {QStringLiteral("next"), true, QStringLiteral("i2")}}));
         const bool namesIntact = names.count() == 3 && names[1] == name;
         const bool entriesIntact = entries.count() == 3 && entries[1].name == name && !entries[1].isBackgroundFile && entries[1].iconName == QStringLiteral("icon");
         QVERIFY2(!namesIntact || !entriesIntact, qPrintable(name));
@@ -423,8 +422,8 @@ void CoronaHelpersTest::isValidLayoutName_validNamesSurviveTheMenuPayload()
         QCOMPARE(names, (QStringList{QStringLiteral("prev"), name, QStringLiteral("next")}));
 
         const auto entries = Data::ContextMenu::parseLayoutsMenuField(Data::ContextMenu::joinLayoutsMenuField({{QStringLiteral("prev"), true, QStringLiteral("i0")},
-                                                                                                                {name, false, QStringLiteral("icon")},
-                                                                                                                {QStringLiteral("next"), true, QStringLiteral("i2")}}));
+                                                                                                               {name, false, QStringLiteral("icon")},
+                                                                                                               {QStringLiteral("next"), true, QStringLiteral("i2")}}));
         QCOMPARE(entries.count(), 3);
         QCOMPARE(entries[1].name, name);
         QCOMPARE(entries[1].isBackgroundFile, false);

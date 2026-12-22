@@ -31,24 +31,7 @@ void addOptions(QCommandLineParser &parser)
 {
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addOptions({
-                          {{QStringLiteral("r"), QStringLiteral("replace")}, i18nc("command line", "Replace the current Latte instance.")}
-                          , {{QStringLiteral("d"), QStringLiteral("debug")}, i18nc("command line", "Show the debugging messages on stdout.")}
-                          , {{QStringLiteral("cc"), QStringLiteral("clear-cache")}, i18nc("command line", "Clear qml cache. It can be useful after system upgrades.")}
-                          , {QStringLiteral("enable-autostart"), i18nc("command line", "Enable autostart for this application")}
-                          , {QStringLiteral("disable-autostart"), i18nc("command line", "Disable autostart for this application")}
-                          , {QStringLiteral("default-layout"), i18nc("command line", "Import and load default layout on startup.")}
-                          , {QStringLiteral("available-layouts"), i18nc("command line", "Print available layouts")}
-                          , {QStringLiteral("available-dock-templates"), i18nc("command line", "Print available dock templates")}
-                          , {QStringLiteral("available-layout-templates"), i18nc("command line", "Print available layout templates")}
-                          , {QStringLiteral("layout"), i18nc("command line", "Load specific layout on startup."), i18nc("command line: load", "layout_name")}
-                          , {QStringLiteral("import-layout"), i18nc("command line", "Import and load a layout."), i18nc("command line: import", "absolute_filepath")}
-                          , {QStringLiteral("suggested-layout-name"), i18nc("command line", "Suggested layout name when importing a layout file"), i18nc("command line: import", "suggested_name")}
-                          , {QStringLiteral("import-full"), i18nc("command line", "Import full configuration."), i18nc("command line: import", "file_name")}
-                          , {QStringLiteral("add-dock"), i18nc("command line", "Add Dock/Panel"), i18nc("command line: add", "template_name")}
-                          , {QStringLiteral("single"), i18nc("command line", "Single layout memory mode. Only one layout is active at any case.")}
-                          , {QStringLiteral("multiple"), i18nc("command line", "Multiple layouts memory mode. Multiple layouts can be active at any time based on Activities running.")}
-                      });
+    parser.addOptions({{{QStringLiteral("r"), QStringLiteral("replace")}, i18nc("command line", "Replace the current Latte instance.")}, {{QStringLiteral("d"), QStringLiteral("debug")}, i18nc("command line", "Show the debugging messages on stdout.")}, {{QStringLiteral("cc"), QStringLiteral("clear-cache")}, i18nc("command line", "Clear qml cache. It can be useful after system upgrades.")}, {QStringLiteral("enable-autostart"), i18nc("command line", "Enable autostart for this application")}, {QStringLiteral("disable-autostart"), i18nc("command line", "Disable autostart for this application")}, {QStringLiteral("default-layout"), i18nc("command line", "Import and load default layout on startup.")}, {QStringLiteral("available-layouts"), i18nc("command line", "Print available layouts")}, {QStringLiteral("available-dock-templates"), i18nc("command line", "Print available dock templates")}, {QStringLiteral("available-layout-templates"), i18nc("command line", "Print available layout templates")}, {QStringLiteral("layout"), i18nc("command line", "Load specific layout on startup."), i18nc("command line: load", "layout_name")}, {QStringLiteral("import-layout"), i18nc("command line", "Import and load a layout."), i18nc("command line: import", "absolute_filepath")}, {QStringLiteral("suggested-layout-name"), i18nc("command line", "Suggested layout name when importing a layout file"), i18nc("command line: import", "suggested_name")}, {QStringLiteral("import-full"), i18nc("command line", "Import full configuration."), i18nc("command line: import", "file_name")}, {QStringLiteral("add-dock"), i18nc("command line", "Add Dock/Panel"), i18nc("command line: add", "template_name")}, {QStringLiteral("single"), i18nc("command line", "Single layout memory mode. Only one layout is active at any case.")}, {QStringLiteral("multiple"), i18nc("command line", "Multiple layouts memory mode. Multiple layouts can be active at any time based on Activities running.")}});
 
     //! START: Hidden options for Developer and Debugging usage
     addHiddenOption(parser, QStringLiteral("graphics"), QStringLiteral("Draw boxes around of the applets."));

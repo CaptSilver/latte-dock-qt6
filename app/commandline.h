@@ -32,7 +32,7 @@ struct StartupChoice
     bool defaultLayout = false;
     QString layoutName;
     QString addViewTemplateName;
-    int memoryUsage = -1;               //! -1: not set on the command line
+    int memoryUsage = -1; //! -1: not set on the command line
 };
 
 //! What the choice may ask of the layouts on disk; injected so it runs without them.
@@ -44,8 +44,7 @@ struct LayoutStore
     std::function<QString()> emptyLayoutTemplatePath;
 };
 
-enum class StartupFailure
-{
+enum class StartupFailure {
     None,
     LayoutMissing,
     ImportFailed
