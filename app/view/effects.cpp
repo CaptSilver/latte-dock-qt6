@@ -355,8 +355,6 @@ void Effects::updateBackgroundCorners()
         return;
     }
 
-    m_corona->themeExtended()->cornersMask(m_backgroundRadius);
-
     m_cornersMaskRegion = m_corona->themeExtended()->cornersMask(m_backgroundRadius);
     Q_EMIT backgroundCornersMaskChanged();
 }

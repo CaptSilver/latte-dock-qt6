@@ -298,6 +298,7 @@ private Q_SLOTS:
     void synchronizer_switchToLayoutInMultipleMode_guardsEmptyActivities();
     void panelBackground_cornerScansShareOneWalk();
     void panelBackground_shadowRowScanKeepsTheBaseline();
+    void theme_cornersMask_delegatesTheScan();
     void genericLayout_recreateView_usesQPointerAndAlwaysDequeues();
     void addView_constructsViewsThroughFactory();
     void realViewFactory_initsViewBeforeSettingContainment();
@@ -686,6 +687,22 @@ void SourceGuardTest::panelBackground_cornerScansShareOneWalk()
         QVERIFY2(!s.contains(QStringLiteral("img.height()")) && !s.contains(QStringLiteral("img.width()")),
                  qPrintable(QStringLiteral("%1 spells its own image bounds instead of asking the walk descriptor").arg(sig)));
     }
+}
+
+void SourceGuardTest::theme_cornersMask_delegatesTheScan()
+{
+    // The raster scan lives in cornerregionsscan.cpp, where cornerregionsscantest can link
+    // it. Theme needs the whole Corona graph, so a scan written back into cornersMask would
+    // be untestable again, and a per-row qDebug is what it printed on every new radius.
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/plasma/extended/theme.cpp")),
+                                            QStringLiteral("const CornerRegions &Theme::cornersMask(const int &radius)")));
+    QVERIFY2(!s.isEmpty(), "Theme::cornersMask() not found");
+    QVERIFY2(s.contains(QStringLiteral("cornerRegionsForRadius(")),
+             "cornersMask must get its regions from CornerRegionsScan::cornerRegionsForRadius");
+    QVERIFY2(!s.contains(QStringLiteral("qDebug")),
+             "cornersMask must not print debug output per radius");
+    QVERIFY2(!s.contains(QStringLiteral("QImage")),
+             "cornersMask must not rasterize the corner itself");
 }
 
 void SourceGuardTest::panelBackground_shadowRowScanKeepsTheBaseline()

@@ -15,7 +15,7 @@
 // Qt
 #include <QDebug>
 #include <QDir>
-#include <QPainter>
+#include <QImage>
 #include <QQmlEngine>
 
 // KDE
@@ -431,67 +431,7 @@ const CornerRegions &Theme::cornersMask(const int &radius)
         return m_cornerRegions[radius];
     }
 
-    qDebug() << radius;
-    CornerRegions corners;
-
-    int axis = (2 * radius) + 2;
-    QImage cornerimage(axis, axis, QImage::Format_ARGB32);
-    QPainter painter(&cornerimage);
-    //!does not provide valid masks ?
-    painter.setRenderHints(QPainter::Antialiasing);
-
-    QPen pen(Qt::black);
-    pen.setStyle(Qt::SolidLine);
-    pen.setWidth(1);
-    painter.setPen(pen);
-
-    QRect rectArea(0,0,axis,axis);
-    painter.fillRect(rectArea, Qt::white);
-    painter.drawRoundedRect(rectArea, axis, axis);
-
-    QRegion topleft;
-    for(int y=0; y<radius; ++y) {
-        QRgb *line = (QRgb *)cornerimage.scanLine(y);
-
-        QString bits;
-        int width{0};
-        for(int x=0; x<radius; ++x) {
-            QRgb point = line[x];
-
-            if (QColor(point) != Qt::white) {
-                bits = bits + QStringLiteral("1 ");
-                width = qMax(0, x);
-                break;
-            } else {
-                bits = bits + QStringLiteral("0 ");
-            }
-        }
-
-        if (width>0) {
-            topleft += QRect(0, y, width, 1);
-        }
-
-        qDebug()<< "  " << bits;
-    }
-    corners.topLeft = topleft;
-
-    QTransform transform;
-    transform.rotate(90);
-    corners.topRight = transform.map(corners.topLeft);
-    corners.topRight.translate(corners.topLeft.boundingRect().width(), 0);
-
-    corners.bottomRight = transform.map(corners.topRight);
-    corners.bottomRight.translate(corners.topLeft.boundingRect().width(), 0);
-
-    corners.bottomLeft = transform.map(corners.bottomRight);
-    corners.bottomLeft.translate(corners.topLeft.boundingRect().width(), 0);
-
-    //qDebug() << " reg top;: " << corners.topLeft;
-    //qDebug() << " reg topr: " << corners.topRight;
-    //qDebug() << " reg bottomr: " << corners.bottomRight;
-    //qDebug() << " reg bottoml: " << corners.bottomLeft;
-
-    m_cornerRegions[radius] = corners;
+    m_cornerRegions[radius] = CornerRegionsScan::cornerRegionsForRadius(radius);
     return m_cornerRegions[radius];
 }
 

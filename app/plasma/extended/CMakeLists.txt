@@ -3,6 +3,7 @@ set(lattedock-app_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/backgroundcache.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/backgroundimageinfo.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/backgroundtracker.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/cornerregionsscan.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/panelbackground.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/panelbackgroundscan.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/screengeometries.cpp

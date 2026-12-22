@@ -497,6 +497,14 @@ ecm_add_test(panelbackgroundscantest.cpp ${CMAKE_SOURCE_DIR}/app/plasma/extended
     LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui)
 target_include_directories(panelbackgroundscantest PRIVATE ${CMAKE_SOURCE_DIR}/app/plasma/extended)
 
+# cornerregionsscan.cpp is the rounded-corner region scan extracted from Theme::cornersMask.
+# Painting needs a QGuiApplication, so it runs offscreen.
+ecm_add_test(cornerregionsscantest.cpp ${CMAKE_SOURCE_DIR}/app/plasma/extended/cornerregionsscan.cpp
+    TEST_NAME cornerregionsscantest
+    LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui)
+target_include_directories(cornerregionsscantest PRIVATE ${CMAKE_SOURCE_DIR}/app/plasma/extended)
+set_tests_properties(cornerregionsscantest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # backgroundimageinfo.cpp is the pure tiling/brightness maths extracted out of
 # BackgroundCache; direct-link it plus commontools (for colorBrightness).
 ecm_add_test(backgroundimageinfotest.cpp
@@ -1283,7 +1291,7 @@ if(LATTE_COVERAGE)
         scriptguardtest sourcereadertest xdgsandboxtest
         activitiesinfotest activitystatescachetest syncedlaunchersclienttest layershellmappingtest
         windowinfowraptest windowindextest visibilityrevealtest coretypesenumtest appletzoomsizetest
-        panelbackgroundtest panelbackgroundscantest configcontrolstest contextmenudefaulttest
+        panelbackgroundtest panelbackgroundscantest cornerregionsscantest configcontrolstest contextmenudefaulttest
         editmodehandleactiontest smartlauncheritemtest tasksbackendtest covselftest
         debugoutputtest
         datatypestest commontoolstest layoutmanagertest settingsmodelstest wmtoolstest

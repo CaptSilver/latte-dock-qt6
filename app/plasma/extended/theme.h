@@ -14,6 +14,9 @@
 #include <QHash>
 #include <QTemporaryDir>
 
+// Local
+#include "cornerregionsscan.h"
+
 // KDE
 #include <KConfigGroup>
 #include <KSharedConfig>
@@ -37,13 +40,6 @@ class PanelBackground;
 
 namespace Latte {
 namespace PlasmaExtended {
-
-struct CornerRegions {
-    QRegion topLeft;
-    QRegion topRight;
-    QRegion bottomLeft;
-    QRegion bottomRight;
-};
 
 class Theme: public QObject
 {
