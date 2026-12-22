@@ -7,6 +7,7 @@
 #define EFFECTS_H
 
 // local
+#include "enabledbordersdecision.h"
 #include "../plasma/extended/theme.h"
 
 // Qt
@@ -153,10 +154,7 @@ private:
     bool m_forceTopBorder{false};
     bool m_forceBottomBorder{false};
 
-    bool m_hasTopLeftCorner{false};
-    bool m_hasTopRightCorner{false};
-    bool m_hasBottomLeftCorner{false};
-    bool m_hasBottomRightCorner{false};
+    EnabledBordersDecision::Corners m_corners;
 
     int m_editShadow{0};
     int m_innerShadow{0};

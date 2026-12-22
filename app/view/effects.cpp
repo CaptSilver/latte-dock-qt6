@@ -8,6 +8,7 @@
 // local
 #include <config-latte.h>
 #include <coretypes.h>
+#include "enabledbordersdecision.h"
 #include "panelshadows_p.h"
 #include "view.h"
 #include "../lattecorona.h"
@@ -343,37 +344,10 @@ void Effects::forceMaskRedraw()
 
 QRegion Effects::customMask(const QRect &rect)
 {
-    QRegion result = rect;
-    int dx = rect.right() - m_cornersMaskRegion.topLeft.boundingRect().width() + 1;
-    int dy = rect.bottom() - m_cornersMaskRegion.topLeft.boundingRect().height() + 1;
-
-    if (m_hasTopLeftCorner) {
-        QRegion tl = m_cornersMaskRegion.topLeft;
-        tl.translate(rect.x(), rect.y());
-        result = result.subtracted(tl);
-    }
-
-    if (m_hasTopRightCorner) {
-        QRegion tr = m_cornersMaskRegion.topRight;
-        tr.translate(rect.x() + dx, rect.y());
-        result = result.subtracted(tr);
-    }
-
-    if (m_hasBottomRightCorner) {
-        QRegion br = m_cornersMaskRegion.bottomRight;
-        br.translate(rect.x() + dx, rect.y() + dy);
-        result = result.subtracted(br);
-    }
-
-    if (m_hasBottomLeftCorner) {
-        QRegion bl = m_cornersMaskRegion.bottomLeft;
-        bl.translate(rect.x(), rect.y() + dy);
-        result = result.subtracted(bl);
-    }
-
-    return result;
+    return EnabledBordersDecision::maskWithoutCorners(rect, m_corners,
+                                                      m_cornersMaskRegion.topLeft, m_cornersMaskRegion.topRight,
+                                                      m_cornersMaskRegion.bottomLeft, m_cornersMaskRegion.bottomRight);
 }
-
 
 void Effects::updateBackgroundCorners()
 {
@@ -562,72 +536,18 @@ void Effects::updateEnabledBorders()
         return;
     }
 
-    KSvg::FrameSvg::EnabledBorders borders = KSvg::FrameSvg::AllBorders;
+    EnabledBordersDecision::Inputs inputs;
+    inputs.location = m_view->location();
+    inputs.alignment = static_cast<Latte::Types::Alignment>(m_view->alignment());
+    inputs.screenEdgeMarginEnabled = m_view->screenEdgeMarginEnabled();
+    inputs.backgroundAllCorners = m_backgroundAllCorners;
+    inputs.forceTopBorder = m_forceTopBorder;
+    inputs.forceBottomBorder = m_forceBottomBorder;
+    inputs.maxLength = m_view->maxLength();
+    inputs.offset = m_view->offset();
 
-    if (!m_view->screenEdgeMarginEnabled() && !m_backgroundAllCorners) {
-        switch (m_view->location()) {
-        case Plasma::Types::TopEdge:
-            borders &= ~KSvg::FrameSvg::TopBorder;
-            break;
-
-        case Plasma::Types::LeftEdge:
-            borders &= ~KSvg::FrameSvg::LeftBorder;
-            break;
-
-        case Plasma::Types::RightEdge:
-            borders &= ~KSvg::FrameSvg::RightBorder;
-            break;
-
-        case Plasma::Types::BottomEdge:
-            borders &= ~KSvg::FrameSvg::BottomBorder;
-            break;
-
-        default:
-            break;
-        }
-    }
-
-    if (!m_backgroundAllCorners) {
-        if ((m_view->location() == Plasma::Types::LeftEdge || m_view->location() == Plasma::Types::RightEdge)) {
-            if (m_view->maxLength() == 1 && m_view->alignment() == Latte::Types::Justify) {
-                if (!m_forceTopBorder) {
-                    borders &= ~KSvg::FrameSvg::TopBorder;
-                }
-
-                if (!m_forceBottomBorder) {
-                    borders &= ~KSvg::FrameSvg::BottomBorder;
-                }
-            }
-
-            if (m_view->alignment() == Latte::Types::Top && !m_forceTopBorder && m_view->offset() == 0) {
-                borders &= ~KSvg::FrameSvg::TopBorder;
-            }
-
-            if (m_view->alignment() == Latte::Types::Bottom && !m_forceBottomBorder && m_view->offset() == 0) {
-                borders &= ~KSvg::FrameSvg::BottomBorder;
-            }
-        }
-
-        if (m_view->location() == Plasma::Types::TopEdge || m_view->location() == Plasma::Types::BottomEdge) {
-            if (m_view->maxLength() == 1 && m_view->alignment() == Latte::Types::Justify) {
-                borders &= ~KSvg::FrameSvg::LeftBorder;
-                borders &= ~KSvg::FrameSvg::RightBorder;
-            }
-
-            if (m_view->alignment() == Latte::Types::Left && m_view->offset() == 0) {
-                borders &= ~KSvg::FrameSvg::LeftBorder;
-            }
-
-            if (m_view->alignment() == Latte::Types::Right  && m_view->offset() == 0) {
-                borders &= ~KSvg::FrameSvg::RightBorder;
-            }
-        }
-    }
-
-    m_hasTopLeftCorner =  (borders == KSvg::FrameSvg::AllBorders) || ((borders & KSvg::FrameSvg::TopBorder) && (borders & KSvg::FrameSvg::LeftBorder));
-    m_hasTopRightCorner =  (borders == KSvg::FrameSvg::AllBorders) || ((borders & KSvg::FrameSvg::TopBorder) && (borders & KSvg::FrameSvg::RightBorder));
-    m_hasBottomLeftCorner =  (borders == KSvg::FrameSvg::AllBorders) || ((borders & KSvg::FrameSvg::BottomBorder) && (borders & KSvg::FrameSvg::LeftBorder));
-    m_hasBottomRightCorner =  (borders == KSvg::FrameSvg::AllBorders) || ((borders & KSvg::FrameSvg::BottomBorder) && (borders & KSvg::FrameSvg::RightBorder));
+    const KSvg::FrameSvg::EnabledBorders borders = EnabledBordersDecision::enabledBorders(inputs);
+    m_corners = EnabledBordersDecision::corners(borders);
 
     if (m_enabledBorders != borders) {
         m_enabledBorders = borders;

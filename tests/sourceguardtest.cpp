@@ -437,6 +437,7 @@ private Q_SLOTS:
     void settingsDialog_fileMenuBuildsActionsThroughTheSharedBuilder();
     void contextMenuPayload_positionsAreNamedOnlyInTheSharedHeader();
     void coprRecipe_chrootDenylist_sparesDistrosTheSpecBuilds();
+    void effects_delegatesBorderDecisionToThePureLayer();
 };
 
 void SourceGuardTest::libplasmaVersionGuard_seesEveryFormOfRead_data()
@@ -4582,6 +4583,24 @@ void SourceGuardTest::contextMenuPayload_positionsAreNamedOnlyInTheSharedHeader(
         QVERIFY2(writer.contains(QStringLiteral("[%1]=").arg(field)) || writer.contains(QStringLiteral("::%1]=").arg(field)),
                  qPrintable(QStringLiteral("buildContextMenuData never assigns %1").arg(field)));
     }
+}
+
+// Effects must feed the pure decision layer, not keep a second copy of the border switch or the
+// corner translation; the unit test only covers the header.
+void SourceGuardTest::effects_delegatesBorderDecisionToThePureLayer()
+{
+    const QString src = withoutComments(readRepoFile(QStringLiteral("app/view/effects.cpp")));
+    QVERIFY2(!src.isEmpty(), "app/view/effects.cpp unreadable");
+
+    const QString borders = stripped(functionBody(src, QStringLiteral("void Effects::updateEnabledBorders()")));
+    QVERIFY2(!borders.isEmpty(), "Effects::updateEnabledBorders not found");
+    QVERIFY2(borders.contains(QStringLiteral("EnabledBordersDecision::enabledBorders(")), "updateEnabledBorders no longer calls the pure border decision");
+    QVERIFY2(!borders.contains(QStringLiteral("borders&=~")), "updateEnabledBorders strips borders inline again");
+
+    const QString mask = stripped(functionBody(src, QStringLiteral("QRegion Effects::customMask(const QRect &rect)")));
+    QVERIFY2(!mask.isEmpty(), "Effects::customMask not found");
+    QVERIFY2(mask.contains(QStringLiteral("maskWithoutCorners(")), "customMask no longer calls the pure corner mask");
+    QVERIFY2(!mask.contains(QStringLiteral(".translate(")), "customMask translates the corner regions inline again");
 }
 
 // The spec carries dependency arms for openSUSE, Mageia and EPEL. A package-level chroot denylist

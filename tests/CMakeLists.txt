@@ -117,6 +117,16 @@ target_include_directories(positionergeometrytest PRIVATE
     ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/app/view ${CMAKE_BINARY_DIR}/app)
 set_tests_properties(positionergeometrytest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# enabledbordersdecision.h is the pure panel-border and rounded-corner decision
+# lifted out of Effects. Header-only: Qt, Plasma::Types, Latte::Types and
+# KSvg::FrameSvg, nothing from the View/Corona graph.
+ecm_add_test(enabledbordersdecisiontest.cpp
+    TEST_NAME enabledbordersdecisiontest
+    LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui Plasma::Plasma KF6::Svg)
+target_include_directories(enabledbordersdecisiontest PRIVATE
+    ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/app/view ${CMAKE_BINARY_DIR}/app)
+set_tests_properties(enabledbordersdecisiontest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # storagevalidator.cpp is the pure layout-integrity model and config builder lifted
 # out of Storage. Its header reaches only Qt + KConfigCore + Data value types, so
 # the real source links directly with no Corona/View graph.
@@ -1281,7 +1291,7 @@ if(LATTE_COVERAGE)
         menuitemsizehinttest
         addviewdecisiontest viewcontainertransitiontest activitysetalgebratest qmlinvoketest itemhittest
         settingsnameutilstest iconsourceclassifiertest windowtrackingpredicatestest extraviewhintstest viewwindowscantest
-        positionergeometrytest storagevalidatortest backgroundimageinfotest
+        positionergeometrytest enabledbordersdecisiontest storagevalidatortest backgroundimageinfotest
         windowgeometrypredicatestest indicatorfactorytest indicatoruimanagertest panelshadowstest
         screengeometrycalculatortest coronahelperstest startuplayoutplannertest
         validviewsmapbuildertest viewsyncplantest viewedgestest
