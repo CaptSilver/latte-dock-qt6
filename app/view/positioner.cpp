@@ -801,7 +801,7 @@ void Positioner::initSignalingForLocationChangeSliding()
     });
 
     //! SCREEN
-    connect(m_view, &QQuickView::screenChanged, this, [&]() {
+    connect(m_view, &QQuickWindow::screenChanged, this, [&]() {
         if (!m_view || !m_nextScreen) {
             return;
         }

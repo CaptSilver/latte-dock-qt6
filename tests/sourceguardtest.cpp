@@ -377,6 +377,7 @@ private Q_SLOTS:
     void namespaceConstantsNobodyReadsAreDeleted();
     void delegatePaintDropsItsUnreadLocals();
     void stdNamespaceIsNotReopened();
+    void stringConnectsAreLimitedToRuntimeResolvedSites();
     void configuredHeaderMacrosAreAllRead();
     void qmlSignalHandlersDeclareTheirParameters();
     void parabolicRelaysDropTheirUnreadScales();
@@ -2508,6 +2509,63 @@ void SourceGuardTest::stdNamespaceIsNotReopened()
         QVERIFY2(!reopened.match(withoutComments(readFile(path))).hasMatch(),
                  qPrintable(QStringLiteral("%1 reopens the standard library namespace").arg(relativeToRepo(path))));
     }
+}
+
+void SourceGuardTest::stringConnectsAreLimitedToRuntimeResolvedSites()
+{
+    // A SIGNAL()/SLOT() connect is only checked when it runs: a typo or a signature drift makes
+    // connect() return false with one warning while the build stays green. Everything with a
+    // compile-time form uses pointer-to-member. The four lines below are the ones that cannot:
+    // QDBusConnection::connect takes its slot as a const char * and has no functor overload, and
+    // the two QML ones name a signal that no C++ type declares (it lives in QML, or on a root
+    // object of unknown type), so there is no member to point at.
+    static const QHash<QString, QStringList> allowed = {
+        {QStringLiteral("app/wm/abstractwindowinterface.cpp"),
+         {QStringLiteral("SLOT(onVirtualDesktopNavigationWrappingAroundChanged(bool)));")}},
+        {QStringLiteral("plasmoid/plugin/smartlauncherbackend.cpp"),
+         {QStringLiteral("SLOT(update(QString, QMap<QString, QVariant>)))) {")}},
+        {QStringLiteral("app/qmlobjectloader.cpp"),
+         {QStringLiteral("connect(m_rootObject.data(), SIGNAL(visibleChanged(bool)), this, SLOT(onRootVisibleChanged(bool)));")}},
+        {QStringLiteral("declarativeimports/core/dialog.cpp"),
+         {QStringLiteral("m_visualParentConnections[0] = connect(visualParent(), SIGNAL(anchoredTooltipPositionChanged()) , this, SLOT(updateGeometry()));")}}};
+
+    //! tests are left out on purpose: QSignalSpy and receivers() take the string form
+    const QStringList cppRoots = {QStringLiteral("app"), QStringLiteral("containment"), QStringLiteral("containmentactions"),
+                                  QStringLiteral("declarativeimports"), QStringLiteral("plasmoid"), QStringLiteral("shell")};
+
+    //! written with escapes, so this file does not match its own pattern
+    static const QRegularExpression stringConnect(QStringLiteral("\\b(SIGNAL|SLOT)\\s*\\("));
+
+    QStringList sources = sourcesUnder(cppRoots, QStringLiteral("*.cpp"));
+    sources << sourcesUnder(cppRoots, QStringLiteral("*.h"));
+    QVERIFY2(sources.size() > 100, qPrintable(QStringLiteral("only %1 C++ sources walked, the roots are wrong").arg(sources.size())));
+
+    QStringList offenders;
+    QSet<QString> seen;
+
+    for (const QString &path : std::as_const(sources)) {
+        const QString rel = relativeToRepo(path);
+        const QStringList lines = linesMatching(withoutComments(readFile(path)), stringConnect);
+        const QStringList permitted = allowed.value(rel);
+
+        for (const QString &line : lines) {
+            if (permitted.contains(line)) {
+                seen.insert(rel + QLatin1Char('|') + line);
+            } else {
+                offenders << QStringLiteral("%1 has an unexpected string connect: %2 -- use pointer-to-member").arg(rel, line);
+            }
+        }
+    }
+
+    for (auto it = allowed.constBegin(); it != allowed.constEnd(); ++it) {
+        for (const QString &line : it.value()) {
+            if (!seen.contains(it.key() + QLatin1Char('|') + line)) {
+                offenders << QStringLiteral("%1 no longer has the exempted line %2 -- drop it from the table").arg(it.key(), line);
+            }
+        }
+    }
+
+    QVERIFY2(offenders.isEmpty(), qPrintable(offenders.join(QLatin1Char('\n'))));
 }
 
 void SourceGuardTest::configuredHeaderMacrosAreAllRead()
