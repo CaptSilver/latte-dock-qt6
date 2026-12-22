@@ -71,15 +71,16 @@ bool pruneObsoleteContainmentConfig(KConfigGroup &containments,
 
 QStringList buildContextMenuData(const ContextMenuInputs &inputs)
 {
-    QStringList data;
+    namespace Menu = Latte::Data::ContextMenu;
 
-    data << QString::number(inputs.memoryUsage);
-    data << inputs.centralLayoutsNames.join(Latte::Data::ContextMenu::FIELDSEPARATOR);
-    data << inputs.currentLayoutsNames.join(Latte::Data::ContextMenu::FIELDSEPARATOR);
-    data << inputs.alwaysShownActions.join(Latte::Data::ContextMenu::FIELDSEPARATOR);
+    QStringList data(Menu::PAYLOADFIELDSCOUNT);
 
-    data << Latte::Data::ContextMenu::joinLayoutsMenuField(inputs.menuLayouts);
-    data << inputs.selectedViewLayoutName;
+    data[Menu::MEMORYUSAGEFIELD] = QString::number(inputs.memoryUsage);
+    data[Menu::ACTIVELAYOUTSFIELD] = inputs.centralLayoutsNames.join(Menu::FIELDSEPARATOR);
+    data[Menu::CURRENTLAYOUTSFIELD] = inputs.currentLayoutsNames.join(Menu::FIELDSEPARATOR);
+    data[Menu::ACTIONSALWAYSSHOWNFIELD] = inputs.alwaysShownActions.join(Menu::FIELDSEPARATOR);
+    data[Menu::LAYOUTSMENUFIELD] = Menu::joinLayoutsMenuField(inputs.menuLayouts);
+    data[Menu::VIEWLAYOUTFIELD] = inputs.selectedViewLayoutName;
 
     QStringList viewtype;
     viewtype << QString::number(inputs.viewType);
@@ -95,7 +96,7 @@ QStringList buildContextMenuData(const ContextMenuInputs &inputs)
         viewtype << QStringLiteral("0");
     }
 
-    data << viewtype.join(Latte::Data::ContextMenu::FIELDSEPARATOR);
+    data[Menu::VIEWTYPEFIELD] = viewtype.join(Menu::FIELDSEPARATOR);
 
     return data;
 }

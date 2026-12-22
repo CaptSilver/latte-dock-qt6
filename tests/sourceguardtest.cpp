@@ -420,6 +420,7 @@ private Q_SLOTS:
     void alternativesHelper_createAppletArgsMatchThePinnedSignature();
     void dialogs_ownTheirUiStructThroughUniquePtr();
     void settingsDialog_fileMenuBuildsActionsThroughTheSharedBuilder();
+    void contextMenuPayload_positionsAreNamedOnlyInTheSharedHeader();
 };
 
 void SourceGuardTest::libplasmaVersionGuard_seesEveryFormOfRead_data()
@@ -4173,6 +4174,39 @@ void SourceGuardTest::settingsDialog_fileMenuBuildsActionsThroughTheSharedBuilde
     QVERIFY2(!twin.isEmpty(), "Generic::addTwinAction not found");
     QVERIFY2(twin.contains(QStringLiteral("newAction(")), "addTwinAction must build its action through newAction");
     QVERIFY2(!twin.contains(QStringLiteral("new QAction(")), "addTwinAction builds its action by hand again");
+}
+
+void SourceGuardTest::contextMenuPayload_positionsAreNamedOnlyInTheSharedHeader()
+{
+    const QStringList fields{QStringLiteral("MEMORYUSAGEFIELD"), QStringLiteral("ACTIVELAYOUTSFIELD"), QStringLiteral("CURRENTLAYOUTSFIELD"),
+                             QStringLiteral("ACTIONSALWAYSSHOWNFIELD"), QStringLiteral("LAYOUTSMENUFIELD"), QStringLiteral("VIEWLAYOUTFIELD"),
+                             QStringLiteral("VIEWTYPEFIELD")};
+
+    const QString header = withoutComments(readRepoFile(QStringLiteral("app/data/contextmenudata.h")));
+    QVERIFY2(!header.isEmpty(), "app/data/contextmenudata.h unreadable");
+    QVERIFY2(header.contains(QStringLiteral("enum PayloadField")), "the payload positions are no longer named in the shared header");
+
+    const QString reader = withoutComments(readRepoFile(QStringLiteral("containmentactions/contextmenu/menu.cpp")));
+    QVERIFY2(!reader.isEmpty(), "containmentactions/contextmenu/menu.cpp unreadable");
+    static const QRegularExpression localIndex(QStringLiteral("\\bconst\\s+int\\s+\\w*INDEX\\b|ACTIONSALWAYSSHOWN\\s*="));
+    static const QRegularExpression literalPosition(QStringLiteral("m_data\\.value\\(\\s*\\d|m_data\\[|m_data\\.at\\("));
+    QVERIFY2(!reader.contains(localIndex), "menu.cpp declares its own payload positions again");
+    QVERIFY2(!reader.contains(literalPosition), "menu.cpp reads the payload by a literal position");
+    for (const QString &field : fields) {
+        QVERIFY2(reader.contains(field), qPrintable(QStringLiteral("menu.cpp never reads %1").arg(field)));
+    }
+
+    const QString writer = stripped(functionBody(withoutComments(readRepoFile(QStringLiteral("app/coronahelpers.cpp"))),
+                                                 QStringLiteral("QStringList buildContextMenuData(const ContextMenuInputs &inputs)")));
+    QVERIFY2(!writer.isEmpty(), "buildContextMenuData not found");
+    QVERIFY2(writer.contains(QStringLiteral("PAYLOADFIELDSCOUNT")), "the payload is not sized by PAYLOADFIELDSCOUNT");
+    QVERIFY2(!writer.contains(QStringLiteral("data<<")), "the payload is filled by append order again");
+    QVERIFY2(!writer.contains(QStringLiteral("data.append(")) && !writer.contains(QStringLiteral("data+=")) && !writer.contains(QStringLiteral("data.push_back(")),
+             "the payload is filled by append order again");
+    for (const QString &field : fields) {
+        QVERIFY2(writer.contains(QStringLiteral("[%1]=").arg(field)) || writer.contains(QStringLiteral("::%1]=").arg(field)),
+                 qPrintable(QStringLiteral("buildContextMenuData never assigns %1").arg(field)));
+    }
 }
 
 QTEST_GUILESS_MAIN(SourceGuardTest)

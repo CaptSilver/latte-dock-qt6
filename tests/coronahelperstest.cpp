@@ -44,6 +44,8 @@ private Q_SLOTS:
     void contextMenu_encodesClonedViewAndMultipleLayouts();
     void contextMenu_encodesNeitherWhenNoView();
     void contextMenu_parsesLayoutsFieldBackFromTheWire();
+    void contextMenu_payloadHasOneStringPerNamedField();
+    void contextMenu_readerFindsEveryFieldByItsName();
     void contextMenu_dropsLayoutEntriesTruncatedByASeparatorInTheName();
     void contextMenu_parsesAnEmptyLayoutsFieldAsNoEntries();
     void contextMenu_defaultActionTablesHoldTheExpectedIds();
@@ -225,7 +227,7 @@ void CoronaHelpersTest::contextMenu_parsesLayoutsFieldBackFromTheWire()
                       {QStringLiteral("Work"), false, QStringLiteral("blue")}};
 
     const QStringList payload = CoronaHelpers::buildContextMenuData(in);
-    const auto entries = Latte::Data::ContextMenu::parseLayoutsMenuField(payload.at(4));
+    const auto entries = Latte::Data::ContextMenu::parseLayoutsMenuField(payload.at(Latte::Data::ContextMenu::LAYOUTSMENUFIELD));
 
     QCOMPARE(entries.count(), in.menuLayouts.count());
 
@@ -234,6 +236,48 @@ void CoronaHelpersTest::contextMenu_parsesLayoutsFieldBackFromTheWire()
         QCOMPARE(entries.at(i).isBackgroundFile, in.menuLayouts.at(i).isBackgroundFile);
         QCOMPARE(entries.at(i).iconName, in.menuLayouts.at(i).iconName);
     }
+}
+
+void CoronaHelpersTest::contextMenu_payloadHasOneStringPerNamedField()
+{
+    const QStringList payload = CoronaHelpers::buildContextMenuData(CoronaHelpers::ContextMenuInputs());
+
+    QCOMPARE(payload.count(), int(Latte::Data::ContextMenu::PAYLOADFIELDSCOUNT));
+}
+
+void CoronaHelpersTest::contextMenu_readerFindsEveryFieldByItsName()
+{
+    using namespace Latte::Data::ContextMenu;
+
+    CoronaHelpers::ContextMenuInputs in;
+    in.memoryUsage = 1;
+    in.centralLayoutsNames = {QStringLiteral("Default"), QStringLiteral("Work")};
+    in.currentLayoutsNames = {QStringLiteral("Work")};
+    in.alwaysShownActions = {QStringLiteral("add"), QStringLiteral("remove")};
+    in.menuLayouts = {{QStringLiteral("Default"), true, QStringLiteral("sunset")},
+                      {QStringLiteral("Work"), false, QStringLiteral("blue")}};
+    in.selectedViewLayoutName = QStringLiteral("Selected");
+    in.viewType = 2;
+    in.viewIsOriginal = true;
+    in.viewClonesCount = 3;
+
+    const QStringList payload = CoronaHelpers::buildContextMenuData(in);
+
+    QCOMPARE(payload.value(MEMORYUSAGEFIELD).toInt(), 1);
+    QCOMPARE(payload.value(ACTIVELAYOUTSFIELD).split(FIELDSEPARATOR), in.centralLayoutsNames);
+    QCOMPARE(payload.value(CURRENTLAYOUTSFIELD).split(FIELDSEPARATOR), in.currentLayoutsNames);
+    QCOMPARE(payload.value(ACTIONSALWAYSSHOWNFIELD).split(FIELDSEPARATOR), in.alwaysShownActions);
+
+    const auto entries = parseLayoutsMenuField(payload.value(LAYOUTSMENUFIELD));
+    QCOMPARE(entries.count(), in.menuLayouts.count());
+    for (int i=0; i<entries.count(); ++i) {
+        QCOMPARE(entries.at(i).name, in.menuLayouts.at(i).name);
+        QCOMPARE(entries.at(i).isBackgroundFile, in.menuLayouts.at(i).isBackgroundFile);
+        QCOMPARE(entries.at(i).iconName, in.menuLayouts.at(i).iconName);
+    }
+
+    QCOMPARE(payload.value(VIEWLAYOUTFIELD), QStringLiteral("Selected"));
+    QCOMPARE(payload.value(VIEWTYPEFIELD).split(FIELDSEPARATOR), QStringList({QStringLiteral("2"), QStringLiteral("0"), QStringLiteral("3")}));
 }
 
 void CoronaHelpersTest::contextMenu_marshalsFieldsAndOriginalView()

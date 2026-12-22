@@ -84,8 +84,9 @@ bool pruneObsoleteContainmentConfig(KConfigGroup &containments,
 
 //! Marshal the context-menu payload that the context-menu plugin parses: memory usage,
 //! the active/current layout name lists, the always-shown actions, the layouts
-//! submenu, the selected view's layout, and the view-type triple. Fields are
-//! ";;"-joined lists; each submenu entry is "name**isBackgroundFile**icon".
+//! submenu, the selected view's layout, and the view-type triple. Each field's
+//! position is Latte::Data::ContextMenu::PayloadField. Fields are ";;"-joined lists;
+//! each submenu entry is "name**isBackgroundFile**icon".
 QStringList buildContextMenuData(const ContextMenuInputs &inputs);
 
 //! Split a "<windowId>-<colorScheme>" string on its first dash. With no dash

@@ -32,11 +32,28 @@ inline constexpr char SEPARATOR1ACTION[] = "_separator1";
 
 //! The context-menu payload crosses D-Bus as a positional QStringList whose fields
 //! are ";;"-joined lists, and whose layouts field holds "name**isBackgroundFile**icon"
-//! triples. Both separators and both halves of that encoding live here so the writer
-//! in the app and the reader in the containmentactions plugin cannot drift apart --
-//! the plugin gets a generated copy of this header, so it may include Qt only.
+//! triples. Both separators, both halves of that encoding and the position of each
+//! field live here so the writer in the app and the reader in the containmentactions
+//! plugin cannot drift apart -- the plugin gets a generated copy of this header, so it
+//! may include Qt only.
 inline const QString FIELDSEPARATOR = QStringLiteral(";;");
 inline const QString ENTRYSEPARATOR = QStringLiteral("**");
+
+//! Position of each field in the payload. The writer sizes its list by
+//! PAYLOADFIELDSCOUNT and assigns each field by these names, and the reader looks
+//! fields up by them, so adding or moving a field is one edit here. Unscoped so the
+//! values convert straight to the index QStringList takes.
+enum PayloadField
+{
+    MEMORYUSAGEFIELD = 0,
+    ACTIVELAYOUTSFIELD,
+    CURRENTLAYOUTSFIELD,
+    ACTIONSALWAYSSHOWNFIELD,
+    LAYOUTSMENUFIELD,
+    VIEWLAYOUTFIELD,
+    VIEWTYPEFIELD,
+    PAYLOADFIELDSCOUNT
+};
 
 //! One entry of the layouts submenu: a layout name plus its icon descriptor.
 struct ContextMenuLayoutEntry
