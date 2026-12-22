@@ -175,19 +175,6 @@ View::View(Plasma::Corona *corona, QScreen *targetScreen, bool byPassX11WM)
             connect(m_visibility, &ViewPart::VisibilityManager::containsMouseChanged,
                     this, &View::updateTransientWindowsTracking);
 
-            //! Deprecated because with Plasma 5.19.3 the issue does not appear.
-            //! The issue was that when FrameExtents where zero strange behaviors were
-            //! occurring from KWin, e.g. the panels were moving outside of screen and
-            //! panel external shadows were positioned out of place.
-            /*connect(m_visibility, &ViewPart::VisibilityManager::frameExtentsCleared, this, [&]() {
-                if (behaveAsPlasmaPanel()) {
-                    //! recreate view because otherwise compositor frame extents implementation
-                    //! is triggering a crazy behavior of moving/hiding the view and freezing Latte
-                    //! in some cases.
-                    //reloadSource();
-                }
-            });*/
-
             Q_EMIT visibilityChanged();
         }
 

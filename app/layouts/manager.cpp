@@ -25,11 +25,9 @@
 // Qt
 #include <QDir>
 #include <QFile>
-#include <QMessageBox>
 #include <QLatin1String>
 
 // KDE
-#include <KMessageBox>
 #include <KLocalizedString>
 #include <KPackage/Package>
 
@@ -233,32 +231,6 @@ bool Manager::switchToLayout(QString layoutName,  MemoryUsage::LayoutsMemory new
 
 void Manager::loadLayoutOnStartup(QString layoutName)
 {
- /*   QStringList layouts = m_importer->checkRepairMultipleLayoutsLinkedFile();
-
-    //! Latte didn't close correctly, maybe a crash
-    if (layouts.size() > 0) {
-        QDialog* dialog = new QDialog(nullptr);
-        dialog->setWindowTitle(i18n("Multiple Layouts Startup Warning"));
-        dialog->setObjectName("sorry");
-        dialog->setAttribute(Qt::WA_DeleteOnClose);
-
-        auto buttonbox = new QDialogButtonBox(QDialogButtonBox::Ok);
-
-        KMessageBox::createKMessageBox(dialog,
-                                       buttonbox,
-                                       QMessageBox::Warning,
-                                       i18np("<b>Multiple Layouts based on Activities</b> mode did not close properly during the last session.<br/><br/>The following layout <b>[ %2 ]</b> had to be updated for consistency!",
-                                             "<b>Multiple Layouts based on Activities</b> mode did not close properly during the last session.<br/><br/>The following layouts <b>[ %2 ]</b> had to be updated for consistency!",
-                                             layouts.count(),
-                                             layouts.join(", ")),
-                                       QStringList(),
-                                       QString(),
-                                       0,
-                                       KMessageBox::NoExec,
-                                       QString());
-        dialog->show();
-    }*/
-
     m_synchronizer->switchToLayout(layoutName);
 }
 

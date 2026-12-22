@@ -158,24 +158,18 @@ void ContextMenuLayerQuickItem::mouseReleaseEvent(QMouseEvent *event)
 
 void ContextMenuLayerQuickItem::mousePressEvent(QMouseEvent *event)
 {
-    //qDebug() << "Step -1 ...";
-
     if (!event || !m_latteView || !m_latteView->containment()) {
         return;
     }
 
-    //qDebug() << "Step 0...";
-
     //even if the menu is executed synchronously, other events may be processed
     //by the qml incubator when plasma is loading, so we need to guard there
     if (m_contextMenu) {
-        //qDebug() << "Step 0.5 ...";
         m_contextMenu->close();
         m_contextMenu = nullptr;
         return;
     }
 
-    //qDebug() << "1 ...";
     const QString trigger = Plasma::ContainmentActions::eventToString(event);
     Plasma::ContainmentActions *plugin = m_latteView->containment()->containmentActions().value(trigger);
 
@@ -195,17 +189,6 @@ void ContextMenuLayerQuickItem::mousePressEvent(QMouseEvent *event)
         return;
     }
 
-    //qDebug() << "2 ...";
-    //the plugin can be a single action or a context menu
-    //Don't have an action list? execute as single action
-    //and set the event position as action data
-    /*if (plugin->contextualActions().length() == 1) {
-            QAction *action = plugin->contextualActions().at(0);
-            action->setData(event->position().toPoint());
-            action->trigger();
-            event->accept();
-            return;
-        }*/
     //FIXME: very inefficient appletAt() implementation
     Plasma::Applet *applet = nullptr;
 
@@ -238,8 +221,6 @@ void ContextMenuLayerQuickItem::mousePressEvent(QMouseEvent *event)
         applet = m_latteView->containment();
     }
 
-    //qDebug() << "3 ...";
-
     QMenu *desktopMenu = new QMenu;
 
     //this is a workaround where Qt now creates the menu widget
@@ -255,19 +236,12 @@ void ContextMenuLayerQuickItem::mousePressEvent(QMouseEvent *event)
     m_contextMenu = desktopMenu;
     Q_EMIT menuChanged();
 
-    //end workaround
-    //!end of plasma official code(workaround)
-
-    //qDebug() << "5 ...";
-
     Q_EMIT m_latteView->containment()->contextualActionsAboutToShow();
 
     if (applet && applet != m_latteView->containment()) {
-        //qDebug() << "5.3 ...";
         Q_EMIT applet->contextualActionsAboutToShow();
         addAppletActions(desktopMenu, applet, event);
     } else {
-        //qDebug() << "5.6 ...";
         addContainmentActions(desktopMenu, event);
     }
 
@@ -304,10 +278,7 @@ void ContextMenuLayerQuickItem::mousePressEvent(QMouseEvent *event)
         globalPos = popUpRelevantToGlobalPoint(QRect(0,0,0,0), popUpRect);
     }
 
-    //qDebug() << "7...";
-
     if (desktopMenu->isEmpty()) {
-        //qDebug() << "7.5 ...";
         delete desktopMenu;
         event->accept();
         return;
@@ -332,7 +303,6 @@ void ContextMenuLayerQuickItem::mousePressEvent(QMouseEvent *event)
         }
     }
 
-    //qDebug() << "8 ...";
     desktopMenu->popup(globalPos);
     event->setAccepted(true);
 }
@@ -397,54 +367,21 @@ void ContextMenuLayerQuickItem::addAppletActions(QMenu *desktopMenu, Plasma::App
         }
     }
 
-    QAction *containmentAction = desktopMenu->menuAction();
-    containmentAction->setText(i18nc("%1 is the name of the containment", "%1 Options", m_latteView->containment()->title()));
+    desktopMenu->setTitle(i18nc("%1 is the name of the containment", "%1 Options", m_latteView->containment()->title()));
 
-    if (desktopMenu->actions().count()>1) { /*take into account the Applet Name Section*/
-        addContainmentActions(containmentAction->menu(), event);
-    }
-
-    if (!containmentAction->menu()->isEmpty()) {
-        int enabled = 0;
-        //count number of real actions
-        QListIterator<QAction *> actionsIt(containmentAction->menu()->actions());
-
-        while (enabled < 3 && actionsIt.hasNext()) {
-            QAction *action = actionsIt.next();
-
-            if (action->isVisible() && !action->isSeparator()) {
-                ++enabled;
-            }
-        }
-
-        desktopMenu->addSeparator();
-
-        if (enabled) {
-            //if there is only one, don't create a submenu
-            // if (enabled < 2) {
-            for (QAction *action : containmentAction->menu()->actions()) {
-                if (action && action->isVisible()) {
-                    desktopMenu->addAction(action);
-                }
-            }
-
-            // } else {
-            //     desktopMenu->addMenu(containmentMenu);
-            // }
-        }
+    if (desktopMenu->actions().count() > 1) { /*take into account the Applet Name Section*/
+        addContainmentActions(desktopMenu, event);
     }
 
     if (m_latteView->containment()->immutability() == Plasma::Types::Mutable &&
             (m_latteView->containment()->containmentType() != Plasma::Containment::Panel || m_latteView->containment()->isUserConfiguring())) {
         QAction *closeApplet = applet->internalAction(QStringLiteral("remove"));
 
-        //qDebug() << "checking for removal" << closeApplet;
         if (closeApplet) {
             if (!desktopMenu->isEmpty()) {
                 desktopMenu->addSeparator();
             }
 
-            //qDebug() << "adding close action" << closeApplet->isEnabled() << closeApplet->isVisible();
             desktopMenu->addAction(closeApplet);
         }
     }
@@ -458,7 +395,6 @@ void ContextMenuLayerQuickItem::addContainmentActions(QMenu *desktopMenu, QEvent
 
     if (m_latteView->containment()->corona()->immutability() != Plasma::Types::Mutable &&
             !KAuthorized::authorizeAction(QStringLiteral("plasma/containment_actions"))) {
-        //qDebug() << "immutability";
         return;
     }
 
@@ -481,19 +417,6 @@ void ContextMenuLayerQuickItem::addContainmentActions(QMenu *desktopMenu, QEvent
     }
 
     QList<QAction *> actions = plugin->contextualActions();
-
-    /*   for (const QAction *act : actions) {
-        if (act->menu()) {
-            //this is a workaround where Qt now creates the menu widget
-            //in .exec before oxygen can polish it and set the following attribute
-            act->menu()->setAttribute(Qt::WA_TranslucentBackground);
-            //end workaround
-
-            if (act->menu()->winId()) {
-                act->menu()->windowHandle()->setTransientParent(m_latteView);
-            }
-        }
-    }*/
 
     desktopMenu->addActions(actions);
 }

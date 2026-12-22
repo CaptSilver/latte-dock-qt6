@@ -301,6 +301,9 @@ private Q_SLOTS:
     void addView_constructsViewsThroughFactory();
     void realViewFactory_initsViewBeforeSettingContainment();
     void contextMenuLayer_mousePress_hitTestsThroughTheNullSafeHelper();
+    void contextMenuLayer_appletMenu_addsContainmentActionsDirectly();
+    void commentedOutBlocks_stayDeleted_data();
+    void commentedOutBlocks_stayDeleted();
     void factory_reload_keepsIdNameListsLockstep();
     void panelBackground_updateShadow_emitsNotify();
     void synchronizer_unloadLayouts_unloadsViewsBeforeContainments();
@@ -836,6 +839,55 @@ void SourceGuardTest::contextMenuLayer_mousePress_hitTestsThroughTheNullSafeHelp
              "mousePressEvent must hit-test the applet item through itemContainsPosition()");
     QVERIFY2(!s.contains(QStringLiteral("ai->contains(")),
              "mousePressEvent must not call contains() on the applet item directly: itemForApplet() can return null");
+}
+
+void SourceGuardTest::contextMenuLayer_appletMenu_addsContainmentActionsDirectly()
+{
+    // menuAction()->menu() is the menu itself, so the old code that "copied the containment menu's
+    // actions into desktopMenu" re-added desktopMenu's own actions to desktopMenu and tacked a
+    // second separator on the end. The raw body is searched because part of that block was
+    // commented out and the comment is what made the loop look meaningful.
+    const QString body = functionBody(readRepoFile(QStringLiteral("app/declarativeimports/contextmenulayerquickitem.cpp")),
+                                      QStringLiteral("void ContextMenuLayerQuickItem::addAppletActions(QMenu *desktopMenu, Plasma::Applet *applet, QEvent *event)"));
+    const QString s = stripped(body);
+    QVERIFY2(!s.isEmpty(), "ContextMenuLayerQuickItem::addAppletActions() not found");
+    QVERIFY2(s.contains(QStringLiteral("addContainmentActions(desktopMenu,event)")),
+             "containment actions must be added to desktopMenu directly");
+    QVERIFY2(!body.contains(QStringLiteral("menuAction()")) && !body.contains(QStringLiteral("containmentAction")),
+             "desktopMenu->menuAction() aliases desktopMenu itself; do not route the containment actions through it");
+    QCOMPARE(s.count(QStringLiteral("desktopMenu->addSeparator()")), 1);
+    QVERIFY2(s.contains(QStringLiteral("desktopMenu->setTitle(i18nc(")),
+             "the menu keeps its containment title, which is its accessible name");
+}
+
+void SourceGuardTest::commentedOutBlocks_stayDeleted_data()
+{
+    QTest::addColumn<QString>("file");
+    QTest::addColumn<QString>("needle");
+
+    const QString ctx = QStringLiteral("app/declarativeimports/contextmenulayerquickitem.cpp");
+    QTest::newRow("contextmenu qDebug markers") << ctx << QStringLiteral("//qDebug");
+    QTest::newRow("contextmenu single-action copy") << ctx << QStringLiteral("/*if (plugin->contextualActions()");
+    QTest::newRow("contextmenu oxygen polish loop") << ctx << QStringLiteral("act->menu()->setAttribute");
+    QTest::newRow("view deprecated connect") << QStringLiteral("app/view/view.cpp") << QStringLiteral("Deprecated because with Plasma 5.19.3");
+    QTest::newRow("visibilitymanager hiding events") << QStringLiteral("app/view/visibilitymanager.cpp") << QStringLiteral("m_blockHidingEvents.contains(Q_FUNC_INFO)");
+    QTest::newRow("manager message box") << QStringLiteral("app/layouts/manager.cpp") << QStringLiteral("createKMessageBox");
+    QTest::newRow("manager startup warning") << QStringLiteral("app/layouts/manager.cpp") << QStringLiteral("Multiple Layouts Startup Warning");
+    QTest::newRow("widgetexplorer qt5.9 timer") << QStringLiteral("app/view/settings/widgetexplorerview.cpp") << QStringLiteral("qt5.9");
+    QTest::newRow("menu add widgets action") << QStringLiteral("containmentactions/contextmenu/menu.cpp") << QStringLiteral("m_addWidgetsAction");
+    QTest::newRow("menu widget explorer toggle") << QStringLiteral("containmentactions/contextmenu/menu.cpp") << QStringLiteral("toggleWidgetExplorer");
+    QTest::newRow("layoutscontroller screen dump") << QStringLiteral("app/settings/settingsdialog/layoutscontroller.cpp") << QStringLiteral("NO REMOVABLE EXP SCREEN");
+}
+
+void SourceGuardTest::commentedOutBlocks_stayDeleted()
+{
+    // Raw file text on purpose: these blocks were inside comments, so a comment-stripped read
+    // would never see them.
+    QFETCH(QString, file);
+    QFETCH(QString, needle);
+    const QString src = readRepoFile(file);
+    QVERIFY2(!src.isEmpty(), qPrintable(file + QStringLiteral(" not readable")));
+    QVERIFY2(!src.contains(needle), qPrintable(file + QStringLiteral(" still contains commented-out code: ") + needle));
 }
 
 void SourceGuardTest::synchronizer_runningActivities_usesStatesCache()

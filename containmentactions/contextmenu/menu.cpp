@@ -91,14 +91,6 @@ void Menu::restore(const KConfigGroup &config)
     m_actions[QLatin1String(Latte::Data::ContextMenu::ADDWIDGETSACTION)]->setStatusTip(i18n("Show Widget Explorer"));
     connect(m_actions[QLatin1String(Latte::Data::ContextMenu::ADDWIDGETSACTION)], &QAction::triggered, this, &Menu::requestWidgetExplorer);
 
-    /*connect(m_addWidgetsAction, &QAction::triggered, [ = ]() {
-        QDBusInterface iface(QStringLiteral("org.kde.plasmashell"), QStringLiteral("/PlasmaShell"), QString(), QDBusConnection::sessionBus());
-
-        if (iface.isValid()) {
-            iface.call(QStringLiteral("toggleWidgetExplorer"));
-        }
-    });*/
-
     //! Edit Dock/Panel...
     m_actions[QLatin1String(Latte::Data::ContextMenu::EDITVIEWACTION)] = new QAction(QIcon::fromTheme(QStringLiteral("document-edit")), QStringLiteral("Edit Dock..."), this);
     connect(m_actions[QLatin1String(Latte::Data::ContextMenu::EDITVIEWACTION)], &QAction::triggered, this, &Menu::requestConfiguration);
