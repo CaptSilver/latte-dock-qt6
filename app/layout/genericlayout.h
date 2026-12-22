@@ -57,7 +57,7 @@ public:
     virtual const QStringList appliedActivities() = 0; // to move at an interface
 
     virtual bool initCorona();
-    void importToCorona();
+    bool importToCorona();
     bool initContainments();
     void setCorona(Latte::Corona *corona);
 

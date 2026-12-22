@@ -227,10 +227,10 @@ void Storage::unlock(const Layout::GenericLayout *layout)
 }
 
 
-void Storage::importToCorona(const Layout::GenericLayout *layout)
+bool Storage::importToCorona(const Layout::GenericLayout *layout)
 {
     if (!layout->corona()) {
-        return;
+        return false;
     }
 
     //! Setting mutable for create a containment
@@ -270,7 +270,7 @@ void Storage::importToCorona(const Layout::GenericLayout *layout)
     newFile->reparseConfiguration();
 
     //! Finally import the configuration; the ids are made unique on the way in
-    importLayoutFile(layout, temp1FilePath);
+    return importLayoutFile(layout, temp1FilePath).has_value();
 }
 
 
@@ -389,6 +389,12 @@ QString Storage::newUniqueIdsFile(QString originFile, const Layout::GenericLayou
     remapInput.appletIds = toInvestigateAppletIds;
     remapInput.presetContainmentIds = presetContainmentIds;
     IdRemap r = StorageIdRemapper::remap(remapInput);
+
+    //! nothing has been written yet, so bailing here leaves originFile and the temp file as they were
+    if (r.exhausted) {
+        qWarning() << "no free id left to import" << originFile << "into layout" << currentdestinationname;
+        return QString();
+    }
 
     //! update applet ids in their containment order and in MultipleLayouts update also the layoutId
     for (const auto &cId : investigate_conts.groupList()) {
@@ -539,7 +545,7 @@ void Storage::moveToLayoutFile(const QString &layoutName)
     removeAllClonedViews(layoutFilePath);
 }
 
-QList<Plasma::Containment *> Storage::importLayoutFile(const Layout::GenericLayout *layout, QString file)
+std::optional<QList<Plasma::Containment *>> Storage::importLayoutFile(const Layout::GenericLayout *layout, QString file)
 {
     Latte::Corona *corona = layout->corona();
 
@@ -591,6 +597,18 @@ QList<Plasma::Containment *> Storage::importLayoutFile(const Layout::GenericLayo
     //! every other id in the file (applets, the containment an applet points at) is made
     //! unique against the corona, which by now includes the new containments
     const QString preparedFile = newUniqueIdsFile(file, layout, newContainmentIds);
+
+    if (preparedFile.isEmpty()) {
+        //! the containments were created before their ids were known to be enough, take them out again
+        for (const QPointer<Plasma::Containment> &containment : created) {
+            if (containment) {
+                delete containment.data();
+            }
+        }
+
+        return std::nullopt;
+    }
+
     KConfigGroup preparedContainments(KSharedConfig::openConfig(preparedFile), QStringLiteral("Containments"));
     KConfigGroup coronaContainments(corona->config(), QStringLiteral("Containments"));
 
@@ -681,6 +699,10 @@ Data::View Storage::newView(const Layout::GenericLayout *destinationLayout, cons
     if (!destinationLayout->hasCorona()) {
         //! update ids to unique ones
         viewsFile = newUniqueIdsFile(templateTmpAbsolutePath, destinationLayout);
+
+        if (viewsFile.isEmpty()) {
+            return Data::View();
+        }
     }
 
     //! update view containment data in case next data are provided
@@ -708,7 +730,14 @@ Data::View Storage::newView(const Layout::GenericLayout *destinationLayout, cons
 
     if (destinationLayout->hasCorona()) {
         //! import views for active layout
-        QList<Plasma::Containment *> importedViews = importLayoutFile(destinationLayout, viewsFile);
+        const std::optional<QList<Plasma::Containment *>> imported = importLayoutFile(destinationLayout, viewsFile);
+
+        //! the failure was reported where the ids ran out
+        if (!imported) {
+            return Data::View();
+        }
+
+        const QList<Plasma::Containment *> &importedViews = *imported;
 
         Plasma::Containment *newContainment = (importedViews.size() == 1 ? importedViews[0] : nullptr);
 

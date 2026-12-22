@@ -15,6 +15,7 @@
 // compiled Storage so a divergence between the mirror and production surfaces.
 
 #include "layouts/storage.h"
+#include "layouts/storageidremapper.h"
 #include "layout/centrallayout.h"
 #include "data/appletdata.h"
 #include "data/viewdata.h"
@@ -30,6 +31,7 @@
 #include <KSharedConfig>
 
 #include <QObject>
+#include <QRegularExpression>
 #include <QString>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -116,6 +118,7 @@ private Q_SLOTS:
     void metadataFallsBackToPluginId();
     void removeAllClonedViewsDropsClones();
     void newUniqueIdsFileRemapsInactiveLayout();
+    void newViewIntoALayoutWithNoFreeAppletIdAddsNothing();
     void storedViewInactiveWritesTempFile();
     void viewsFromInactiveLayoutDelegatesToFile();
 };
@@ -648,6 +651,47 @@ void StorageTest::newUniqueIdsFileRemapsInactiveLayout()
     QCOMPARE(order, QStringLiteral("%1;%2").arg(locked, blocked));
     QVERIFY2(locked != QStringLiteral("2"), "lockedZoomApplets kept the origin's applet id");
     QVERIFY2(blocked != QStringLiteral("3"), "userBlocksColorizingApplets kept the origin's applet id");
+}
+
+void StorageTest::newViewIntoALayoutWithNoFreeAppletIdAddsNothing()
+{
+    // Every applet id the origin's applets could be moved to is taken in the destination, so
+    // the import has no id to hand out. Nothing may reach the destination file, least of all
+    // groups under an empty name.
+    const QString destPath = writeLayout(QStringLiteral("full.latte"));
+    {
+        KSharedConfigPtr ptr = KSharedConfig::openConfig(destPath);
+        KConfigGroup applets = KConfigGroup(ptr, QStringLiteral("Containments")).group(QStringLiteral("1")).group(QStringLiteral("Applets"));
+
+        // a group without an entry is not in groupList()
+        for (int i = Latte::Layouts::StorageIdRemapper::APPLETIDBASE; i < Latte::Layouts::StorageIdRemapper::MAXID; ++i) {
+            applets.group(QString::number(i)).writeEntry(QStringLiteral("plugin"), QStringLiteral("org.example.filler"));
+        }
+
+        ptr->sync();
+    }
+
+    Latte::CentralLayout dest(nullptr, destPath, QStringLiteral("full"));
+    QVERIFY(!dest.isActive());
+
+    KSharedConfigPtr destPtr = KSharedConfig::openConfig(destPath);
+    destPtr->reparseConfiguration();
+    KConfigGroup destContainments = KConfigGroup(destPtr, QStringLiteral("Containments"));
+    QVERIFY(destContainments.group(QStringLiteral("1")).group(QStringLiteral("Applets")).groupList().size() >= 31960);
+    const QStringList before = destContainments.groupList();
+
+    const QString originPath = writeLayout(QStringLiteral("full-origin.latte"));
+    Latte::Data::View nextViewData;
+    nextViewData.setState(Latte::Data::View::IsCreated, originPath);
+
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("no free id.*full-origin")));
+    const Latte::Data::View added = Storage::self()->newView(&dest, nextViewData);
+    QVERIFY(!added.isValid());
+
+    destPtr->reparseConfiguration();
+    const QStringList after = KConfigGroup(destPtr, QStringLiteral("Containments")).groupList();
+    QCOMPARE(after, before);
+    QVERIFY(!after.contains(QString()));
 }
 
 void StorageTest::storedViewInactiveWritesTempFile()

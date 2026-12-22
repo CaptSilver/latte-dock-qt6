@@ -25,6 +25,13 @@ QString StorageIdRemapper::availableId(QStringList all, QStringList assigned, in
     return QStringLiteral("");
 }
 
+static IdRemap exhaustedRemap()
+{
+    IdRemap r;
+    r.exhausted = true;
+    return r;
+}
+
 // The assignment + 2-cycle-fix section of
 // Storage::newUniqueIdsFile, lifted out so it can run without KConfig.
 // qDebug() lines are omitted (diagnostic only, not behavioral).
@@ -52,6 +59,11 @@ IdRemap StorageIdRemapper::remap(const IdRemapInput &input)
             newId = contId;
         } else {
             newId = availableId(input.usedIds, assignedIds, CONTAINMENTIDBASE);
+
+            //! a later id would rescan the whole range for the same answer
+            if (newId.isEmpty()) {
+                return exhaustedRemap();
+            }
         }
 
         assignedIds << newId;
@@ -66,6 +78,10 @@ IdRemap StorageIdRemapper::remap(const IdRemapInput &input)
             newId = appId;
         } else {
             newId = availableId(input.usedIds, assignedIds, APPLETIDBASE);
+
+            if (newId.isEmpty()) {
+                return exhaustedRemap();
+            }
         }
 
         assignedIds << newId;

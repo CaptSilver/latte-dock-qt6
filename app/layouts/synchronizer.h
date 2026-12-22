@@ -108,6 +108,10 @@ public:
     CentralLayout *centralLayout(QString layoutname) const;
     Layout::GenericLayout *layout(QString layoutname) const;
 
+    //! Loads the layout into the shared corona and makes it a central layout. Returns nullptr,
+    //! and leaves the layout inactive, when its containments could not be imported.
+    CentralLayout *activateLayout(const QString &layoutName, bool importContainments);
+
     QList<CentralLayout *> centralLayoutsForActivity(const QString activityid) const;
 
     KActivities::Controller *activitiesController() const;

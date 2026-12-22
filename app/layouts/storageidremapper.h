@@ -25,6 +25,10 @@ struct IdRemapInput {
 struct IdRemap {
     QHash<QString, QString> assigned; // old id -> new id
 
+    // An id needed a fresh value and none below MAXID was free. `assigned` is then
+    // empty and must not be used.
+    bool exhausted = false;
+
     // Pass-through for unknown keys (unknown old id → returned as-is).
     QString mapped(const QString &oldId) const { return assigned.value(oldId, oldId); }
 };
@@ -47,7 +51,8 @@ public:
 
     // The full assignment: walk containmentIds at CONTAINMENTIDBASE then
     // appletIds at APPLETIDBASE, keeping ONE running assigned-set across both
-    // passes; then the "PROBLEM APPEARED" 2-cycle fix. Returns old->new map.
+    // passes; then the "PROBLEM APPEARED" 2-cycle fix. Returns old->new map. It stops at the
+    // first id it cannot place and returns with `exhausted` set.
     static IdRemap remap(const IdRemapInput &input);
 };
 

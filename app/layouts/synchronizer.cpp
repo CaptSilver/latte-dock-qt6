@@ -894,6 +894,30 @@ bool Synchronizer::switchToLayout(QString layoutName, MemoryUsage::LayoutsMemory
     }
 }
 
+CentralLayout *Synchronizer::activateLayout(const QString &layoutName, bool importContainments)
+{
+    CentralLayout *newLayout = new CentralLayout(this, QString(layoutPath(layoutName)), layoutName);
+
+    //! Order of initialization steps is very important and guarantees correct startup initialization
+    //! Step1: corona is set for the layout
+    //! Step2: containments from the layout file are adjusted and are imported into main corona
+    //! Step3: layout connects to corona signals and slots
+    //! Step4: layout is added in manager and is accessible for others to find
+    //! Step5: layout is attaching its initial containmens and is now considered ACTIVE
+    newLayout->setCorona(m_manager->corona()); //step1
+    if (importContainments && !newLayout->importToCorona()) { //step2
+        //! Activating it anyway would sync an empty layout over its file later on.
+        qWarning() << "not activating layout" << layoutName << "because its containments could not be imported";
+        delete newLayout;
+        return nullptr;
+    }
+    newLayout->initCorona();                   //step3
+    addLayout(newLayout);                      //step4
+    newLayout->initContainments();             //step5
+
+    return newLayout;
+}
+
 void Synchronizer::syncMultipleLayoutsToActivities(QStringList preloadedLayouts)
 {
     qDebug() << "   ----  --------- ------    syncMultipleLayoutsToActivities       -------   ";
@@ -967,31 +991,18 @@ void Synchronizer::syncMultipleLayoutsToActivities(QStringList preloadedLayouts)
     //! Add needed Layouts based on Activities settings
     for (const auto &layoutname : layoutNamesToLoad) {
         if (!centralLayout(layoutname)) {
-            CentralLayout *newLayout = new CentralLayout(this, QString(layoutPath(layoutname)), layoutname);
+            qDebug() << "ACTIVATING LAYOUT ::::: " << layoutname;
+            CentralLayout *newLayout = activateLayout(layoutname, !preloadedLayouts.contains(layoutname));
 
-            if (newLayout) {
-                qDebug() << "ACTIVATING LAYOUT ::::: " << layoutname;
-
-                //! Order of initialization steps is very important and guarantees correct startup initialization
-                //! Step1: corona is set for the layout
-                //! Step2: containments from the layout file are adjusted and are imported into main corona
-                //! Step3: layout connects to corona signals and slots
-                //! Step4: layout is added in manager and is accessible for others to find
-                //! Step5: layout is attaching its initial containmens and is now considered ACTIVE
-                newLayout->setCorona(m_manager->corona()); //step1
-                if (!preloadedLayouts.contains(layoutname)) {
-                    newLayout->importToCorona();           //step2
-                }
-                newLayout->initCorona();                   //step3
-                addLayout(newLayout);                      //step4
-                newLayout->initContainments();             //step5
-
-                if (!defaultForcedLayout.isEmpty() && defaultForcedLayout == layoutname) {
-                    Q_EMIT newLayoutAdded(newLayout->data());
-                }
-
-                newlyActivatedLayouts << newLayout->name();
+            if (!newLayout) {
+                continue;
             }
+
+            if (!defaultForcedLayout.isEmpty() && defaultForcedLayout == layoutname) {
+                Q_EMIT newLayoutAdded(newLayout->data());
+            }
+
+            newlyActivatedLayouts << newLayout->name();
         }
     }
 

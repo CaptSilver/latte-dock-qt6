@@ -26,6 +26,19 @@ static IdRemapInput plain(const QStringList &used, const QStringList &containmen
     return input;
 }
 
+//! Every id in [from, to), as the strings availableId() compares against.
+static QStringList idRange(int from, int to)
+{
+    QStringList ids;
+    ids.reserve(to - from);
+
+    for (int i = from; i < to; ++i) {
+        ids << QString::number(i);
+    }
+
+    return ids;
+}
+
 class StorageIdRemapperTest : public QObject
 {
     Q_OBJECT
@@ -49,6 +62,10 @@ private Q_SLOTS:
     void remap_appletsAvoidPresetContainmentIds();
     void remap_otherContainmentsAvoidPresetIds();
     void remap_appletMovedOntoPresetKeyIsNotCollapsedByTheTwoCycleFix();
+    void remap_reportsExhaustionForAnApplet();
+    void remap_reportsExhaustionForAContainment();
+    void remap_keepsAFreeIdAboveTheCapWhenEveryLowerIdIsTaken();
+    void remap_reportsNoExhaustionOnAnOrdinaryInput();
 };
 
 void StorageIdRemapperTest::availableId_findsFirstGapAtOrAboveBase()
@@ -271,6 +288,39 @@ void StorageIdRemapperTest::remap_appletMovedOntoPresetKeyIsNotCollapsedByTheTwo
 
     QCOMPARE(r.assigned.value(QL("45")), QL("61"));
     QCOMPARE(r.assigned.value(QL("61")), QL("45"));
+}
+
+void StorageIdRemapperTest::remap_reportsExhaustionForAnApplet()
+{
+    // every applet id is taken, so applet "2" has nowhere to go
+    IdRemap r = StorageIdRemapper::remap(plain(idRange(StorageIdRemapper::APPLETIDBASE, StorageIdRemapper::MAXID), {}, {QL("2")}));
+
+    QVERIFY(r.exhausted);
+    QVERIFY(!r.assigned.values().contains(QString()));
+}
+
+void StorageIdRemapperTest::remap_reportsExhaustionForAContainment()
+{
+    IdRemap r = StorageIdRemapper::remap(plain(idRange(StorageIdRemapper::CONTAINMENTIDBASE, StorageIdRemapper::MAXID), {QL("1")}, {}));
+
+    QVERIFY(r.exhausted);
+    QVERIFY(!r.assigned.values().contains(QString()));
+}
+
+void StorageIdRemapperTest::remap_keepsAFreeIdAboveTheCapWhenEveryLowerIdIsTaken()
+{
+    // an id of the file at or above MAXID is kept when free: exhaustion is about fresh ids only
+    IdRemap r = StorageIdRemapper::remap(plain(idRange(StorageIdRemapper::APPLETIDBASE, StorageIdRemapper::MAXID), {}, {QL("40000")}));
+
+    QVERIFY(!r.exhausted);
+    QCOMPARE(r.assigned.value(QL("40000")), QL("40000"));
+}
+
+void StorageIdRemapperTest::remap_reportsNoExhaustionOnAnOrdinaryInput()
+{
+    IdRemap r = StorageIdRemapper::remap(plain({}, {QL("1")}, {QL("5")}));
+
+    QVERIFY(!r.exhausted);
 }
 
 QTEST_GUILESS_MAIN(StorageIdRemapperTest)

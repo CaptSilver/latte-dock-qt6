@@ -11,12 +11,18 @@
 // match. These tests import a file into a headless Latte::Corona and read the result back out
 // of the corona's own configuration. They also cover writing an attached layout's live
 // containments back to its file.
+// A layout whose ids cannot be made unique is not imported: no containment reaches the corona and
+// the synchronizer does not activate it. Those cases fill every applet id the corona can hand out,
+// so they come last and put the corona back as they found it.
 
 #include "../app/lattecorona.h"
 #include "../app/layout/centrallayout.h"
 #include "../app/data/viewdata.h"
+#include "../app/layouts/importer.h"
 #include "../app/layouts/manager.h"
+#include "../app/layouts/synchronizer.h"
 #include "../app/layouts/storage.h"
+#include "../app/layouts/storageidremapper.h"
 #include "../app/screenpool.h"
 #include "coronafixture.h"
 
@@ -59,7 +65,32 @@ private Q_SLOTS:
     void syncCanClearTheLayoutIdOfTheLiveContainments();
     void syncLeavesTheFileAloneWithoutACorona();
 
+    void importToCoronaBringsInTheContainmentsOfTheLayoutFile();
+    void importToCoronaOfAFileWithoutContainmentsSucceeds();
+
+    //! The saturated cases come last. The synchronizer slots leave a layout loaded or a mode
+    //! switched, so the one that loads a layout for good is the very last.
+    void newViewWithNoFreeAppletIdLeavesTheCoronaUnchanged();
+    void importToCoronaWithNoFreeAppletIdReportsFailure();
+    void synchronizerDoesNotActivateALayoutItCannotImport();
+    void synchronizerActivatesALayoutItCanImport();
+
 private:
+    //! Gives the carrier's configuration an applet group for every applet id the corona could
+    //! still hand out, so the next import finds none free. `added` lists the groups to take out
+    //! again; false when an id is still free afterwards.
+    bool saturateAppletIds(Plasma::Containment *carrier, QStringList &added);
+    void removeSaturation(Plasma::Containment *carrier, const QStringList &added);
+
+    //! Every containment id and applet id the corona uses, built the way the corona itself does.
+    QStringList idsInUse() const;
+
+    QStringList coronaContainmentGroups() const;
+
+    //! A layout file with one containment of a plugin that is not Latte's, holding applet 2, in
+    //! the folder the synchronizer reads layouts from.
+    void writeSynchronizerLayout(const QString &name);
+
     //! Latte containment 1 holding an applet that points at subcontainment 99, the
     //! subcontainment, and a desktop containment that must not be imported.
     QString writeLayout(const QString &name);
@@ -552,6 +583,234 @@ void StorageImportTest::syncLeavesTheFileAloneWithoutACorona()
 
     const QSet<QString> original{QStringLiteral("1"), QStringLiteral("5"), QStringLiteral("99")};
     QVERIFY(containmentGroupsOnDisk(path) == original);
+}
+
+QStringList StorageImportTest::idsInUse() const
+{
+    QStringList ids;
+
+    for (Plasma::Containment *containment : m_corona->containments()) {
+        ids << QString::number(containment->id());
+        ids << containment->config().group(QStringLiteral("Applets")).groupList();
+    }
+
+    return ids;
+}
+
+QStringList StorageImportTest::coronaContainmentGroups() const
+{
+    return KConfigGroup(m_corona->config(), QStringLiteral("Containments")).groupList();
+}
+
+bool StorageImportTest::saturateAppletIds(Plasma::Containment *carrier, QStringList &added)
+{
+    KConfigGroup applets = carrier->config().group(QStringLiteral("Applets"));
+    const QStringList usedIds = idsInUse();
+    const QSet<QString> used(usedIds.begin(), usedIds.end());
+
+    for (int i = Layouts::StorageIdRemapper::APPLETIDBASE; i < Layouts::StorageIdRemapper::MAXID; ++i) {
+        const QString id = QString::number(i);
+
+        if (!used.contains(id)) {
+            //! a group without an entry is not in groupList()
+            applets.group(id).writeEntry(QStringLiteral("plugin"), QStringLiteral("org.example.filler"));
+            added << id;
+        }
+    }
+
+    const QStringList now = idsInUse();
+    const QSet<QString> inUse(now.begin(), now.end());
+
+    for (int i = Layouts::StorageIdRemapper::APPLETIDBASE; i < Layouts::StorageIdRemapper::MAXID; ++i) {
+        if (!inUse.contains(QString::number(i))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+void StorageImportTest::removeSaturation(Plasma::Containment *carrier, const QStringList &added)
+{
+    KConfigGroup applets = carrier->config().group(QStringLiteral("Applets"));
+
+    for (const QString &id : added) {
+        applets.group(id).deleteGroup();
+    }
+}
+
+void StorageImportTest::writeSynchronizerLayout(const QString &name)
+{
+    QDir().mkpath(Layouts::Importer::layoutUserDir());
+
+    KConfig file(Layouts::Importer::layoutUserFilePath(name), KConfig::SimpleConfig);
+    KConfigGroup c7 = KConfigGroup(&file, QStringLiteral("Containments")).group(QStringLiteral("7"));
+    c7.writeEntry(QStringLiteral("plugin"), QStringLiteral("org.example.missingsubcontainment"));
+    c7.group(QStringLiteral("Applets")).group(QStringLiteral("2")).writeEntry(QStringLiteral("plugin"), QStringLiteral("org.example.missingapplet"));
+    file.sync();
+}
+
+void StorageImportTest::importToCoronaBringsInTheContainmentsOfTheLayoutFile()
+{
+    CentralLayout layout(nullptr, writeLayout(QStringLiteral("importall.latte")), QStringLiteral("importall"));
+    layout.setCorona(m_corona);
+
+    const int before = m_corona->containments().size();
+    QVERIFY(layout.importToCorona());
+
+    //! the Latte containment and the subcontainment, not the desktop containment
+    QCOMPARE(m_corona->containments().size(), before + 2);
+}
+
+void StorageImportTest::importToCoronaOfAFileWithoutContainmentsSucceeds()
+{
+    const QString path = m_files.filePath(QStringLiteral("nocontainments.latte"));
+    {
+        KConfig file(path, KConfig::SimpleConfig);
+        file.group(QStringLiteral("LayoutSettings")).writeEntry(QStringLiteral("version"), 2);
+        file.sync();
+    }
+    //! a config without entries writes no file at all, and the import would then copy nothing
+    QVERIFY(QFile::exists(path));
+
+    CentralLayout layout(nullptr, path, QStringLiteral("nocontainments"));
+    layout.setCorona(m_corona);
+
+    const int before = m_corona->containments().size();
+    QVERIFY(layout.importToCorona());
+    QCOMPARE(m_corona->containments().size(), before);
+}
+
+void StorageImportTest::newViewWithNoFreeAppletIdLeavesTheCoronaUnchanged()
+{
+    CentralLayout layout(nullptr, writeLayout(QStringLiteral("full.latte")), QStringLiteral("full"));
+    layout.setCorona(m_corona);
+
+    const Data::View carrier = newView(layout, QStringLiteral("carrier.latte"));
+    QVERIFY(carrier.isValid());
+    Plasma::Containment *carrierContainment = containmentById(carrier.id.toUInt());
+    QVERIFY(carrierContainment);
+
+    QStringList added;
+    const auto cleanup = qScopeGuard([&] { removeSaturation(carrierContainment, added); });
+    QVERIFY(saturateAppletIds(carrierContainment, added));
+
+    const int before = m_corona->containments().size();
+    const QStringList groupsBefore = coronaContainmentGroups();
+    QSignalSpy spy(m_corona, &Plasma::Corona::containmentAdded);
+
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("no free id")));
+    QVERIFY(!newView(layout, QStringLiteral("full-b.latte")).isValid());
+
+    QTRY_COMPARE(m_corona->containments().size(), before);
+    QCOMPARE(spy.count(), 0);
+    QCOMPARE(coronaContainmentGroups(), groupsBefore);
+}
+
+void StorageImportTest::importToCoronaWithNoFreeAppletIdReportsFailure()
+{
+    CentralLayout carrierLayout(nullptr, writeLayout(QStringLiteral("fullcarrier.latte")), QStringLiteral("fullcarrier"));
+    carrierLayout.setCorona(m_corona);
+
+    const Data::View carrier = newView(carrierLayout, QStringLiteral("carrier2.latte"));
+    QVERIFY(carrier.isValid());
+    Plasma::Containment *carrierContainment = containmentById(carrier.id.toUInt());
+    QVERIFY(carrierContainment);
+
+    QStringList added;
+    const auto cleanup = qScopeGuard([&] { removeSaturation(carrierContainment, added); });
+    QVERIFY(saturateAppletIds(carrierContainment, added));
+
+    CentralLayout layout(nullptr, writeLayout(QStringLiteral("fullimport.latte")), QStringLiteral("fullimport"));
+    layout.setCorona(m_corona);
+
+    const int before = m_corona->containments().size();
+    const QStringList groupsBefore = coronaContainmentGroups();
+    QSignalSpy spy(m_corona, &Plasma::Corona::containmentAdded);
+
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("no free id")));
+    QVERIFY(!layout.importToCorona());
+
+    QTRY_COMPARE(m_corona->containments().size(), before);
+    QCOMPARE(spy.count(), 0);
+    QCOMPARE(coronaContainmentGroups(), groupsBefore);
+}
+
+void StorageImportTest::synchronizerDoesNotActivateALayoutItCannotImport()
+{
+    CentralLayout carrierLayout(nullptr, writeLayout(QStringLiteral("syncfullcarrier.latte")), QStringLiteral("syncfullcarrier"));
+    carrierLayout.setCorona(m_corona);
+
+    const Data::View carrier = newView(carrierLayout, QStringLiteral("carrier3.latte"));
+    QVERIFY(carrier.isValid());
+    Plasma::Containment *carrierContainment = containmentById(carrier.id.toUInt());
+    QVERIFY(carrierContainment);
+
+    QStringList added;
+    const auto cleanup = qScopeGuard([&] { removeSaturation(carrierContainment, added); });
+    QVERIFY(saturateAppletIds(carrierContainment, added));
+
+    //! in single mode a layout that does get activated adopts every containment of the corona
+    auto *manager = m_corona->layoutsManager();
+    const MemoryUsage::LayoutsMemory previousMode = manager->memoryUsage();
+    manager->setMemoryUsage(MemoryUsage::MultipleLayouts);
+    const auto restoreMode = qScopeGuard([&] { manager->setMemoryUsage(previousMode); });
+
+    const QString name = QStringLiteral("syncfull");
+    writeSynchronizerLayout(name);
+    const QString layoutFile = Layouts::Importer::layoutUserFilePath(name);
+
+    QStringList containmentsInFile;
+    QStringList appletsInFile;
+    {
+        const KConfig file(layoutFile, KConfig::SimpleConfig);
+        const KConfigGroup containments(&file, QStringLiteral("Containments"));
+        containmentsInFile = containments.groupList();
+        appletsInFile = containments.group(QStringLiteral("7")).group(QStringLiteral("Applets")).groupList();
+    }
+    QCOMPARE(containmentsInFile, QStringList{QStringLiteral("7")});
+    QCOMPARE(appletsInFile, QStringList{QStringLiteral("2")});
+
+    auto *sync = manager->synchronizer();
+    const int before = m_corona->containments().size();
+    const QStringList groupsBefore = coronaContainmentGroups();
+    QSignalSpy spy(m_corona, &Plasma::Corona::containmentAdded);
+
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("no free id")));
+    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("not activating layout")));
+    QCOMPARE(sync->activateLayout(name, true), nullptr);
+
+    QVERIFY(sync->centralLayout(name) == nullptr);
+    QVERIFY(!sync->centralLayoutsNames().contains(name));
+    QCOMPARE(m_corona->containments().size(), before);
+    QCOMPARE(coronaContainmentGroups(), groupsBefore);
+    QCOMPARE(spy.count(), 0);
+
+    //! the file is only rewritten when a layout that is active unloads, so this holds today too
+    const KConfig file(layoutFile, KConfig::SimpleConfig);
+    const KConfigGroup containments(&file, QStringLiteral("Containments"));
+    QCOMPARE(containments.groupList(), containmentsInFile);
+    QCOMPARE(containments.group(QStringLiteral("7")).group(QStringLiteral("Applets")).groupList(), appletsInFile);
+}
+
+void StorageImportTest::synchronizerActivatesALayoutItCanImport()
+{
+    auto *manager = m_corona->layoutsManager();
+    const MemoryUsage::LayoutsMemory previousMode = manager->memoryUsage();
+    manager->setMemoryUsage(MemoryUsage::MultipleLayouts);
+    const auto restoreMode = qScopeGuard([&] { manager->setMemoryUsage(previousMode); });
+
+    const QString name = QStringLiteral("syncok");
+    writeSynchronizerLayout(name);
+
+    auto *sync = manager->synchronizer();
+    const int before = m_corona->containments().size();
+
+    CentralLayout *activated = sync->activateLayout(name, true);
+
+    QVERIFY(activated != nullptr);
+    QCOMPARE(sync->centralLayout(name), activated);
+    QCOMPARE(m_corona->containments().size(), before + 1);
 }
 
 QTEST_MAIN(StorageImportTest)

@@ -316,6 +316,8 @@ private Q_SLOTS:
     void deadCompositingBranchesAreCollapsed();
     void synchronizer_runningActivities_usesStatesCache();
     void synchronizer_syncMultipleLayouts_invalidatesStatesCacheOnce();
+    void synchronizer_syncMultipleLayouts_activatesThroughActivateLayout();
+    void synchronizer_activateLayout_keepsTheStartupOrder();
     void statesCache_refresh_callsFetchUnconditionally();
     void waylandInterface_windowFor_usesIndexFastPath();
     void waylandInterface_windowActions_shareShownWindowFor();
@@ -963,6 +965,41 @@ void SourceGuardTest::synchronizer_syncMultipleLayouts_invalidatesStatesCacheOnc
     QVERIFY2(!s.isEmpty(), "syncMultipleLayoutsToActivities() not found");
     QVERIFY2(s.contains(QStringLiteral("m_activityStates.invalidate();")),
              "each sync must refresh the activity-states cache exactly once");
+}
+
+void SourceGuardTest::synchronizer_syncMultipleLayouts_activatesThroughActivateLayout()
+{
+    // The activation steps live in activateLayout(), where a test can drive them. A copy
+    // written back into the sync loop would leave the tested function unused.
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/layouts/synchronizer.cpp")),
+                                            QStringLiteral("void Synchronizer::syncMultipleLayoutsToActivities(QStringList preloadedLayouts)")));
+    QVERIFY2(!s.isEmpty(), "syncMultipleLayoutsToActivities() not found");
+    QVERIFY2(s.contains(QStringLiteral("activateLayout(")),
+             "the sync must activate layouts through activateLayout()");
+    QVERIFY2(!s.contains(QStringLiteral("importToCorona(")),
+             "the sync must not import containments itself");
+    QVERIFY2(!s.contains(QStringLiteral("initContainments(")),
+             "the sync must not run the activation steps itself");
+}
+
+void SourceGuardTest::synchronizer_activateLayout_keepsTheStartupOrder()
+{
+    // Nothing a test can observe tells a reordering apart, and the order is what keeps a layout
+    // from connecting to the corona before its containments exist.
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/layouts/synchronizer.cpp")),
+                                            QStringLiteral("CentralLayout *Synchronizer::activateLayout(const QString &layoutName, bool importContainments)")));
+    QVERIFY2(!s.isEmpty(), "activateLayout() not found");
+
+    const QStringList steps{QStringLiteral("setCorona("), QStringLiteral("importToCorona("), QStringLiteral("initCorona("),
+                            QStringLiteral("addLayout("), QStringLiteral("initContainments(")};
+    int previous = -1;
+
+    for (const QString &step : steps) {
+        const int at = s.indexOf(step);
+        QVERIFY2(at >= 0, qPrintable(QStringLiteral("activateLayout must call %1").arg(step)));
+        QVERIFY2(at > previous, qPrintable(QStringLiteral("%1 is out of order in activateLayout").arg(step)));
+        previous = at;
+    }
 }
 
 void SourceGuardTest::statesCache_refresh_callsFetchUnconditionally()

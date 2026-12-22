@@ -1390,9 +1390,9 @@ QString GenericLayout::storedView(const int &containmentId)
     return Layouts::Storage::self()->storedView(this, containmentId);
 }
 
-void GenericLayout::importToCorona()
+bool GenericLayout::importToCorona()
 {
-    Layouts::Storage::self()->importToCorona(this);
+    return Layouts::Storage::self()->importToCorona(this);
 }
 
 Data::ErrorsList GenericLayout::errors() const

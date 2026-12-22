@@ -16,6 +16,7 @@
 
 // Qt
 #include <QTemporaryDir>
+#include <optional>
 
 // KDE
 #include <KConfigGroup>
@@ -68,7 +69,12 @@ public:
     void lock(const Layout::GenericLayout *layout); //! make it only read-only
     void unlock(const Layout::GenericLayout *layout); //! make it writable which it should be the default
 
-    void importToCorona(const Layout::GenericLayout *layout);
+    //! imports the containments of the layout file into the corona of the layout. False
+    //! when they could not be imported; the corona keeps none of them then. A layout file
+    //! without containments imports fine.
+    //! The cloned views of the layout file are dropped before the import is tried, so the
+    //! file itself can change even when this fails.
+    bool importToCorona(const Layout::GenericLayout *layout);
     void syncToLayoutFile(const Layout::GenericLayout *layout, bool removeLayoutId);
 
     Data::View newView(const Layout::GenericLayout *destination, const Data::View &nextViewData);
@@ -125,11 +131,14 @@ private:
     //! has updated ids for containments and applets based on the corona
     //! loaded ones. Containments in presetContainmentIds (file id -> id)
     //! keep the id they were given, because the corona already created them.
+    //! Returns an empty path, and writes nothing, when an id cannot be made unique.
     QString newUniqueIdsFile(QString originFile, const Layout::GenericLayout *destinationLayout, const QHash<QString, QString> &presetContainmentIds = QHash<QString, QString>());
     //! imports the containments of a layout file into the corona of the layout, with
     //! ids the corona picks and every id in the file rewritten to match, and returns the
-    //! containments for the docks. Needs the corona to be Mutable.
-    QList<Plasma::Containment *> importLayoutFile(const Layout::GenericLayout *layout, QString file);
+    //! containments for the docks. Needs the corona to be Mutable. std::nullopt when the
+    //! ids of the file could not be made unique; no containment of the file is left in the
+    //! corona then. An empty list means the file holds no dock.
+    std::optional<QList<Plasma::Containment *>> importLayoutFile(const Layout::GenericLayout *layout, QString file);
 
     QStringList containmentsIds(const QString &filepath);
     QStringList appletsIds(const QString &filepath);
