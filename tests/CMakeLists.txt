@@ -1020,6 +1020,25 @@ set_tests_properties(viewcontainmentscreentest PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen:configfile=${CMAKE_CURRENT_SOURCE_DIR}/offscreen-two-screens.json;${LATTE_SHELL_STAGE_ENV};${LATTE_NO_SESSION_BUS}"
     FIXTURES_REQUIRED shellpackage)
 
+# GenericLayout::addView against a recording view factory in a headless Corona, with two
+# offscreen screens for the cases that place a view on a screen other than the primary.
+ecm_add_test(genericlayoutaddviewtest.cpp
+    TEST_NAME genericlayoutaddviewtest
+    LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::Network
+        Plasma::Activities KF6::Archive KF6::CoreAddons KF6::Crash KF6::DBusAddons
+        KF6::ConfigQml KF6::ConfigCore KF6::GuiAddons KF6::GlobalAccel KF6::I18n
+        KF6::IconThemes KF6::IconWidgets KF6::KIOWidgets KF6::Notifications
+        KF6::NewStuffWidgets Plasma::Plasma KF6::Svg KF6::Package Plasma::PlasmaQuick
+        Plasma::KWaylandClient LayerShellQt::Interface KF6::XmlGui KF6::WindowSystem
+        KF6::Service Wayland::Client
+)
+target_link_libraries(genericlayoutaddviewtest lattedock-objs)
+target_include_directories(genericlayoutaddviewtest PRIVATE
+    ${CMAKE_SOURCE_DIR}/app ${CMAKE_BINARY_DIR}/app)
+set_tests_properties(genericlayoutaddviewtest PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen:configfile=${CMAKE_CURRENT_SOURCE_DIR}/offscreen-two-screens.json;${LATTE_SHELL_STAGE_ENV};${LATTE_NO_SESSION_BUS}"
+    FIXTURES_REQUIRED shellpackage)
+
 # Storage::importLayoutFile creates containments in a real corona, so the prebuilt-objects
 # trick links storage.cpp.o (minus main.cpp) and drives it through a headless Corona with
 # the staged shell package, which supplies the Latte containment plugin.
@@ -1310,7 +1329,7 @@ if(LATTE_COVERAGE)
         layoutsmodeltest lastactivewindowtest importerlogictest coronaenginegeometrytest
         layoutsmanagertest templatesmanagertest templatenamelocaletest layoutssynchronizertest
         plasmascreenidtest qmlobjectloadertest storageimporttest coronascreenidboundarytest
-        viewcontainmentscreentest)
+        viewcontainmentscreentest genericlayoutaddviewtest)
     foreach(_t ${_latte_cov_targets})
         target_compile_options(${_t} PRIVATE ${LATTE_COV_COMPILE_FLAGS})
         target_link_options(${_t} PRIVATE ${LATTE_COV_LINK_FLAGS})

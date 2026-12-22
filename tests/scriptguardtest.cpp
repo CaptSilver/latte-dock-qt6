@@ -466,7 +466,7 @@ void ScriptGuardTest::testsThatBuildPlasmaObjects_runOnADeadSessionBus()
 
     for (const char *test : {"alternativescreateapplettest", "viewmodelstest", "appletremovaltest",
                              "plasmascreenidtest", "universalsettingstest", "smartlauncheritemtest",
-                             "tasksbackendtest"}) {
+                             "tasksbackendtest", "genericlayoutaddviewtest"}) {
         const int at = cmake.indexOf(QStringLiteral("set_tests_properties(%1 PROPERTIES").arg(QLatin1String(test)));
         QVERIFY2(at != -1, test);
         const int end = cmake.indexOf(QLatin1Char(')'), at);

@@ -7,7 +7,8 @@
 // AbstractLayout's constructor does nothing unless the layout file exists, and CentralLayout's
 // gates on that same result, so the subject can be constructed and destroyed with no Corona
 // behind it. That is what makes the factory handle reachable from a headless test at all --
-// everything else on GenericLayout wants a live Corona.
+// everything else on GenericLayout wants a live Corona. The add-view cases that need one are in
+// genericlayoutaddviewtest.cpp.
 
 #include "layout/centrallayout.h"
 #include "layout/iviewfactory.h"
