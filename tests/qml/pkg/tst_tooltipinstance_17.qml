@@ -83,17 +83,16 @@ TestCase {
           + '     function requestClose(idx) { host.closeRequests.push(idx); }\n'
           + '     function requestActivate(idx) { host.activateRequests.push(idx); }\n'
           + '  }\n'
-          // --- mpris2Source: source-name lookup + data map + control verbs ---
-          + '  property string mprisName: ""\n'
-          + '  property var mprisData: ({})\n'
+          // --- mpris2Source: player lookup + lower-case control forwarders ---
+          + '  property QtObject mprisPlayer: null\n'
           + '  property QtObject mpris2Source: QtObject {\n'
-          + '     property var data: host.mprisData\n'
-          + '     function sourceNameForLauncherUrl(url, pid) { return host.mprisName; }\n'
-          + '     function play(n) { host.mprisCalls.push(["play", n]); }\n'
-          + '     function pause(n) { host.mprisCalls.push(["pause", n]); }\n'
-          + '     function goNext(n) { host.mprisCalls.push(["goNext", n]); }\n'
-          + '     function goPrevious(n) { host.mprisCalls.push(["goPrevious", n]); }\n'
-          + '     function raise(n) { host.mprisCalls.push(["raise", n]); }\n'
+          + '     function playerFor(url, pid) { return host.mprisPlayer; }\n'
+          + '     function isPlaying(p) { return !!p && p.playbackStatus === "Playing"; }\n'
+          + '     function play(p) { host.mprisCalls.push(["play", p]); }\n'
+          + '     function pause(p) { host.mprisCalls.push(["pause", p]); }\n'
+          + '     function goNext(p) { host.mprisCalls.push(["goNext", p]); }\n'
+          + '     function goPrevious(p) { host.mprisCalls.push(["goPrevious", p]); }\n'
+          + '     function raise(p) { host.mprisCalls.push(["raise", p]); }\n'
           + '  }\n'
           // --- appletAbilities.myView.screenGeometry (thumbnail height ratio) ---
           + '  property QtObject appletAbilities: QtObject {\n'
@@ -388,65 +387,149 @@ TestCase {
         compare(w.closeRequests[0], "grp-idx");
     }
 
-    // mpris play-button onClicked: with a live player the playbackLoader builds
-    // playerControlsComp; clicking the play/pause button calls mpris2Source.
-    function test_mprisPlayButton_onClicked() {
-        const w = makeWrapper({ isWin: true, isGroup: true });
-        // Make hasPlayer true: non-empty source name + truthy data entry that is
-        // NOT "Playing" so the click takes the play() branch.
-        w.mprisName = "mpris-firefox";
-        var d = {};
-        d["mpris-firefox"] = {
-            PlaybackStatus: "Paused",
-            CanControl: true, CanPlay: true, CanPause: true,
-            CanGoPrevious: true, CanGoNext: true, CanRaise: true,
-            Metadata: {}
-        };
-        w.mprisData = d;
-        const m = instanceOf(w);
-        verify(m.hasPlayer, "hasPlayer should be true with mocked mpris source");
-        verify(!m.playing, "should not be playing (status Paused)");
+    // Stand-in for a PlayerContainer: notifying lower-case properties only
+    // (Qt rejects upper-case method names in compiled QML, so the verbs live on
+    // the mpris2Source stand-in).
+    function makePlayer(status) {
+        return Qt.createQmlObject(
+            'import QtQuick\n'
+          + 'QtObject {\n'
+          + '  property string playbackStatus: "' + status + '"\n'
+          + '  property bool canControl: true\n'
+          + '  property bool canPlay: true\n'
+          + '  property bool canPause: true\n'
+          + '  property bool canGoPrevious: true\n'
+          + '  property bool canGoNext: true\n'
+          + '  property bool canRaise: true\n'
+          + '  property string track: "Song"\n'
+          + '  property string artist: "Band"\n'
+          + '  property string artUrl: "file:///cover.png"\n'
+          + '}\n', tc, "mprisPlayer");
+    }
 
-        // The playbackLoader is active when hasPlayer; wait for it to build.
-        const playBtn = findFirstWait(m, function(n) {
+    function findPlayButton(m) {
+        return findFirstWait(m, function(n) {
             return typeof n.clicked === "function"
                    && n.hasOwnProperty("icon")
                    && String(n.icon ? n.icon.name : "").indexOf("media-playback") !== -1;
         });
+    }
+
+    function findIconButton(m, iconName) {
+        return findFirstWait(m, function(n) {
+            return typeof n.clicked === "function"
+                   && n.hasOwnProperty("icon")
+                   && String(n.icon ? n.icon.name : "") === iconName;
+        });
+    }
+
+    // mpris play-button onClicked: with a live player the playbackLoader builds
+    // playerControlsComp; clicking the play/pause button asks mpris2Source to
+    // play that player.
+    function test_mprisPlayButton_onClicked() {
+        const w = makeWrapper({ isWin: true, isGroup: true });
+        const player = makePlayer("Paused");
+        w.mprisPlayer = player;
+        const m = instanceOf(w);
+        verify(m.hasPlayer, "hasPlayer should be true with a player");
+        verify(!m.playing, "should not be playing (status Paused)");
+
+        const playBtn = findPlayButton(m);
         verify(playBtn, "play/pause button not found (playbackLoader inactive?)");
 
         playBtn.clicked();
 
         compare(w.mprisCalls.length, 1, "mpris control not invoked");
         compare(w.mprisCalls[0][0], "play", "not-playing click should call play()");
-        compare(w.mprisCalls[0][1], "mpris-firefox", "play() got wrong source name");
+        compare(w.mprisCalls[0][1], player, "play() got the wrong player");
     }
 
     // mpris play-button onClicked, playing state -> pause() branch.
     function test_mprisPlayButton_pauseBranch() {
         const w = makeWrapper({ isWin: true, isGroup: true });
-        w.mprisName = "mpris-firefox";
-        var d = {};
-        d["mpris-firefox"] = {
-            PlaybackStatus: "Playing",
-            CanControl: true, CanPlay: true, CanPause: true,
-            CanGoPrevious: true, CanGoNext: true, CanRaise: true,
-            Metadata: {}
-        };
-        w.mprisData = d;
+        const player = makePlayer("Playing");
+        w.mprisPlayer = player;
         const m = instanceOf(w);
         verify(m.playing, "should be playing (status Playing)");
 
-        const playBtn = findFirstWait(m, function(n) {
-            return typeof n.clicked === "function"
-                   && n.hasOwnProperty("icon")
-                   && String(n.icon ? n.icon.name : "").indexOf("media-playback") !== -1;
-        });
+        const playBtn = findPlayButton(m);
         verify(playBtn, "play/pause button not found");
 
         playBtn.clicked();
         compare(w.mprisCalls[0][0], "pause", "playing click should call pause()");
-        compare(w.mprisCalls[0][1], "mpris-firefox");
+        compare(w.mprisCalls[0][1], player);
+    }
+
+    function test_mprisSkipButtons_callPreviousAndNext() {
+        const w = makeWrapper({ isWin: true, isGroup: true });
+        const player = makePlayer("Paused");
+        w.mprisPlayer = player;
+        const m = instanceOf(w);
+
+        const back = findIconButton(m, "media-skip-backward");
+        const next = findIconButton(m, "media-skip-forward");
+        back.clicked();
+        next.clicked();
+
+        compare(w.mprisCalls.length, 2);
+        compare(w.mprisCalls[0][0], "goPrevious");
+        compare(w.mprisCalls[0][1], player);
+        compare(w.mprisCalls[1][0], "goNext");
+        compare(w.mprisCalls[1][1], player);
+    }
+
+    function test_mprisSkipButtons_followPlayerCapabilities() {
+        const w = makeWrapper({ isWin: true, isGroup: true });
+        const player = makePlayer("Paused");
+        player.canGoPrevious = false;
+        w.mprisPlayer = player;
+        const m = instanceOf(w);
+
+        const back = findIconButton(m, "media-skip-backward");
+        const next = findIconButton(m, "media-skip-forward");
+        compare(back.enabled, false, "previous must be disabled without canGoPrevious");
+        compare(next.enabled, true);
+        verify(!m.canGoBack);
+        verify(m.canGoNext);
+
+        player.canGoNext = false;
+        compare(next.enabled, false, "next must follow canGoNext");
+    }
+
+    function test_mprisTrackArtistAlbumArt_comeFromPlayer() {
+        const w = makeWrapper({ isWin: true, isGroup: true });
+        w.mprisPlayer = makePlayer("Paused");
+        const m = instanceOf(w);
+        compare(m.track, "Song");
+        compare(m.artist, "Band");
+        compare(m.albumArt, "file:///cover.png");
+    }
+
+    function test_noPlayer_hasNoPlaybackControls() {
+        failOnWarning(/mpris2Source|playerFor|playerData/);
+        const w = makeWrapper({ isWin: true, isGroup: true });
+        const m = instanceOf(w);
+        compare(m.hasPlayer, false);
+        compare(m.playing, false);
+        compare(m.track, "");
+        compare(m.artist, "");
+        compare(m.albumArt, "");
+        wait(50);
+        compare(findFirst(m, function(n) {
+            return typeof n.clicked === "function" && n.hasOwnProperty("icon")
+                   && String(n.icon ? n.icon.name : "").indexOf("media-") === 0;
+        }), null, "playback controls must not exist without a player");
+    }
+
+    // The mpris module is optional: without it the Loader in main.qml yields no
+    // item and the delegate must still build without touching it.
+    function test_missingMprisSource_hasNoPlayerAndDoesNotThrow() {
+        failOnWarning(/mpris2Source|playerFor|playerData/);
+        const w = makeWrapper({ isWin: true, isGroup: true, mpris2Source: null });
+        const m = instanceOf(w);
+        compare(m.hasPlayer, false);
+        compare(m.playing, false);
+        compare(m.canControl, false);
     }
 
     // Like findFirst but retries: the playerControls live in a Loader that builds

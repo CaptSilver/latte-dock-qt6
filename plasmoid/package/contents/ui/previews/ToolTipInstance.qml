@@ -39,37 +39,20 @@ Column {
 
     readonly property bool descriptionIsVisible: winDescription.text !== ""
 
-    readonly property string mprisSourceName: mpris2Source.sourceNameForLauncherUrl(toolTipDelegate.launcherUrl, isGroup ? appPid : pidParent)
-    readonly property var playerData: mprisSourceName != "" ? mpris2Source.data[mprisSourceName] : 0
-    readonly property bool hasPlayer: !!mprisSourceName && !!playerData
-    readonly property bool playing: hasPlayer && playerData.PlaybackStatus === "Playing"
-    readonly property bool canControl: hasPlayer && playerData.CanControl
-    readonly property bool canPlay: hasPlayer && playerData.CanPlay
-    readonly property bool canPause: hasPlayer && playerData.CanPause
-    readonly property bool canGoBack: hasPlayer && playerData.CanGoPrevious
-    readonly property bool canGoNext: hasPlayer && playerData.CanGoNext
-    readonly property bool canRaise: hasPlayer && playerData.CanRaise
-    readonly property var currentMetadata: hasPlayer ? playerData.Metadata : ({})
+    readonly property QtObject playerData: mpris2Source ? mpris2Source.playerFor(toolTipDelegate.launcherUrl, isGroup ? appPid : pidParent) : null
+    readonly property bool hasPlayer: playerData !== null
+    readonly property bool playing: hasPlayer && mpris2Source.isPlaying(playerData)
+    readonly property bool canControl: hasPlayer && playerData.canControl
+    readonly property bool canPlay: hasPlayer && playerData.canPlay
+    readonly property bool canPause: hasPlayer && playerData.canPause
+    readonly property bool canGoBack: hasPlayer && playerData.canGoPrevious
+    readonly property bool canGoNext: hasPlayer && playerData.canGoNext
+    readonly property bool canRaise: hasPlayer && playerData.canRaise
 
-    readonly property string track: {
-        var xesamTitle = currentMetadata["xesam:title"]
-        if (xesamTitle) {
-            return xesamTitle;
-        }
-        // if no track title is given, print out the file name
-        var xesamUrl = currentMetadata["xesam:url"] ? currentMetadata["xesam:url"].toString() : ""
-        if (!xesamUrl) {
-            return "";
-        }
-        var lastSlashPos = xesamUrl.lastIndexOf('/')
-        if (lastSlashPos < 0) {
-            return "";
-        }
-        var lastUrlPart = xesamUrl.substring(lastSlashPos + 1)
-        return decodeURIComponent(lastUrlPart);
-    }
-    readonly property string artist: currentMetadata["xesam:artist"] || ""
-    readonly property string albumArt: currentMetadata["mpris:artUrl"] || ""
+    // the player object supplies the file-name fallback for an untitled track
+    readonly property string track: hasPlayer ? playerData.track : ""
+    readonly property string artist: hasPlayer ? playerData.artist : ""
+    readonly property string albumArt: hasPlayer ? playerData.artUrl : ""
 
     //
     function isTaskActive() {
@@ -289,7 +272,7 @@ Column {
                 //                    anchors.fill: parent
 
                 //                    visible: !isWin || !windows[0] && canRaise
-                //                    onClicked: mpris2Source.raise(mprisSourceName)
+                //                    onClicked: mpris2Source.raise(playerData)
                 //                }
 
                 Item {
@@ -369,7 +352,7 @@ Column {
                        id: canGoBackButton
                        enabled: canGoBack
                        icon.name: LayoutMirroring.enabled ? "media-skip-forward" : "media-skip-backward"
-                       onClicked: mpris2Source.goPrevious(mprisSourceName)
+                       onClicked: mpris2Source.goPrevious(playerData)
                    }
 
                    PlasmaComponents.ToolButton {
@@ -379,9 +362,9 @@ Column {
                        icon.name: playing ? "media-playback-pause" : "media-playback-start"
                        onClicked: {
                            if (!playing) {
-                               mpris2Source.play(mprisSourceName);
+                               mpris2Source.play(playerData);
                            } else {
-                               mpris2Source.pause(mprisSourceName);
+                               mpris2Source.pause(playerData);
                            }
                        }
                    }
@@ -391,7 +374,7 @@ Column {
                        id: canGoNextButton
                        enabled: canGoNext
                        icon.name: LayoutMirroring.enabled ? "media-skip-backward" : "media-skip-forward"
-                       onClicked: mpris2Source.goNext(mprisSourceName)
+                       onClicked: mpris2Source.goNext(playerData)
                    }
 
                 }

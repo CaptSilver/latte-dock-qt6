@@ -421,6 +421,7 @@ private Q_SLOTS:
     void packageConfigReadsResolveToASchemaEntry();
     void tasksContextMenu_groupingItemFollowsTheGroupingSetting();
     void tasksContextMenu_hasNoShadeEntry();
+    void tasksMediaControls_useTheMprisModuleThroughMediaPlayers();
     void alternativesHelper_createAppletArgsMatchThePinnedSignature();
     void dialogs_ownTheirUiStructThroughUniquePtr();
     void settingsDialog_fileMenuBuildsActionsThroughTheSharedBuilder();
@@ -4232,6 +4233,35 @@ void SourceGuardTest::tasksContextMenu_hasNoShadeEntry()
     QVERIFY2(!src.contains(QStringLiteral("requestToggleShaded")), "libtaskmanager 6 has no requestToggleShaded");
     QVERIFY2(!src.contains(QStringLiteral("IsShadeable")), "libtaskmanager 6 has no IsShadeable role");
     QVERIFY2(!src.contains(QStringLiteral("IsShaded")), "libtaskmanager 6 has no IsShaded role");
+}
+
+void SourceGuardTest::tasksMediaControls_useTheMprisModuleThroughMediaPlayers()
+{
+    // Plasma 6 ships no "mpris2" dataengine, so the old P5Support source never had a player and
+    // the tooltip and menu controls silently never appeared. Players now come from MediaPlayers.qml,
+    // which main.qml loads; the capitalised PlayerContainer verbs stay in that one file because it
+    // is the one tst_mediaplayers runs against the real module.
+    const QString ui = QStringLiteral("plasmoid/package/contents/ui/");
+    const QString mainQml = withoutComments(readRepoFile(ui + QStringLiteral("main.qml")));
+    const QString menu = withoutComments(readRepoFile(ui + QStringLiteral("ContextMenu.qml")));
+    const QString tooltip = withoutComments(readRepoFile(ui + QStringLiteral("previews/ToolTipInstance.qml")));
+    QVERIFY2(!mainQml.isEmpty() && !menu.isEmpty() && !tooltip.isEmpty(), "a task manager QML file is unreadable");
+
+    QVERIFY2(!mainQml.contains(QStringLiteral("engine: \"mpris2\"")), "main.qml reads the mpris2 dataengine Plasma 6 does not ship");
+    QVERIFY2(!mainQml.contains(QStringLiteral("plasma5support")), "main.qml imports plasma5support only for the removed mpris2 engine");
+    QVERIFY2(mainQml.contains(QStringLiteral("\"MediaPlayers.qml\"")), "main.qml must load MediaPlayers.qml");
+
+    for (const QString &consumer : {menu, tooltip}) {
+        QVERIFY2(!consumer.contains(QStringLiteral("sourceNameForLauncherUrl")), "a consumer still asks for a dataengine source name");
+        QVERIFY2(!consumer.contains(QStringLiteral("mpris2Source.data")), "a consumer still reads dataengine data");
+        for (const QString &verb : {QStringLiteral(".Play("), QStringLiteral(".Pause("), QStringLiteral(".PlayPause("),
+                                    QStringLiteral(".Next("), QStringLiteral(".Previous("), QStringLiteral(".Stop("),
+                                    QStringLiteral(".Quit("), QStringLiteral(".Raise(")}) {
+            QVERIFY2(!consumer.contains(verb), qPrintable(QStringLiteral("a consumer calls the player verb %1 itself; go through MediaPlayers.qml").arg(verb)));
+        }
+    }
+
+    QVERIFY2(menu.contains(QStringLiteral("mediaEntries.addEntries(")), "ContextMenu.qml no longer calls the media entries helper");
 }
 
 void SourceGuardTest::alternativesHelper_createAppletArgsMatchThePinnedSignature()

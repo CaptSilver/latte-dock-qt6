@@ -21,6 +21,7 @@ PlasmaExtras.Menu {
     property bool changingLayout: false
 
     property QtObject mpris2Source
+    readonly property QtObject mediaEntries: ContextMenuMediaEntries {}
     property QtObject backend
 
     property var modelIndex
@@ -162,96 +163,13 @@ PlasmaExtras.Menu {
         });
 
         // Add Media Player control actions
-        var sourceName = mpris2Source.sourceNameForLauncherUrl(launcherUrl, get(atm.AppPid));
+        var player = mpris2Source ? mpris2Source.playerFor(launcherUrl, get(atm.AppPid)) : null;
 
         var winIdList = atm.WinIdList;
 
-        if (sourceName && !(get(winIdList) !== undefined && get(winIdList).length > 1)) {
-            var playerData = mpris2Source.data[sourceName]
-
-            if (playerData.CanControl) {
-                var menuItem = menu.newMenuItem(menu);
-                menuItem.text = i18nc("Play previous track", "Previous Track");
-                menuItem.icon = "media-skip-backward";
-                menuItem.enabled = Qt.binding(function() {
-                    return playerData.CanGoPrevious;
-                });
-                menuItem.clicked.connect(function() {
-                    mpris2Source.goPrevious(sourceName);
-                });
-                menu.addMenuItem(menuItem, virtualDesktopsMenuItem);
-
-                menuItem = menu.newMenuItem(menu);
-                // PlasmaCore Menu doesn't actually handle icons or labels changing at runtime...
-                menuItem.text = Qt.binding(function() {
-                    return playerData.PlaybackStatus === "Playing" ? i18nc("Pause playback", "Pause") : i18nc("Start playback", "Play");
-                });
-                menuItem.icon = Qt.binding(function() {
-                    return playerData.PlaybackStatus === "Playing" ? "media-playback-pause" : "media-playback-start";
-                });
-                menuItem.enabled = Qt.binding(function() {
-                    return playerData.PlaybackStatus === "Playing" ? playerData.CanPause : playerData.CanPlay;
-                });
-                menuItem.clicked.connect(function() {
-                    mpris2Source.playPause(sourceName);
-                });
-                menu.addMenuItem(menuItem, virtualDesktopsMenuItem);
-
-                menuItem = menu.newMenuItem(menu);
-                menuItem.text = i18nc("Play next track", "Next Track");
-                menuItem.icon = "media-skip-forward";
-                menuItem.enabled = Qt.binding(function() {
-                    return playerData.CanGoNext;
-                });
-                menuItem.clicked.connect(function() {
-                    mpris2Source.goNext(sourceName);
-                });
-                menu.addMenuItem(menuItem, virtualDesktopsMenuItem);
-
-                menuItem = menu.newMenuItem(menu);
-                menuItem.text = i18nc("Stop playback", "Stop");
-                menuItem.icon = "media-playback-stop";
-                menuItem.clicked.connect(function() {
-                    mpris2Source.stop(sourceName);
-                });
-                menu.addMenuItem(menuItem, virtualDesktopsMenuItem);
-
-                // Technically media controls and audio streams are separate but for the user they're
-                // semantically related, don't add a separator inbetween.
-                if (!menu.visualParent.hasAudioStream) {
-                    menu.addMenuItem(newSeparator(menu), virtualDesktopsMenuItem);
-                }
-
-                // If we don't have a window associated with the player but we can quit
-                // it through MPRIS we'll offer a "Quit" option instead of "Close"
-                if (!closeWindowItem.visible && playerData.CanQuit) {
-                    menuItem = menu.newMenuItem(menu);
-                    menuItem.text = i18nc("Quit media player app", "Quit");
-                    menuItem.icon = "application-exit";
-                    menuItem.visible = Qt.binding(function() {
-                        return !closeWindowItem.visible;
-                    });
-                    menuItem.clicked.connect(function() {
-                        mpris2Source.quit(sourceName);
-                    });
-                    menu.addMenuItem(menuItem);
-                }
-
-                // If we don't have a window associated with the player but we can raise
-                // it through MPRIS we'll offer a "Restore" option
-                if (!startNewInstanceItem.visible && playerData.CanRaise) {
-                    menuItem = menu.newMenuItem(menu);
-                    menuItem.text = i18nc("Open or bring to the front window of media player app", "Restore");
-                    menuItem.icon = playerData["Desktop Icon Name"];
-                    menuItem.visible = Qt.binding(function() {
-                        return !startNewInstanceItem.visible;
-                    });
-                    menuItem.clicked.connect(function() {
-                        mpris2Source.raise(sourceName);
-                    });
-                    menu.addMenuItem(menuItem, startNewInstanceItem);
-                }
-            }
+        if (player && !(get(winIdList) !== undefined && get(winIdList).length > 1) && player.canControl) {
+            mediaEntries.addEntries(menu, player, mpris2Source, virtualDesktopsMenuItem, startNewInstanceItem,
+                                    closeWindowItem, menu.visualParent.hasAudioStream);
         }
 
         // We allow mute/unmute whenever an application has a stream, regardless of whether it
