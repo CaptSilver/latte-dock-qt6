@@ -17,6 +17,7 @@ namespace Layouts {
 //! free/free-running/valid filtering is unit-testable without the live Corona graph.
 //! Synchronizer keeps gathering the inputs (all activities, running activities, the
 //! assigned-layout keys) from its live managers and delegates the filtering here.
+//! View uses validActivities the same way for its own activity list.
 namespace ActivitySetAlgebra {
 
 //! All activities with every assigned activity id removed (removeAll semantics:

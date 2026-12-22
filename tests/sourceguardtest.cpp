@@ -328,6 +328,7 @@ private Q_SLOTS:
     void synchronizer_freeActivities_delegatesToHelper();
     void synchronizer_freeRunningActivities_delegatesToHelper();
     void synchronizer_validActivities_delegatesToHelper();
+    void view_activities_delegatesToHelper();
     void iconItem_setSource_routesThroughClassifier();
     void iconItem_setLastValidSourceName_usesFilter();
     void iconItem_isValid_delegatesToClassifier();
@@ -1180,6 +1181,15 @@ void SourceGuardTest::synchronizer_validActivities_delegatesToHelper()
     QVERIFY2(!s.isEmpty(), "validActivities() not found");
     QVERIFY2(s.contains(QStringLiteral("ActivitySetAlgebra::validActivities(layoutActivities,activities())")),
              "validActivities must delegate to ActivitySetAlgebra::validActivities");
+}
+
+void SourceGuardTest::view_activities_delegatesToHelper()
+{
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/view/view.cpp")),
+                                            QStringLiteral("QStringList View::activities() const")));
+    QVERIFY2(!s.isEmpty(), "View::activities() not found");
+    QVERIFY2(s.contains(QStringLiteral("ActivitySetAlgebra::validActivities(m_activities,m_corona->activitiesConsumer()->activities())")),
+             "View::activities must delegate to ActivitySetAlgebra::validActivities");
 }
 
 void SourceGuardTest::iconItem_setSource_routesThroughClassifier()

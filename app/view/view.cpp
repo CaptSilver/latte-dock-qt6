@@ -23,6 +23,7 @@
 #include "../declarativeimports/interfaces.h"
 #include "../indicator/factory.h"
 #include "../layout/genericlayout.h"
+#include "../layouts/activitysetalgebra.h"
 #include "../layouts/manager.h"
 #include "../layouts/storage.h"
 #include "../plasma/extended/theme.h"
@@ -1193,17 +1194,8 @@ bool View::isOnActivity(const QString &activity) const
 
 QStringList View::activities() const
 {
-    QStringList running;
-
-    QStringList runningAll = m_corona->activitiesConsumer()->activities(); //! P6: Consumer exposes all activities (no running-only filter)
-
-    for(int i=0; i<m_activities.count(); ++i) {
-        if (runningAll.contains(m_activities[i])) {
-            running << m_activities[i];
-        }
-    }
-
-    return running;
+    //! the consumer lists every activity, stopped ones included
+    return Layouts::ActivitySetAlgebra::validActivities(m_activities, m_corona->activitiesConsumer()->activities());
 }
 
 void View::setActivities(const QStringList &ids)

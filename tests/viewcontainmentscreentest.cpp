@@ -23,6 +23,7 @@
 #include <QtTest>
 
 #include <Plasma/Containment>
+#include <PlasmaActivities/Consumer>
 
 using namespace Latte;
 
@@ -38,6 +39,7 @@ private Q_SLOTS:
     void containmentFollowsTheViewWhetherItIsOnPrimaryOrExplicit();
     void geometryChangeOfAScreenTheViewLeftIsNotForwarded();
     void followingTheSameScreenAgainDoesNotForwardItsGeometryTwice();
+    void activitiesAreLimitedToTheOnesTheSessionKnows();
 
 private:
     QScreen *secondaryScreen() const;
@@ -192,6 +194,23 @@ void ViewContainmentScreenTest::followingTheSameScreenAgainDoesNotForwardItsGeom
     QSignalSpy forwarded(view->positioner(), &ViewPart::Positioner::screenGeometryChanged);
     Q_EMIT primary->geometryChanged(primary->geometry());
     QCOMPARE(forwarded.count(), 1);
+}
+
+void ViewContainmentScreenTest::activitiesAreLimitedToTheOnesTheSessionKnows()
+{
+    //! The view has no containment and no layout, so it has no visibility manager and
+    //! setActivities() only stores the list: nothing reacts to the change. Without a session
+    //! bus the consumer usually knows no activity at all, which makes this a check that ids the
+    //! session does not know are dropped, duplicates included. Keeping known ids and their
+    //! order is covered by the activity set algebra test.
+    QScopedPointer<OriginalView> view(new OriginalView(m_corona, m_corona->screenPool()->primaryScreen(), false));
+
+    const QStringList known = m_corona->activitiesConsumer()->activities();
+    const QString unknown = QStringLiteral("not-an-activity");
+    QVERIFY(!known.contains(unknown));
+
+    view->setActivities(QStringList{unknown} + known + QStringList{unknown});
+    QCOMPARE(view->activities(), known);
 }
 
 QTEST_MAIN(ViewContainmentScreenTest)
