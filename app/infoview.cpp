@@ -20,7 +20,6 @@
 #include <QScreen>
 
 // KDE
-#include <KLocalizedContext>
 #include <KWindowSystem>
 #include <KX11Extras>
 

@@ -18,7 +18,6 @@
 #include "../../wm/waylandlayershell.h"
 
 // KDE
-#include <KLocalizedContext>
 #include <KWindowSystem>
 
 // Plasma

@@ -289,6 +289,7 @@ private Q_SLOTS:
     void libplasmaVersionGuard_seesEveryFormOfRead();
     void libplasmaVersionIsComparedInOneHeader();
     void libplasmaVersionIsNotReadFromQml();
+    void deprecatedLocalizedContextIsNotIncluded();
     void layoutsController_modeIsChanged_delegatesToModel();
     void containmentInterface_updateContainmentConfigProperty_guardReturns();
     void primaryScreen_dereferencesAreNullGuarded();
@@ -471,6 +472,28 @@ void SourceGuardTest::libplasmaVersionIsNotReadFromQml()
     QVERIFY2(scanned > 0, "no QML or JS sources found to scan");
     QVERIFY2(offenders.isEmpty(),
              qPrintable(QStringLiteral("libplasma version reads in QML:\n  %1").arg(offenders.join(QStringLiteral("\n  ")))));
+}
+
+void SourceGuardTest::deprecatedLocalizedContextIsNotIncluded()
+{
+    // The app localizes QML through KLocalizedQmlContext (see QmlObjectLoader); KLocalizedContext
+    // is deprecated and a bare include of it only pulls in a header nothing uses.
+    const QStringList dirs = {QStringLiteral("app"), QStringLiteral("containment"), QStringLiteral("containmentactions"),
+                              QStringLiteral("declarativeimports"), QStringLiteral("plasmoid")};
+    QStringList offenders;
+    int scanned = 0;
+    for (const QString &glob : {QStringLiteral("*.cpp"), QStringLiteral("*.h")}) {
+        for (const QString &abs : sourcesUnder(dirs, glob)) {
+            ++scanned;
+            if (withoutComments(readFile(abs)).contains(QStringLiteral("KLocalizedContext"))) {
+                offenders << relativeToRepo(abs);
+            }
+        }
+    }
+    QVERIFY2(scanned > 0, "no C++ sources found to scan");
+    QVERIFY2(offenders.isEmpty(),
+             qPrintable(QStringLiteral("KLocalizedContext is deprecated, the app localizes QML through KLocalizedQmlContext:\n  %1")
+                            .arg(offenders.join(QStringLiteral("\n  ")))));
 }
 
 void SourceGuardTest::libplasmaVersionIsComparedInOneHeader()

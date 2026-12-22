@@ -21,7 +21,6 @@
 #include <QScreen>
 
 // KDE
-#include <KLocalizedContext>
 #include <KWayland/Client/plasmashell.h>
 #include <KWayland/Client/surface.h>
 #include <KWindowEffects>
