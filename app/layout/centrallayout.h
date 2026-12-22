@@ -70,13 +70,13 @@ Q_SIGNALS:
     void showInMenuChanged();
 
 private Q_SLOTS:
-    void loadConfig();
-    void saveConfig();
+    void loadCentralConfig();
+    void saveCentralConfig();
 
     void onSchemeFileChanged();
 
 private:
-    void init();
+    void initCentral();
 
     void setScheme(Latte::WindowSystem::SchemeColors *_scheme);
 

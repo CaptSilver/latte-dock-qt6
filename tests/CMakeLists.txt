@@ -717,6 +717,25 @@ target_include_directories(genericlayouttest PRIVATE
     ${CMAKE_SOURCE_DIR}/app ${CMAKE_BINARY_DIR}/app)
 set_tests_properties(genericlayouttest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# A file-backed CentralLayout with no Corona is enough to exercise its settings
+# persistence: the setters only assign and emit, and the Corona-dependent handlers are
+# wired in initCorona(), which the test never calls. Same prebuilt-objects link as
+# genericlayouttest.
+ecm_add_test(centrallayouttest.cpp
+    TEST_NAME centrallayouttest
+    LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::Network
+        Plasma::Activities KF6::Archive KF6::CoreAddons KF6::Crash KF6::DBusAddons
+        KF6::ConfigQml KF6::ConfigCore KF6::GuiAddons KF6::GlobalAccel KF6::I18n
+        KF6::IconThemes KF6::IconWidgets KF6::KIOWidgets KF6::Notifications
+        KF6::NewStuffWidgets Plasma::Plasma KF6::Svg KF6::Package Plasma::PlasmaQuick
+        Plasma::KWaylandClient LayerShellQt::Interface KF6::XmlGui KF6::WindowSystem
+        Wayland::Client
+)
+target_link_libraries(centrallayouttest lattedock-objs)
+target_include_directories(centrallayouttest PRIVATE
+    ${CMAKE_SOURCE_DIR}/app ${CMAKE_BINARY_DIR}/app)
+set_tests_properties(centrallayouttest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # tasktools.cpp / schemecolors.cpp are linked from the whole app object graph, so the
 # prebuilt-objects trick links the real
 # compiled wm/tasktools.cpp.o and wm/schemecolors.cpp.o (minus main.cpp) and drives
@@ -1239,7 +1258,7 @@ if(LATTE_COVERAGE)
         # GLOB-behavioral tests link the (now instrumented) app objects; listing them
         # gives their binaries the profile link flag and the export object set, which
         # is what makes the Corona-coupled core count toward whole-app coverage.
-        universalsettingstest storagetest genericlayouttest schemesmodeltest colorsmodeltest viewsmodeltest
+        universalsettingstest storagetest genericlayouttest centrallayouttest schemesmodeltest colorsmodeltest viewsmodeltest
         layoutsmodeltest lastactivewindowtest importerlogictest coronaenginegeometrytest
         layoutsmanagertest templatesmanagertest layoutssynchronizertest
         plasmascreenidtest qmlobjectloadertest storageimporttest coronascreenidboundarytest

@@ -115,17 +115,28 @@ Q_SIGNALS:
     void textColorChanged();
     void versionChanged();
 
-protected Q_SLOTS:
-    void loadConfig();
-    void saveConfig();
-
 protected:
-    void init();
     void setName(QString name);
     void setFile(QString file);
 
 protected:
     bool m_loadedCorrectly{false};
+
+    QString m_lastUsedActivity; //the last used activity for this layout
+
+    QString m_layoutFile;
+    QString m_layoutName;
+
+    KConfigGroup m_layoutGroup;
+
+private Q_SLOTS:
+    void loadConfig();
+    void saveConfig();
+
+private:
+    void init();
+
+private:
     bool m_preferredForShortcutsTouched{false};
 
     //! a layout file with no version key is read as the current version
@@ -136,19 +147,12 @@ protected:
     QString m_customBackground;
     QString m_customTextColor;
     QString m_color;
-    QString m_lastUsedActivity; //the last used activity for this layout
     QString m_icon;
     QString m_schemeFile;
 
     BackgroundStyle m_backgroundStyle{ColorBackgroundStyle};
 
-    QString m_layoutFile;
-    QString m_layoutName;
-
     QStringList m_launchers;
-
-    KConfigGroup m_layoutGroup;
-
 };
 
 }

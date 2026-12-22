@@ -387,6 +387,7 @@ private Q_SLOTS:
     void qmldirExportsResolveToTheirFiles();
     void comboBoxDropsItsDeadMobileTextMachinery();
     void layout_deadTypeEnumIsGone();
+    void centralLayout_doesNotReuseTheBaseConfigNames();
     void dataLayerIncludesStayInsideTheDataLayer();
     void plasmaScreenPoolHasOneOwner();
     void enumsNobodyReadsAreGone();
@@ -3018,6 +3019,27 @@ void SourceGuardTest::enumsNobodyReadsAreGone()
     QVERIFY2(!types.isEmpty(), "apptypes.h is unreadable");
     QVERIFY2(!types.contains(QRegularExpression(QStringLiteral("\\bUpdatedState\\b"))),
              "apptypes.h still declares ImportExport::UpdatedState, which nothing returns");
+}
+
+void SourceGuardTest::centralLayout_doesNotReuseTheBaseConfigNames()
+{
+    // A member of CentralLayout named like AbstractLayout's hides it without overriding it, and an
+    // unqualified call or connect left on the old name still compiles and runs only the base half,
+    // so the central keys silently stop loading or saving. The names must stay distinct.
+    for (const QString &rel : {QStringLiteral("app/layout/centrallayout.h"), QStringLiteral("app/layout/centrallayout.cpp")}) {
+        const QString src = withoutComments(readRepoFile(rel));
+        QVERIFY2(!src.isEmpty(), qPrintable(QStringLiteral("%1 is unreadable").arg(rel)));
+
+        for (const QString &pattern : {QStringLiteral("\\bloadConfig\\b"), QStringLiteral("\\bsaveConfig\\b"), QStringLiteral("\\binit\\s*\\(")}) {
+            QVERIFY2(!src.contains(QRegularExpression(pattern)),
+                     qPrintable(QStringLiteral("%1 uses a name AbstractLayout already owns (%2)").arg(rel, pattern)));
+        }
+    }
+
+    const QString header = withoutComments(readRepoFile(QStringLiteral("app/layout/centrallayout.h")));
+    for (const QString &name : {QStringLiteral("loadCentralConfig"), QStringLiteral("saveCentralConfig"), QStringLiteral("initCentral")}) {
+        QVERIFY2(header.contains(name), qPrintable(QStringLiteral("centrallayout.h no longer declares %1").arg(name)));
+    }
 }
 
 void SourceGuardTest::layout_deadTypeEnumIsGone()

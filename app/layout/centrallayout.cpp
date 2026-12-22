@@ -30,8 +30,8 @@ CentralLayout::CentralLayout(QObject *parent, QString layoutFile, QString assign
     : Layout::GenericLayout(parent, layoutFile, assignedName)
 {
     if (m_loadedCorrectly) {
-        loadConfig();
-        init();
+        loadCentralConfig();
+        initCentral();
     }
 }
 
@@ -39,11 +39,11 @@ CentralLayout::~CentralLayout()
 {
 }
 
-void CentralLayout::init()
+void CentralLayout::initCentral()
 {
-    connect(this, &GenericLayout::activitiesChanged, this, &CentralLayout::saveConfig);
-    connect(this, &CentralLayout::disableBordersForMaximizedWindowsChanged, this, &CentralLayout::saveConfig);
-    connect(this, &CentralLayout::showInMenuChanged, this, &CentralLayout::saveConfig);
+    connect(this, &GenericLayout::activitiesChanged, this, &CentralLayout::saveCentralConfig);
+    connect(this, &CentralLayout::disableBordersForMaximizedWindowsChanged, this, &CentralLayout::saveCentralConfig);
+    connect(this, &CentralLayout::showInMenuChanged, this, &CentralLayout::saveCentralConfig);
 }
 
 bool CentralLayout::initCorona()
@@ -173,7 +173,7 @@ void CentralLayout::onSchemeFileChanged()
     setScheme(m_corona->wm()->schemesTracker()->schemeForFile(schemeFile()));
 }
 
-void CentralLayout::loadConfig()
+void CentralLayout::loadCentralConfig()
 {
     m_disableBordersForMaximizedWindows = m_layoutGroup.readEntry("disableBordersForMaximizedWindows", false);
     m_showInMenu = m_layoutGroup.readEntry("showInMenu", false);     
@@ -182,7 +182,7 @@ void CentralLayout::loadConfig()
     Q_EMIT activitiesChanged();
 }
 
-void CentralLayout::saveConfig()
+void CentralLayout::saveCentralConfig()
 {
     qDebug() << "CENTRAL layout is saving... for layout:" << m_layoutName;
     m_layoutGroup.writeEntry("showInMenu", m_showInMenu);
