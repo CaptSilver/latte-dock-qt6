@@ -17,6 +17,9 @@
 // from the stored applet order is checked as a pure function, and the paths where the QML root
 // builds no splitter or applet container must leave the layouts empty instead of dereferencing
 // the missing item.
+// The same fixture checks the config round trip of the applet-id lists (parsed on restore,
+// written back on save, pruned of ids whose applet is gone) and where a widget dropped outside
+// every layout ends up: at the nearer end of the layout closest to the pointer.
 
 #include <QtTest>
 #include <QGuiApplication>
@@ -69,6 +72,16 @@ private Q_SLOTS:
     void restore_justifyParksSplittersInStartAndEndLayouts();
     void plannedAppletOrder_data();
     void plannedAppletOrder();
+    void restore_readsOptionListsAndDropsIdsOfMissingApplets();
+    void restore_emptyStoredListsGiveEmptyLists();
+    void optionChange_afterRestoreIsWrittenToConfig();
+    void removedApplet_isDroppedFromOptionListsOnNextSave();
+    void dropOutsideLayouts_landsAtNearerEndOfMainLayout_data();
+    void dropOutsideLayouts_landsAtNearerEndOfMainLayout();
+    void dropBesideStartLayout_landsAtItsNearerEnd_data();
+    void dropBesideStartLayout_landsAtItsNearerEnd();
+    void dropBesideEndLayout_landsAtItsNearerEnd_data();
+    void dropBesideEndLayout_landsAtItsNearerEnd();
 };
 
 void LayoutManagerTest::lockedZoomApplets_setAndSignal()
@@ -580,6 +593,200 @@ void LayoutManagerTest::plannedAppletOrder()
     QFETCH(QList<int>, expected);
 
     QCOMPARE(LayoutManager::plannedAppletOrder(recorded, loaded, justify, position, position2), expected);
+}
+
+//! Puts an item in @p layout that looks like a container to save(): its "applet" property
+//! is an object whose "id" property is @p id.
+static QQuickItem *addApplet(QQuickItem *layout, int id)
+{
+    QQuickItem *item = new QQuickItem(layout);
+    QObject *applet = new QObject(item);
+    applet->setProperty("id", id);
+    item->setProperty("applet", QVariant::fromValue<QObject *>(applet));
+    return item;
+}
+
+//! Lays the three layouts out on one row of the root, each 100x40 with a 100 px gap between
+//! them, the start layout at @p offset.
+static void placeLayouts(ConfiguredManager &fixture, qreal offset = 0)
+{
+    QQuickItem *layouts[] = {&fixture.start, &fixture.main, &fixture.end};
+    for (int i = 0; i < 3; ++i) {
+        layouts[i]->setParentItem(&fixture.root);
+        layouts[i]->setPosition(QPointF(offset + i * 200, 0));
+        layouts[i]->setSize(QSizeF(100, 40));
+    }
+}
+
+static QQuickItem *addPlainChild(QQuickItem *layout)
+{
+    QQuickItem *child = new QQuickItem(layout);
+    child->setSize(QSizeF(20, 40));
+    return child;
+}
+
+void LayoutManagerTest::restore_readsOptionListsAndDropsIdsOfMissingApplets()
+{
+    ConfiguredManager fixture(Latte::Types::Center);
+    addApplet(&fixture.main, 3);
+    addApplet(&fixture.main, 7);
+    fixture.map->insert(Latte::ConfigKeys::LOCKEDZOOMAPPLETS, QStringLiteral("3;9;"));
+    fixture.map->insert(Latte::ConfigKeys::USERBLOCKSCOLORIZINGAPPLETS, QStringLiteral("7;9"));
+
+    fixture.lm.restore();
+
+    QCOMPARE(fixture.lm.appletOrder(), (QList<int>{3, 7}));
+    QCOMPARE(fixture.lm.lockedZoomApplets(), (QList<int>{3}));
+    QCOMPARE(fixture.lm.userBlocksColorizingApplets(), (QList<int>{7}));
+    QCOMPARE((*fixture.map)[Latte::ConfigKeys::APPLETORDER].toString(), QStringLiteral("3;7"));
+}
+
+void LayoutManagerTest::restore_emptyStoredListsGiveEmptyLists()
+{
+    ConfiguredManager fixture(Latte::Types::Center);
+    fixture.map->insert(Latte::ConfigKeys::LOCKEDZOOMAPPLETS, QString());
+    fixture.map->insert(Latte::ConfigKeys::USERBLOCKSCOLORIZINGAPPLETS, QString());
+
+    fixture.lm.restore();
+
+    QVERIFY(fixture.lm.appletOrder().isEmpty());
+    QVERIFY(fixture.lm.lockedZoomApplets().isEmpty());
+    QVERIFY(fixture.lm.userBlocksColorizingApplets().isEmpty());
+}
+
+void LayoutManagerTest::optionChange_afterRestoreIsWrittenToConfig()
+{
+    ConfiguredManager fixture(Latte::Types::Center);
+    addApplet(&fixture.main, 3);
+    addApplet(&fixture.main, 7);
+    fixture.map->insert(Latte::ConfigKeys::LOCKEDZOOMAPPLETS, QStringLiteral("3"));
+    fixture.lm.restore();
+
+    fixture.lm.setOption(7, QStringLiteral("lockZoom"), true);
+
+    QCOMPARE((*fixture.map)[Latte::ConfigKeys::LOCKEDZOOMAPPLETS].toString(), QStringLiteral("3;7"));
+}
+
+void LayoutManagerTest::removedApplet_isDroppedFromOptionListsOnNextSave()
+{
+    ConfiguredManager fixture(Latte::Types::Center);
+    addApplet(&fixture.main, 3);
+    QQuickItem *seven = addApplet(&fixture.main, 7);
+    fixture.map->insert(Latte::ConfigKeys::LOCKEDZOOMAPPLETS, QStringLiteral("3;7"));
+    fixture.map->insert(Latte::ConfigKeys::USERBLOCKSCOLORIZINGAPPLETS, QStringLiteral("7"));
+    fixture.lm.restore();
+    QCOMPARE(fixture.lm.lockedZoomApplets(), (QList<int>{3, 7}));
+    QCOMPARE(fixture.lm.userBlocksColorizingApplets(), (QList<int>{7}));
+
+    seven->setParentItem(nullptr);
+    delete seven;
+    fixture.lm.save();
+
+    QCOMPARE(fixture.lm.appletOrder(), (QList<int>{3}));
+    QCOMPARE(fixture.lm.lockedZoomApplets(), (QList<int>{3}));
+    QVERIFY(fixture.lm.userBlocksColorizingApplets().isEmpty());
+    QCOMPARE((*fixture.map)[Latte::ConfigKeys::LOCKEDZOOMAPPLETS].toString(), QStringLiteral("3"));
+    QCOMPARE((*fixture.map)[Latte::ConfigKeys::USERBLOCKSCOLORIZINGAPPLETS].toString(), QString());
+}
+
+void LayoutManagerTest::dropOutsideLayouts_landsAtNearerEndOfMainLayout_data()
+{
+    QTest::addColumn<bool>("hasChild");
+    QTest::addColumn<int>("x");
+    QTest::addColumn<bool>("itemFirst");
+
+    QTest::newRow("before the layout") << true << 190 << true;
+    QTest::newRow("past the layout") << true << 310 << false;
+    QTest::newRow("empty layout, before") << false << 190 << true;
+    QTest::newRow("empty layout, past") << false << 310 << true;
+}
+
+void LayoutManagerTest::dropOutsideLayouts_landsAtNearerEndOfMainLayout()
+{
+    QFETCH(bool, hasChild);
+    QFETCH(int, x);
+    QFETCH(bool, itemFirst);
+
+    ConfiguredManager fixture(Latte::Types::Center);
+    placeLayouts(fixture);
+    QQuickItem *a = hasChild ? addPlainChild(&fixture.main) : nullptr;
+    QQuickItem item;
+
+    fixture.lm.insertAtCoordinates(&item, x, 20);
+
+    QList<QQuickItem *> expected;
+    if (!a) {
+        expected = {&item};
+    } else if (itemFirst) {
+        expected = {&item, a};
+    } else {
+        expected = {a, &item};
+    }
+    QCOMPARE(fixture.main.childItems(), expected);
+}
+
+void LayoutManagerTest::dropBesideStartLayout_landsAtItsNearerEnd_data()
+{
+    QTest::addColumn<qreal>("offset");
+    QTest::addColumn<bool>("withSplitter");
+    QTest::addColumn<int>("x");
+    QTest::addColumn<bool>("itemBeforeChild");
+
+    QTest::newRow("past the start layout") << qreal(0) << false << 110 << false;
+    QTest::newRow("before the start layout") << qreal(50) << false << 40 << true;
+    QTest::newRow("past the start layout, splitter last") << qreal(0) << true << 110 << false;
+}
+
+void LayoutManagerTest::dropBesideStartLayout_landsAtItsNearerEnd()
+{
+    QFETCH(qreal, offset);
+    QFETCH(bool, withSplitter);
+    QFETCH(int, x);
+    QFETCH(bool, itemBeforeChild);
+
+    ConfiguredManager fixture(Latte::Types::Justify);
+    placeLayouts(fixture, offset);
+    QQuickItem *a = addPlainChild(&fixture.start);
+    QQuickItem *splitter = withSplitter ? addSplitter(&fixture.start, true) : nullptr;
+    QQuickItem item;
+
+    fixture.lm.insertAtCoordinates(&item, x, 20);
+
+    QList<QQuickItem *> expected;
+    if (itemBeforeChild) {
+        expected = {&item, a};
+    } else {
+        expected = {a, &item};
+    }
+    if (splitter) {
+        expected << splitter;
+    }
+    QCOMPARE(fixture.start.childItems(), expected);
+}
+
+void LayoutManagerTest::dropBesideEndLayout_landsAtItsNearerEnd_data()
+{
+    QTest::addColumn<int>("x");
+    QTest::addColumn<bool>("itemFirst");
+
+    QTest::newRow("past the end layout") << 510 << false;
+    QTest::newRow("before the end layout") << 390 << true;
+}
+
+void LayoutManagerTest::dropBesideEndLayout_landsAtItsNearerEnd()
+{
+    QFETCH(int, x);
+    QFETCH(bool, itemFirst);
+
+    ConfiguredManager fixture(Latte::Types::Justify);
+    placeLayouts(fixture);
+    QQuickItem *a = addPlainChild(&fixture.end);
+    QQuickItem item;
+
+    fixture.lm.insertAtCoordinates(&item, x, 20);
+
+    const QList<QQuickItem *> expected = itemFirst ? QList<QQuickItem *>{&item, a} : QList<QQuickItem *>{a, &item};
+    QCOMPARE(fixture.end.childItems(), expected);
 }
 
 int main(int argc, char *argv[])

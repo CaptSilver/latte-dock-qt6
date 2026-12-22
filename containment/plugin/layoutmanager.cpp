@@ -1063,7 +1063,7 @@ void LayoutManager::insertAtCoordinates(QQuickItem *item, const int &x, const in
             insertAtLayoutHead(m_mainLayout, item);
         }
     } else if (startdistance < maindistance && startdistance < enddistance) {
-        if (maintaildistance <= mainheaddistance) {
+        if (starttaildistance <= startheaddistance) {
             insertAtLayoutTail(m_startLayout, item);
         } else {
             insertAtLayoutHead(m_startLayout, item);

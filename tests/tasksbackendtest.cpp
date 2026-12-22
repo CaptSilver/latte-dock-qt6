@@ -32,6 +32,7 @@ private Q_SLOTS:
     void taskManagerItemRoundTrips();
     void tryDecodeApplicationsUrlPassesThroughUnknown();
     void windowViewAvailableIsQueryable();
+    void placesActionsAreOnlyOfferedForFileManagers();
 
 private:
     QString writeFile(const QTemporaryDir &dir, const QString &name, const QString &body);
@@ -162,6 +163,20 @@ void TasksBackendTest::windowViewAvailableIsQueryable()
     const QVariant v = backend.property("windowViewAvailable");
     QVERIFY(v.isValid());
     QVERIFY(v.typeId() == QMetaType::Bool);
+}
+
+void TasksBackendTest::placesActionsAreOnlyOfferedForFileManagers()
+{
+    Backend backend;
+    QTemporaryDir dir;
+    const QString path = writeFile(dir, QStringLiteral("editor.desktop"),
+                                   QStringLiteral("[Desktop Entry]\nType=Application\nName=T\nExec=true\nCategories=Qt;KDE;\n"));
+    QVERIFY(!path.isEmpty());
+    QObject parent;
+
+    QVERIFY(backend.placesActions(QUrl::fromLocalFile(path), false, &parent).isEmpty());
+    QVERIFY(backend.placesActions(QUrl::fromLocalFile(path), true, &parent).isEmpty());
+    QVERIFY(parent.children().isEmpty()); // no QAction was parented to it
 }
 
 QTEST_MAIN(TasksBackendTest)
