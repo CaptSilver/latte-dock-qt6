@@ -18,7 +18,7 @@ namespace Dialog {
 
 ScreensDialog::ScreensDialog(SettingsDialog *parent, Controller::Layouts *controller)
     : GenericDialog(parent),
-      m_ui(new Ui::ScreensDialog),
+      m_ui(std::make_unique<Ui::ScreensDialog>()),
       m_layoutsController(controller)
 {
     setAttribute(Qt::WA_DeleteOnClose, true);
@@ -42,7 +42,7 @@ Latte::Corona *ScreensDialog::corona() const
 
 Ui::ScreensDialog *ScreensDialog::ui() const
 {
-    return m_ui;
+    return m_ui.get();
 }
 
 Controller::Layouts *ScreensDialog::layoutsController() const

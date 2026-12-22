@@ -19,7 +19,7 @@ namespace Dialog {
 
 ActionsDialog::ActionsDialog(QDialog *parent, Handler::TabPreferences *handler)
     : GenericDialog(parent),
-      m_ui(new Ui::ActionsDialog), /*this is necessary, in order to create the ui*/
+      m_ui(std::make_unique<Ui::ActionsDialog>()),
       m_preferencesHandler(handler)
 {
     setAttribute(Qt::WA_DeleteOnClose, true);
@@ -32,7 +32,7 @@ ActionsDialog::~ActionsDialog()
 
 Ui::ActionsDialog *ActionsDialog::ui() const
 {
-    return m_ui;
+    return m_ui.get();
 }
 
 Handler::TabPreferences *ActionsDialog::preferencesHandler() const

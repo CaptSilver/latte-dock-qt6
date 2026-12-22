@@ -10,7 +10,8 @@
 //
 // addTwinAction is what makes that unrepresentable. This drives it directly:
 // Handler::Generic only stores the dialog pointer, so a null one is enough to
-// build the widgets headlessly.
+// build the widgets headlessly. The action-building half is shared with menu
+// entries that have no button, through the static newAction.
 
 #include "generichandler.h"
 
@@ -53,6 +54,8 @@ private Q_SLOTS:
     void twinButtonTakesTheActionsOwnTooltip();
     void twinActionKeepsItsPlaceInTheMenu();
     void twinCarriesCheckableThrough();
+    void buttonlessActionCarriesIconShortcutAndTooltip();
+    void buttonlessActionWithoutTooltipFallsBackToItsText();
 };
 
 void GenericHandlerTest::twinButtonTakesTheActionsOwnTooltip()
@@ -130,6 +133,60 @@ void GenericHandlerTest::twinCarriesCheckableThrough()
 
     QVERIFY(checkableAction->isCheckable());
     QVERIFY(checkable.isCheckable());
+}
+
+void GenericHandlerTest::buttonlessActionCarriesIconShortcutAndTooltip()
+{
+    QObject owner;
+    QMenu menu;
+
+    QAction *first = menu.addAction(QStringLiteral("Already here"));
+    menu.addSeparator();
+
+    const QString tooltip = QStringLiteral("Examine your screens");
+    QAction *action = Handler::Generic::newAction(&owner,
+                                                  &menu,
+                                                  QStringLiteral("&Screens..."),
+                                                  QStringLiteral("document-properties"),
+                                                  tooltip,
+                                                  QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_S));
+
+    QVERIFY(action);
+    QCOMPARE(action->parent(), &owner);
+    QCOMPARE(action->text(), QStringLiteral("&Screens..."));
+    QCOMPARE(action->toolTip(), tooltip);
+    QCOMPARE(action->shortcut(), QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_S));
+    // No icon-name check: the offscreen theme has no such icon, so icon().name() is empty.
+
+    QCOMPARE(menu.actions().count(), 3);
+    QCOMPARE(menu.actions().at(0), first);
+    QVERIFY(menu.actions().at(1)->isSeparator());
+    QCOMPARE(menu.actions().at(2), action);
+
+    // A null menu leaves the action in no menu at all.
+    QAction *loose = Handler::Generic::newAction(&owner,
+                                                 nullptr,
+                                                 QStringLiteral("Loose"),
+                                                 QStringLiteral("edit-copy"),
+                                                 QStringLiteral("Not in a menu"),
+                                                 QKeySequence());
+    QVERIFY(loose);
+    QCOMPARE(loose->parent(), &owner);
+    QCOMPARE(menu.actions().count(), 3);
+}
+
+void GenericHandlerTest::buttonlessActionWithoutTooltipFallsBackToItsText()
+{
+    QObject owner;
+
+    QAction *action = Handler::Generic::newAction(&owner,
+                                                  nullptr,
+                                                  QStringLiteral("&Quit Latte"),
+                                                  QStringLiteral("application-exit"),
+                                                  QString(),
+                                                  QKeySequence(Qt::CTRL | Qt::Key_Q));
+
+    QCOMPARE(action->toolTip(), QStringLiteral("Quit Latte"));
 }
 
 QTEST_MAIN(GenericHandlerTest)

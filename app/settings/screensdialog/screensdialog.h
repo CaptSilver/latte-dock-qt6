@@ -10,6 +10,9 @@
 #include "../generic/genericdialog.h"
 #include "../settingsdialog/settingsdialog.h"
 
+// C++
+#include <memory>
+
 // Qt
 #include <QDialog>
 #include <QObject>
@@ -70,7 +73,7 @@ private:
 
     Latte::Corona *m_corona{nullptr};
 
-    Ui::ScreensDialog *m_ui{nullptr};
+    std::unique_ptr<Ui::ScreensDialog> m_ui;
     Controller::Layouts *m_layoutsController{nullptr};
 
     Handler::ScreensHandler *m_handler{nullptr};

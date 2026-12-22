@@ -412,6 +412,8 @@ private Q_SLOTS:
     void tasksContextMenu_groupingItemFollowsTheGroupingSetting();
     void tasksContextMenu_hasNoShadeEntry();
     void alternativesHelper_createAppletArgsMatchThePinnedSignature();
+    void dialogs_ownTheirUiStructThroughUniquePtr();
+    void settingsDialog_fileMenuBuildsActionsThroughTheSharedBuilder();
 };
 
 void SourceGuardTest::libplasmaVersionGuard_seesEveryFormOfRead_data()
@@ -2106,6 +2108,8 @@ void SourceGuardTest::orphanHeaderDeclarationsAreGone()
         //! member of an unrelated class, so a bare grep reports the sibling and moves on
         {"app/shortcuts/globalshortcuts.h", "modifiersChanged"},
         {"app/settings/settingsdialog/settingsdialog.h", "initLayoutMenu"},
+        {"app/settings/settingsdialog/settingsdialog.h", "showLayoutInformation"},
+        {"app/settings/settingsdialog/settingsdialog.h", "showScreensInformation"},
         {"app/layout/abstractlayout.h", "setTextColor"},
         {"app/view/view.h", "initSignalingForLocationChangeSliding"},
         {"app/view/view.h", "updateAppletContainsMethod"},
@@ -4004,6 +4008,67 @@ void SourceGuardTest::alternativesHelper_createAppletArgsMatchThePinnedSignature
              qPrintable(QStringLiteral("loadAlternative invokes %1, which is not the signature alternativescreateapplettest checks libplasma for").arg(signature)));
     QVERIFY2(pinned.contains(QStringLiteral("returnMetaType().name(),\"%1\")").arg(returned.captured(1))),
              qPrintable(QStringLiteral("loadAlternative expects %1 back, which is not the return type alternativescreateapplettest checks libplasma for").arg(returned.captured(1))));
+}
+
+// The uic struct is a plain struct of widget pointers, not a QObject, so the dialog's child
+// tree never reaps it. Freeing it has no observable effect and plain ctest does not run
+// LeakSanitizer, so this pins the ownership in the source instead of watching for a leak.
+void SourceGuardTest::dialogs_ownTheirUiStructThroughUniquePtr()
+{
+    static const QRegularExpression rawNew(QStringLiteral("\\bnew\\s+Ui::"));
+    static const QRegularExpression owned(QStringLiteral("std::make_unique<Ui::(\\w+)>"));
+
+    QStringList classes;
+    QStringList rawSites;
+    QStringList missingOwner;
+    for (const QString &abs : sourcesUnder(QStringList() << QStringLiteral("app"), QStringLiteral("*.cpp"))) {
+        const QString src = withoutComments(readRepoFile(relativeToRepo(abs)));
+        if (rawNew.match(src).hasMatch()) {
+            rawSites << relativeToRepo(abs);
+        }
+
+        QRegularExpressionMatchIterator it = owned.globalMatch(src);
+        if (!it.hasNext()) {
+            continue;
+        }
+        QString headerPath = abs;
+        headerPath.chop(3);
+        headerPath += QStringLiteral("h");
+        const QString header = withoutComments(readRepoFile(relativeToRepo(headerPath)));
+        while (it.hasNext()) {
+            const QString name = it.next().captured(1);
+            classes << name;
+            if (!header.contains(QStringLiteral("std::unique_ptr<Ui::%1> m_ui").arg(name))) {
+                missingOwner << QStringLiteral("%1 (%2)").arg(relativeToRepo(headerPath), name);
+            }
+        }
+    }
+
+    QVERIFY2(rawSites.isEmpty(), qPrintable(QStringLiteral("raw new Ui:: in %1").arg(rawSites.join(QStringLiteral(", ")))));
+    QVERIFY2(!classes.isEmpty(), "no std::make_unique<Ui::...> found under app/: the scan read nothing");
+    QVERIFY2(missingOwner.isEmpty(), qPrintable(QStringLiteral("header does not hold the struct in a unique_ptr: %1").arg(missingOwner.join(QStringLiteral(", ")))));
+    // None of these may disappear from the scan, or the guard stops covering that dialog.
+    for (const QString &dialog : {QStringLiteral("SettingsDialog"), QStringLiteral("ViewsDialog"), QStringLiteral("DetailsDialog"),
+                                  QStringLiteral("ActionsDialog"), QStringLiteral("ScreensDialog"), QStringLiteral("ExportTemplateDialog")}) {
+        QVERIFY2(classes.contains(dialog), qPrintable(QStringLiteral("%1 is not built through make_unique").arg(dialog)));
+    }
+}
+
+void SourceGuardTest::settingsDialog_fileMenuBuildsActionsThroughTheSharedBuilder()
+{
+    const QString menu = stripped(functionBody(readRepoFile(QStringLiteral("app/settings/settingsdialog/settingsdialog.cpp")),
+                                               QStringLiteral("void SettingsDialog::initFileMenu()")));
+    QVERIFY2(!menu.isEmpty(), "SettingsDialog::initFileMenu() not found");
+    QVERIFY2(menu.contains(QStringLiteral("newAction(")), "initFileMenu must build its actions through Generic::newAction");
+    for (const QString &call : {QStringLiteral("->setIcon("), QStringLiteral("->setShortcut("), QStringLiteral("->setToolTip(")}) {
+        QVERIFY2(!menu.contains(call), qPrintable(QStringLiteral("initFileMenu hand-builds an action again: %1").arg(call)));
+    }
+
+    const QString twin = stripped(functionBody(readRepoFile(QStringLiteral("app/settings/generic/generichandler.cpp")),
+                                               QStringLiteral("QAction *Generic::addTwinAction(")));
+    QVERIFY2(!twin.isEmpty(), "Generic::addTwinAction not found");
+    QVERIFY2(twin.contains(QStringLiteral("newAction(")), "addTwinAction must build its action through newAction");
+    QVERIFY2(!twin.contains(QStringLiteral("new QAction(")), "addTwinAction builds its action by hand again");
 }
 
 QTEST_GUILESS_MAIN(SourceGuardTest)

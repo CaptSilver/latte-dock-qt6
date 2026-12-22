@@ -57,6 +57,25 @@ void Generic::connectActionWithButton(QPushButton *button, QAction *action)
     connect(button, &QPushButton::clicked, action, &QAction::trigger);
 }
 
+QAction *Generic::newAction(QObject *parent,
+                            QMenu *menu,
+                            const QString &text,
+                            const QString &iconName,
+                            const QString &tooltip,
+                            const QKeySequence &shortcut)
+{
+    auto action = new QAction(text, parent);
+    action->setToolTip(tooltip);
+    action->setIcon(QIcon::fromTheme(iconName));
+    action->setShortcut(shortcut);
+
+    if (menu) {
+        menu->addAction(action);
+    }
+
+    return action;
+}
+
 QAction *Generic::addTwinAction(QMenu *menu,
                                 QPushButton *button,
                                 const QString &text,
@@ -65,17 +84,10 @@ QAction *Generic::addTwinAction(QMenu *menu,
                                 const QKeySequence &shortcut,
                                 bool checkable)
 {
-    auto action = new QAction(text, this);
-    action->setToolTip(tooltip);
-    action->setIcon(QIcon::fromTheme(iconName));
-    action->setShortcut(shortcut);
+    auto action = newAction(this, menu, text, iconName, tooltip, shortcut);
 
     if (checkable) {
         action->setCheckable(true);
-    }
-
-    if (menu) {
-        menu->addAction(action);
     }
 
     //! Last, because the button copies text, tooltip and icon at this point and

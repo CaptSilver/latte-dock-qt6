@@ -20,7 +20,7 @@ namespace Dialog {
 
 ExportTemplateDialog::ExportTemplateDialog(QDialog *parent)
     : GenericDialog(parent),
-      m_ui(new Ui::ExportTemplateDialog)
+      m_ui(std::make_unique<Ui::ExportTemplateDialog>())
 {
     setAttribute(Qt::WA_DeleteOnClose, true);
 }
@@ -53,7 +53,7 @@ ExportTemplateDialog::ExportTemplateDialog(ViewsDialog *parent, const Data::View
 
 ExportTemplateDialog::ExportTemplateDialog(Latte::View *view)
     : GenericDialog(nullptr),
-      m_ui(new Ui::ExportTemplateDialog)/*this is necessary, in order to create the ui*/
+      m_ui(std::make_unique<Ui::ExportTemplateDialog>())
 {
     setAttribute(Qt::WA_DeleteOnClose, true);
     m_corona = qobject_cast<Latte::Corona *>(view->corona());
@@ -76,7 +76,7 @@ Latte::Corona *ExportTemplateDialog::corona() const
 
 Ui::ExportTemplateDialog *ExportTemplateDialog::ui() const
 {
-    return m_ui;
+    return m_ui.get();
 }
 
 void ExportTemplateDialog::init()

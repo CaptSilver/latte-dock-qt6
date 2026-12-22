@@ -10,6 +10,9 @@
 #include "../generic/genericdialog.h"
 #include "../settingsdialog/settingsdialog.h"
 
+// C++
+#include <memory>
+
 // Qt
 #include <QDialog>
 #include <QObject>
@@ -61,7 +64,7 @@ private Q_SLOTS:
 
 private:
     SettingsDialog *m_parentDlg{nullptr};
-    Ui::DetailsDialog *m_ui{nullptr};
+    std::unique_ptr<Ui::DetailsDialog> m_ui;
     Controller::Layouts *m_layoutsController{nullptr};
 
     Handler::DetailsHandler *m_handler{nullptr};

@@ -10,6 +10,7 @@
 // local
 #include "ui_settingsdialog.h"
 #include "../universalsettings.h"
+#include "../generic/generichandler.h"
 #include "../generic/generictools.h"
 #include "../screensdialog/screensdialog.h"
 #include "../../lattecorona.h"
@@ -45,7 +46,7 @@ namespace Dialog {
 
 SettingsDialog::SettingsDialog(QWidget *parent, Latte::Corona *corona)
     : GenericDialog(parent),
-      m_ui(new Ui::SettingsDialog),
+      m_ui(std::make_unique<Ui::SettingsDialog>()),
       m_corona(corona),
       m_storage(KConfigGroup(KSharedConfig::openConfig(),QStringLiteral("LatteSettingsDialog")))
 {
@@ -121,30 +122,34 @@ void SettingsDialog::initFileMenu()
         m_globalMenuBar->addMenu(m_fileMenu);
     }
 
-    m_importFullAction = m_fileMenu->addAction(i18n("Import Configuration..."));
-    m_importFullAction->setIcon(QIcon::fromTheme(QStringLiteral("document-import")));
-    m_importFullAction->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_I));
-    m_importFullAction->setToolTip(i18n("Import your full configuration from previous backup"));
-    connect(m_importFullAction, &QAction::triggered, this, &SettingsDialog::importFullConfiguration);
+    QAction *importAction = Handler::Generic::newAction(m_fileMenu, m_fileMenu,
+                                                        i18n("Import Configuration..."),
+                                                        QStringLiteral("document-import"),
+                                                        i18n("Import your full configuration from previous backup"),
+                                                        QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_I));
+    connect(importAction, &QAction::triggered, this, &SettingsDialog::importFullConfiguration);
 
-    m_exportFullAction = m_fileMenu->addAction(i18n("Export Configuration..."));
-    m_exportFullAction->setIcon(QIcon::fromTheme(QStringLiteral("document-export")));
-    m_exportFullAction->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_E));
-    m_exportFullAction->setToolTip(i18n("Export your full configuration to create backup"));
-    connect(m_exportFullAction, &QAction::triggered, this, &SettingsDialog::exportFullConfiguration);
+    QAction *exportAction = Handler::Generic::newAction(m_fileMenu, m_fileMenu,
+                                                        i18n("Export Configuration..."),
+                                                        QStringLiteral("document-export"),
+                                                        i18n("Export your full configuration to create backup"),
+                                                        QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_E));
+    connect(exportAction, &QAction::triggered, this, &SettingsDialog::exportFullConfiguration);
 
     m_fileMenu->addSeparator();
 
-    QAction *screensAction = m_fileMenu->addAction(i18n("&Screens..."));
-    screensAction->setIcon(QIcon::fromTheme(QStringLiteral("document-properties")));
-    screensAction->setShortcut(QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_S));
-    screensAction->setToolTip(i18n("Examine your screens and remove deprecated references"));
+    QAction *screensAction = Handler::Generic::newAction(m_fileMenu, m_fileMenu,
+                                                         i18n("&Screens..."),
+                                                         QStringLiteral("document-properties"),
+                                                         i18n("Examine your screens and remove deprecated references"),
+                                                         QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_S));
     connect(screensAction, &QAction::triggered, this, &SettingsDialog::showScreensDialog);
 
-    QAction *quitAction = m_fileMenu->addAction(i18n("&Quit Latte"));
-    quitAction->setIcon(QIcon::fromTheme(QStringLiteral("application-exit")));
-    quitAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Q));
-
+    QAction *quitAction = Handler::Generic::newAction(m_fileMenu, m_fileMenu,
+                                                      i18n("&Quit Latte"),
+                                                      QStringLiteral("application-exit"),
+                                                      QString(),
+                                                      QKeySequence(Qt::CTRL | Qt::Key_Q));
 
     //! triggers
     connect(quitAction, &QAction::triggered, this, [&]() {
@@ -177,7 +182,7 @@ Latte::Corona *SettingsDialog::corona() const
 
 Ui::SettingsDialog *SettingsDialog::ui() const
 {
-    return m_ui;
+    return m_ui.get();
 }
 
 void SettingsDialog::setStoredWindowSize(const QSize &size)
@@ -506,50 +511,6 @@ void SettingsDialog::onCurrentTabChanged(int index)
 
     setCurrentPage(m_acceptedPage);
     updateApplyButtonsState();
-}
-
-void SettingsDialog::showLayoutInformation()
-{
-    /*  int currentRow = m_ui->layoutsView->currentIndex().row();
-
-    QString id = m_model->data(m_model->index(currentRow, IDCOLUMN), Qt::DisplayRole).toString();
-    QString name = m_model->data(m_model->index(currentRow, NAMECOLUMN), Qt::DisplayRole).toString();
-
-    Layout::GenericLayout *genericActive= m_corona->layoutsManager()->synchronizer()->layout(o_layoutsOriginalData[id].originalName());
-    Layout::GenericLayout *generic = genericActive ? genericActive : m_layouts[id];
-
-    auto msg = new QMessageBox(this);
-    msg->setWindowTitle(name);
-    msg->setText(generic->reportHtml(m_corona->screenPool()));
-
-    msg->open();*/
-}
-
-void SettingsDialog::showScreensInformation()
-{
-    /*  QList<int> assignedScreens;
-
-    for (int i = 0; i < m_model->rowCount(); ++i) {
-        QString id = m_model->data(m_model->index(i, IDCOLUMN), Qt::DisplayRole).toString();
-        QString name = m_model->data(m_model->index(i, NAMECOLUMN), Qt::DisplayRole).toString();
-
-        Layout::GenericLayout *genericActive= m_corona->layoutsManager()->synchronizer()->layout(o_layoutsOriginalData[id].originalName());
-        Layout::GenericLayout *generic = genericActive ? genericActive : m_layouts[id];
-
-        QList<int> vScreens = generic->viewsScreens();
-
-        for (const int scrId : vScreens) {
-            if (!assignedScreens.contains(scrId)) {
-                assignedScreens << scrId;
-            }
-        }
-    }
-
-    auto msg = new QMessageBox(this);
-    msg->setWindowTitle(i18n("Screens Information"));
-    msg->setText(m_corona->screenPool()->reportHtml(assignedScreens));
-
-    msg->open();*/
 }
 
 void SettingsDialog::dragEnterEvent(QDragEnterEvent *event)

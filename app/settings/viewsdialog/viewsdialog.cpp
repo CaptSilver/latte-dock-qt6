@@ -17,7 +17,7 @@ namespace Dialog {
 ViewsDialog::ViewsDialog(SettingsDialog *parent, Controller::Layouts *controller)
     : GenericDialog(parent),
       m_parentDlg(parent),
-      m_ui(new Ui::ViewsDialog),
+      m_ui(std::make_unique<Ui::ViewsDialog>()),
       m_layoutsController(controller),
       m_storage(KConfigGroup(KSharedConfig::openConfig(),QStringLiteral("LatteSettingsDialog")).group(QStringLiteral("ViewsDialog")))
 {
@@ -62,7 +62,7 @@ Controller::Layouts *ViewsDialog::layoutsController() const
 
 Ui::ViewsDialog *ViewsDialog::ui() const
 {
-    return m_ui;
+    return m_ui.get();
 }
 
 Latte::Corona *ViewsDialog::corona() const

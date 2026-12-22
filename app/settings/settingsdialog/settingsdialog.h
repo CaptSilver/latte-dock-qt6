@@ -15,6 +15,9 @@
 #include "tabpreferenceshandler.h"
 #include "../generic/genericdialog.h"
 
+// C++
+#include <memory>
+
 // Qt
 #include <QObject>
 #include <QButtonGroup>
@@ -91,8 +94,6 @@ private Q_SLOTS:
     void apply();
     void reset();
     void restoreDefaults();
-    void showLayoutInformation();
-    void showScreensInformation();
     void updateApplyButtonsState();
     void updateWindowActivities();    
 
@@ -112,7 +113,7 @@ private:
 
 private:
     Latte::Corona *m_corona{nullptr};
-    Ui::SettingsDialog *m_ui{nullptr};
+    std::unique_ptr<Ui::SettingsDialog> m_ui;
 
     //! Handlers for UI
     Settings::Handler::TabLayouts *m_tabLayoutsHandler{nullptr};
@@ -132,8 +133,6 @@ private:
 
     //! File menu actions
     QMenu *m_fileMenu{nullptr};
-    QAction *m_importFullAction{nullptr};
-    QAction *m_exportFullAction{nullptr};
 
     //! Help menu actions
     KHelpMenu *m_helpMenu{nullptr};

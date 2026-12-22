@@ -8,6 +8,7 @@
 
 //! Qt
 #include <QAction>
+#include <QKeySequence>
 #include <QObject>
 #include <QMenu>
 #include <QPushButton>
@@ -45,6 +46,15 @@ public:
 
     virtual bool hasChangedData() const = 0;
     virtual bool inDefaultValues() const = 0;
+
+    //! Builds an action without a twin button. Same parameter order as addTwinAction.
+    //! Pass a null menu for an action that lives in no menu.
+    static QAction *newAction(QObject *parent,
+                              QMenu *menu,
+                              const QString &text,
+                              const QString &iconName,
+                              const QString &tooltip,
+                              const QKeySequence &shortcut);
 
     void showInlineMessage(const QString &msg, const KMessageWidget::MessageType &type, const bool &isPersistent = false, QList<QAction *> actions = QList<QAction *>());
 

@@ -13,6 +13,9 @@
 #include "../../data/layoutdata.h"
 #include "../../data/viewdata.h"
 
+// C++
+#include <memory>
+
 // Qt
 #include <QDialog>
 #include <QObject>
@@ -80,7 +83,7 @@ private:
 
     Latte::Corona *m_corona{nullptr};
 
-    Ui::ExportTemplateDialog *m_ui{nullptr};
+    std::unique_ptr<Ui::ExportTemplateDialog> m_ui;
     Controller::Layouts *m_layoutsController{nullptr};
 
     Handler::ExportTemplateHandler *m_handler{nullptr};

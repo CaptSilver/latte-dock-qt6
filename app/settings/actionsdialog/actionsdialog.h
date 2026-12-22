@@ -9,6 +9,9 @@
 // local
 #include "../generic/genericdialog.h"
 
+// C++
+#include <memory>
+
 // Qt
 #include <QDialog>
 
@@ -52,7 +55,7 @@ private:
     void init();
 
 private:
-    Ui::ActionsDialog *m_ui{nullptr};
+    std::unique_ptr<Ui::ActionsDialog> m_ui;
 
     Handler::TabPreferences *m_preferencesHandler{nullptr};
     Handler::ActionsHandler *m_actionsHandler{nullptr};
