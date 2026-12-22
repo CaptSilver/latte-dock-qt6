@@ -1279,9 +1279,9 @@ if(LATTE_COVERAGE)
         windowgeometrypredicatestest indicatorfactorytest indicatoruimanagertest panelshadowstest
         screengeometrycalculatortest coronahelperstest startuplayoutplannertest
         validviewsmapbuildertest viewsyncplantest viewedgestest
-        # GLOB-behavioral tests link the (now instrumented) app objects; listing them
-        # gives their binaries the profile link flag and the export object set, which
-        # is what makes the Corona-coupled core count toward whole-app coverage.
+        # Tests that link lattedock-objs (the instrumented app objects) belong in this list
+        # too: listing them gives their binaries the profile link flag and the export object
+        # set, which is what makes the Corona-coupled core count toward whole-app coverage.
         universalsettingstest storagetest genericlayouttest centrallayouttest schemesmodeltest colorsmodeltest viewsmodeltest
         layoutsmodeltest lastactivewindowtest importerlogictest coronaenginegeometrytest
         layoutsmanagertest templatesmanagertest templatenamelocaletest layoutssynchronizertest

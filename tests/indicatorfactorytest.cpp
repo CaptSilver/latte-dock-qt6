@@ -5,7 +5,7 @@
 
 // Real-object behavioral test for Latte::Indicator::Factory. factory.cpp pulls in
 // the layouts/importer -> Corona chain through its includes, so it is driven via
-// the prebuilt latte-dock application objects (the glob-link). A real Factory is
+// the prebuilt latte-dock application objects (the lattedock-objs object library). A real Factory is
 // built over a throwaway XDG data tree holding a few indicator packages, exercising
 // the discover -> reload -> alphabetical-register path plus the static helpers.
 

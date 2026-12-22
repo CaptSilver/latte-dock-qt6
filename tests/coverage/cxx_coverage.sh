@@ -4,7 +4,7 @@
 # exports per-file line coverage, and writes build/_coverage/cxx-cov.json.
 # Needs clang + llvm-tools and the Qt6/KF6 build deps.
 #
-# Runtime note: the GLOB-behavioral tests that construct a real Latte::Corona
+# Runtime note: the tests that construct a real Latte::Corona
 # (layoutsmodeltest, viewsmodeltest, ...) need the Latte KPackages installed to a
 # location on XDG_DATA_DIRS, or Corona's shell package reads invalid and those tests
 # abort in initTestCase, dropping their coverage. Install them into the build
@@ -17,24 +17,12 @@ OUT="${OUT:-$REPO/build/_coverage}"
 mkdir -p "$OUT"
 . "$REPO/tests/lib/cxx_cov.sh"
 
-configure() {
-    cmake -B "$COV_DIR" -S "$REPO" -G Ninja \
-        -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang \
-        -DLATTE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
-}
-
 echo "== configure (clang, LATTE_COVERAGE=ON) =="
-configure
+cmake -B "$COV_DIR" -S "$REPO" -G Ninja \
+    -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang \
+    -DLATTE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
 
-# The GLOB-behavioral tests freeze latte-dock's *.cpp.o into their link lists at
-# configure time (file(GLOB_RECURSE ...) over the .dir), so every app object must
-# already exist on disk before those lists are captured. Build the app first, then
-# reconfigure so the globs pick up all objects (including newly-added sources), then
-# build the tests. Without this, a fresh build or a newly-added source links the GLOB
-# tests against a stale object set and fails with undefined references.
-echo "== build app objects, reconfigure, build everything =="
-cmake --build "$COV_DIR" --target latte-dock -j"$(nproc)"
-configure
+echo "== build =="
 cmake --build "$COV_DIR" -j"$(nproc)"
 
 echo "== run instrumented tests =="

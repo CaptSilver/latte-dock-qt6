@@ -6,7 +6,7 @@
 // Real-object behavioral test for the static parser/path helpers of
 // app/layouts/importer.cpp (Latte::Layouts::Importer). The header drags in
 // manager.h/lattecorona.h transitively, so importer.cpp is driven through the
-// prebuilt latte-dock application objects (the glob-link), not recompiled here.
+// prebuilt latte-dock application objects (the lattedock-objs object library), not recompiled here.
 //
 // This test calls the REAL compiled statics rather than re-implementing the
 // suffix/extension string logic in the test itself:

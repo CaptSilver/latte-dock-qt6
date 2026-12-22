@@ -414,6 +414,7 @@ private Q_SLOTS:
     void buildPortability_noQmlModuleProbes();
     void buildPortability_qtTestIsRequiredOnlyByTheTestTree();
     void buildPortability_widgetsAddonsIsFoundAndLinkedWhereItIsUsed();
+    void appLinkingTests_takeAppObjectsFromTheObjectLibrary();
     void viewSettingsFactory_isTheOnlySettingsWindowDeleter();
     void indicatorDestructor_freesExactlyItsParentlessObjects();
     void view_readsTheSettingsWindowThroughTheFactory();
@@ -3948,6 +3949,34 @@ void SourceGuardTest::buildPortability_widgetsAddonsIsFoundAndLinkedWhereItIsUse
         QStringLiteral("^[ \\t]*KF6::WidgetsAddons\\b"), QRegularExpression::MultilineOption);
     QVERIFY2(linked.match(block).hasMatch(),
              "app/ includes KWidgetsAddons headers, so lattedock-objs must link KF6::WidgetsAddons");
+}
+
+// The tests get the app's objects as a target dependency on lattedock-objs. A configure-time
+// glob over built files would bring back the need to build the app, then configure again.
+void SourceGuardTest::appLinkingTests_takeAppObjectsFromTheObjectLibrary()
+{
+    static const QRegularExpression glob(QStringLiteral("^[ \\t]*file\\([ \\t]*GLOB"),
+                                         QRegularExpression::MultilineOption
+                                             | QRegularExpression::CaseInsensitiveOption);
+    const QStringList files{QStringLiteral("CMakeLists.txt"), QStringLiteral("app/CMakeLists.txt"),
+                            QStringLiteral("tests/CMakeLists.txt")};
+    QString app;
+    QString tests;
+    for (const QString &rel : files) {
+        const QString text = readRepoFile(rel);
+        QVERIFY2(!text.isEmpty(), qPrintable(QStringLiteral("%1 is unreadable").arg(rel)));
+        QVERIFY2(!glob.match(text).hasMatch(),
+                 qPrintable(QStringLiteral("%1 globs at configure time; link lattedock-objs instead").arg(rel)));
+        if (rel == QLatin1String("app/CMakeLists.txt")) {
+            app = text;
+        } else if (rel == QLatin1String("tests/CMakeLists.txt")) {
+            tests = text;
+        }
+    }
+    QVERIFY2(app.contains(QStringLiteral("add_library(lattedock-objs OBJECT")),
+             "app/CMakeLists.txt should build the app objects as the lattedock-objs object library");
+    QVERIFY2(tests.contains(QStringLiteral("target_link_libraries(viewsmodeltest lattedock-objs)")),
+             "the app-linking tests should link the lattedock-objs object library");
 }
 
 void SourceGuardTest::viewSettingsFactory_isTheOnlySettingsWindowDeleter()

@@ -118,6 +118,7 @@ private Q_SLOTS:
     void sceneprobeRunner_announcesAnUninstrumentedFallback();
     void qmlCoverage_honoursACoverageBuildOverride();
     void qmlCoverage_stagesBeforeDestroyingThePreviousStage();
+    void cxxCoverage_configuresAndBuildsOnce();
     void buildScripts_configureWithTheMandatoryQtPathsFlag();
     void nestedKwinLaunchers_pickAnArchMatchedVulkanIcd();
     void nestedKwinLaunchers_shareOneLauncher();
@@ -255,6 +256,25 @@ void ScriptGuardTest::qmlCoverage_stagesBeforeDestroyingThePreviousStage()
     QVERIFY2(build != -1, "qml_coverage.sh should install into a scratch stage first");
     QVERIFY2(destroy == -1 || build < destroy,
              "qml_coverage.sh destroys the stage before the step that rebuilds it");
+}
+
+void ScriptGuardTest::cxxCoverage_configuresAndBuildsOnce()
+{
+    const QString src = readRepoFile(QStringLiteral("tests/coverage/cxx_coverage.sh"));
+    QVERIFY2(!src.isEmpty(), "tests/coverage/cxx_coverage.sh unreadable");
+    const QString code = codeOnly(src);
+
+    // The tests link the app through the lattedock-objs object library, so the build
+    // orders the app objects by itself. Building the app first and configuring again was
+    // only ever needed while the tests collected *.o files by globbing at configure time.
+    QCOMPARE(code.count(QStringLiteral("cmake -B ")), 1);
+    QCOMPARE(code.count(QStringLiteral("cmake --build ")), 1);
+    QVERIFY2(!code.contains(QStringLiteral("--target latte-dock")),
+             "cxx_coverage.sh builds the app separately before the tests");
+    static const QRegularExpression bareConfigure(QStringLiteral("^[ \\t]*configure[ \\t]*$"),
+                                                  QRegularExpression::MultilineOption);
+    QVERIFY2(!bareConfigure.match(code).hasMatch(),
+             "cxx_coverage.sh re-runs its configure step");
 }
 
 void ScriptGuardTest::manualRunners_doNotDefaultToTheStaleBuildTree()
