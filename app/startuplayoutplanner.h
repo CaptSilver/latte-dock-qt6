@@ -25,7 +25,7 @@ struct StartupInputs
     QString singleModeLayoutName;
     bool defaultLayoutOnStartup = false;
     QString layoutNameOnStartUp;
-    QString defaultLayoutTemplateName;                                  //! i18n(Templates::DEFAULTLAYOUTTEMPLATENAME)
+    QString defaultLayoutTemplateName;                                  //! Templates::DEFAULTLAYOUTTEMPLATENAME: the template's file name, never translated
     QStringList existingLayoutNames;                                    //! names the synchronizer already knows
 };
 

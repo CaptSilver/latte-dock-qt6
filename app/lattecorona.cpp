@@ -205,7 +205,7 @@ void Corona::load()
         inputs.singleModeLayoutName = universalSettings()->singleModeLayoutName();
         inputs.defaultLayoutOnStartup = m_defaultLayoutOnStartup;
         inputs.layoutNameOnStartUp = m_layoutNameOnStartUp;
-        inputs.defaultLayoutTemplateName = i18n(Templates::DEFAULTLAYOUTTEMPLATENAME);
+        inputs.defaultLayoutTemplateName = QString::fromLatin1(Templates::DEFAULTLAYOUTTEMPLATENAME);
 
         //! the planner only needs to know whether the chosen single layout and the Default
         //! template already exist; layoutExists() is a side-effect-free query.

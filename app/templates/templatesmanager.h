@@ -30,6 +30,10 @@ namespace Templates {
 const char DEFAULTLAYOUTTEMPLATENAME[] = "Default";
 const char EMPTYLAYOUTTEMPLATENAME[] = "Empty";
 
+//! What the user reads for a layout template. The stored name is the template's file name
+//! and stays untranslated: new layouts are named after it and startup looks it up.
+QString layoutTemplateDisplayName(const Data::Layout &layoutTemplate);
+
 class Manager : public QObject
 {
     Q_OBJECT
@@ -54,7 +58,7 @@ public:
     Data::GenericBasicTable viewTemplates();
 
     //! creates a new layout with layoutName based on specific layout template and returns the new layout path
-    QString newLayout(QString layoutName, QString layoutTemplate = i18n(DEFAULTLAYOUTTEMPLATENAME));
+    QString newLayout(QString layoutName, QString layoutTemplate);
 
     QString proposedTemplateAbsolutePath(QString templateFilename);
 

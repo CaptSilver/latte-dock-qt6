@@ -78,7 +78,7 @@ void Manager::init()
             QDir(Latte::configPath()).mkdir(QStringLiteral("latte"));
         }
 
-        QString defpath = m_corona->templatesManager()->newLayout(i18n("My Layout"), i18n(Templates::DEFAULTLAYOUTTEMPLATENAME));
+        QString defpath = m_corona->templatesManager()->newLayout(i18n("My Layout"), QString::fromLatin1(Templates::DEFAULTLAYOUTTEMPLATENAME));
         setOnAllActivities(Layout::AbstractLayout::layoutName(defpath));
 
         m_corona->templatesManager()->importSystemLayouts();

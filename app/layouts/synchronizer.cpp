@@ -962,7 +962,7 @@ void Synchronizer::syncMultipleLayoutsToActivities(QStringList preloadedLayouts)
     //! Safety
     if (layoutNamesToLoad.isEmpty()) {
         //! If no layout is found then force loading Default Layout
-        QString layoutPath = m_manager->corona()->templatesManager()->newLayout(QString(), i18n(Templates::DEFAULTLAYOUTTEMPLATENAME));
+        QString layoutPath = m_manager->corona()->templatesManager()->newLayout(QString(), QString::fromLatin1(Templates::DEFAULTLAYOUTTEMPLATENAME));
         layoutNamesToLoad << Layout::AbstractLayout::layoutName(layoutPath);
         m_manager->setOnAllActivities(layoutNamesToLoad[0]);
         defaultForcedLayout = layoutNamesToLoad[0];

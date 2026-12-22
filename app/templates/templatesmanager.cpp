@@ -25,6 +25,23 @@
 namespace Latte {
 namespace Templates {
 
+QString layoutTemplateDisplayName(const Data::Layout &layoutTemplate)
+{
+    if (!layoutTemplate.isSystemTemplate()) {
+        return layoutTemplate.name;
+    }
+
+    if (layoutTemplate.name == QLatin1String(DEFAULTLAYOUTTEMPLATENAME)) {
+        return i18nc("default layout template name", "Default");
+    }
+
+    if (layoutTemplate.name == QLatin1String(EMPTYLAYOUTTEMPLATENAME)) {
+        return i18nc("empty layout template name", "Empty");
+    }
+
+    return layoutTemplate.name;
+}
+
 Manager::Manager(Latte::Corona *corona, QObject *parent)
     : QObject(parent),
       m_corona(corona)
@@ -78,11 +95,6 @@ void Manager::initLayoutTemplates(const QString &path)
             Data::Layout tdata = layouttemplate.data();
             tdata.isTemplate = true;
 
-            if (tdata.name == QLatin1String(DEFAULTLAYOUTTEMPLATENAME) || tdata.name == QLatin1String(EMPTYLAYOUTTEMPLATENAME)) {
-                QByteArray templateNameChars = tdata.name.toUtf8();
-                tdata.name = i18n(templateNameChars.constData());
-            }
-
             m_layoutTemplates << tdata;
         }
     }
@@ -131,14 +143,14 @@ Data::LayoutsTable Manager::layoutTemplates()
 {
     Data::LayoutsTable templates;
 
-    QString id = m_layoutTemplates.idForName(i18n(DEFAULTLAYOUTTEMPLATENAME));
+    QString id = m_layoutTemplates.idForName(QLatin1String(DEFAULTLAYOUTTEMPLATENAME));
     templates << m_layoutTemplates[id];
-    id = m_layoutTemplates.idForName(i18n(EMPTYLAYOUTTEMPLATENAME));
+    id = m_layoutTemplates.idForName(QLatin1String(EMPTYLAYOUTTEMPLATENAME));
     templates << m_layoutTemplates[id];
 
     for (int i=0; i<m_layoutTemplates.rowCount(); ++i) {
-        if ( m_layoutTemplates[i].name != i18n(DEFAULTLAYOUTTEMPLATENAME)
-             && m_layoutTemplates[i].name != i18n(EMPTYLAYOUTTEMPLATENAME)
+        if ( m_layoutTemplates[i].name != QLatin1String(DEFAULTLAYOUTTEMPLATENAME)
+             && m_layoutTemplates[i].name != QLatin1String(EMPTYLAYOUTTEMPLATENAME)
              && m_layoutTemplates[i].name != QLatin1String(Layout::MULTIPLELAYOUTSHIDDENNAME)) {
             templates << m_layoutTemplates[i];
         }
@@ -323,13 +335,10 @@ QString Manager::templateName(const QString &filePath)
     return CoronaHelpers::strippedLatteName(filePath, {CoronaHelpers::LAYOUTEXTENSION, CoronaHelpers::VIEWEXTENSION});
 }
 
-//! it is used in order to provide translations for system templates
+//! Nothing calls this. It keeps message extraction aware of the view template names,
+//! which initViewTemplates() translates from a runtime string.
 void Manager::exposeTranslatedTemplateNames()
 {
-    //! layout templates default names
-    i18nc("default layout template name", "Default");
-    i18nc("empty layout template name", "Empty");
-
     //! dock/panel templates default names
     i18nc("view template name", "Default Dock");
     i18nc("view template name", "Default Panel");

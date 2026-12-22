@@ -1034,6 +1034,23 @@ set_tests_properties(templatesmanagertest PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_SHELL_STAGE_ENV};${LATTE_NO_SESSION_BUS}"
     FIXTURES_REQUIRED shellpackage)
 
+ecm_add_test(templatenamelocaletest.cpp
+    TEST_NAME templatenamelocaletest
+    LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus Qt6::Network
+        Plasma::Activities KF6::Archive KF6::CoreAddons KF6::Crash KF6::DBusAddons
+        KF6::ConfigQml KF6::ConfigCore KF6::GuiAddons KF6::GlobalAccel KF6::I18n
+        KF6::IconThemes KF6::IconWidgets KF6::KIOWidgets KF6::Notifications
+        KF6::NewStuffWidgets Plasma::Plasma KF6::Svg KF6::Package Plasma::PlasmaQuick
+        Plasma::KWaylandClient LayerShellQt::Interface KF6::XmlGui KF6::WindowSystem
+        KF6::Service Wayland::Client
+)
+target_link_libraries(templatenamelocaletest lattedock-objs)
+target_include_directories(templatenamelocaletest PRIVATE
+    ${CMAKE_SOURCE_DIR}/app ${CMAKE_BINARY_DIR}/app)
+set_tests_properties(templatenamelocaletest PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_SHELL_STAGE_ENV};${LATTE_NO_SESSION_BUS}"
+    FIXTURES_REQUIRED shellpackage)
+
 # Synchronizer's header pulls in lattecorona.h; the prebuilt-objects trick links
 # the real synchronizer.cpp.o (minus main.cpp) and drives it against a real
 # headless Corona, injecting the passive layouts table via setLayoutsTable().
@@ -1260,7 +1277,7 @@ if(LATTE_COVERAGE)
         # is what makes the Corona-coupled core count toward whole-app coverage.
         universalsettingstest storagetest genericlayouttest centrallayouttest schemesmodeltest colorsmodeltest viewsmodeltest
         layoutsmodeltest lastactivewindowtest importerlogictest coronaenginegeometrytest
-        layoutsmanagertest templatesmanagertest layoutssynchronizertest
+        layoutsmanagertest templatesmanagertest templatenamelocaletest layoutssynchronizertest
         plasmascreenidtest qmlobjectloadertest storageimporttest coronascreenidboundarytest
         viewcontainmentscreentest)
     foreach(_t ${_latte_cov_targets})

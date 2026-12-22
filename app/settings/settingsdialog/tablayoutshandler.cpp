@@ -294,7 +294,7 @@ void TabLayouts::initLayoutTemplatesSubMenu()
             customtemplateseparatoradded = true;
         }
 
-        QAction *newlayout = m_layoutTemplatesSubMenu->addAction(templates[i].name);
+        QAction *newlayout = m_layoutTemplatesSubMenu->addAction(Templates::layoutTemplateDisplayName(templates[i]));
         newlayout->setIcon(QIcon::fromTheme(QStringLiteral("document-new")));
         QString templatename = templates[i].name;
 
