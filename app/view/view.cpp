@@ -207,10 +207,6 @@ View::View(Plasma::Corona *corona, QScreen *targetScreen, bool byPassX11WM)
 
         Q_EMIT containmentActionsChanged();
     }, Qt::DirectConnection);
-
-    if (m_corona) {
-        connect(m_corona, &Latte::Corona::viewLocationChanged, this, &View::dockLocationChanged);
-    }
 }
 
 View::~View()

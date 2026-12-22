@@ -2233,6 +2233,7 @@ void SourceGuardTest::orphanHeaderDeclarationsAreGone()
         {"app/layout/abstractlayout.h", "fileChanged"},
         {"app/settings/settingsdialog/templateskeeper.h", "clipboardContentsChanged"},
         {"plasmoid/plugin/backend.h", "addLauncher"},
+        {"app/view/view.h", "dockLocationChanged"},
     };
 
     for (const Orphan &orphan : orphans) {

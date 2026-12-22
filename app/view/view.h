@@ -301,7 +301,6 @@ Q_SIGNALS:
     void configWindowGeometryChanged(); // is called from config windows
     void containmentActionsChanged();
     void containsDragChanged();
-    void dockLocationChanged();
     void editThicknessChanged();
     void effectsChanged();
     void extendedInterfaceChanged();
