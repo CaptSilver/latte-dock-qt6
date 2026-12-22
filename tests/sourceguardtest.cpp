@@ -310,6 +310,7 @@ private Q_SLOTS:
     void deadCompositingBranchesAreCollapsed();
     void synchronizer_runningActivities_usesStatesCache();
     void synchronizer_syncMultipleLayouts_invalidatesStatesCacheOnce();
+    void statesCache_refresh_callsFetchUnconditionally();
     void waylandInterface_windowFor_usesIndexFastPath();
     void waylandInterface_windowActions_shareShownWindowFor();
     void genericLayout_viewTransitions_useTransitionHelpers();
@@ -855,6 +856,19 @@ void SourceGuardTest::synchronizer_syncMultipleLayouts_invalidatesStatesCacheOnc
     QVERIFY2(!s.isEmpty(), "syncMultipleLayoutsToActivities() not found");
     QVERIFY2(s.contains(QStringLiteral("m_activityStates.invalidate();")),
              "each sync must refresh the activity-states cache exactly once");
+}
+
+void SourceGuardTest::statesCache_refresh_callsFetchUnconditionally()
+{
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/data/activitystatescache.h")),
+                                            QStringLiteral("void refresh()")));
+    QVERIFY2(!s.isEmpty(), "StatesCache::refresh() not found");
+    QVERIFY2(s.contains(QStringLiteral("=m_fetch();")),
+             "refresh must take whatever the fetch callback returns");
+    QVERIFY2(!s.contains(QStringLiteral("m_fetch?")),
+             "an empty fetch callback must not read as 'the activity manager did not answer'");
+    QVERIFY2(!s.contains(QStringLiteral("value_or(")),
+             "refresh stores the fetched records only when there are some; no fallback value");
 }
 
 void SourceGuardTest::waylandInterface_windowFor_usesIndexFastPath()

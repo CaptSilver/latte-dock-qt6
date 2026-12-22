@@ -27,8 +27,8 @@ namespace ActivitiesInfo {
 //! the next read refetches. A failed fetch (std::nullopt) is memoized like an
 //! answer, so a hung manager costs one call per sync, but it keeps the records of
 //! the last fetch that answered and known() turns false: "nothing is running" and
-//! "the manager did not say" are different facts. The fetch callback is injected,
-//! so this is unit-testable without a live activity manager.
+//! "the manager did not say" are different facts. The fetch callback is injected
+//! and must be callable, so this is unit-testable without a live activity manager.
 class StatesCache
 {
 public:
@@ -69,11 +69,11 @@ private:
             return;
         }
 
-        const std::optional<QVector<Record>> fetched = m_fetch ? m_fetch() : std::nullopt;
+        const std::optional<QVector<Record>> fetched = m_fetch();
 
         m_known = fetched.has_value();
         if (m_known) {
-            m_records = fetched.value_or(QVector<Record>());
+            m_records = *fetched;
         }
 
         m_valid = true;
