@@ -288,9 +288,6 @@ TestCase {
         return null;
     }
 
-    // The four tooltip buttons' onClicked handlers. Invoke each clicked() directly and
-    // assert the side-effect it drives: configure/remove trigger their action, colorize
-    // and lock call fastLayoutManager.setOption with the right key.
     // The four handle buttons are icon-only, so their accessible name is the only
     // thing a screen reader has to go on. Each name is a msgid the catalogs already
     // carry -- including the double space in the colorize one, which 39 of them ship.
@@ -309,6 +306,9 @@ TestCase {
         compare(findButton("delete").Accessible.name, "Remove applet");
     }
 
+    // The four tooltip buttons' onClicked handlers. Invoke each clicked() directly and
+    // assert the side-effect it drives: configure/remove trigger their action, colorize
+    // and lock call fastLayoutManager.setOption with the right key.
     function test_tooltipButtons() {
         var ml = mainLayoutOf();
         var a = appletMock.createObject(ml);
@@ -346,6 +346,111 @@ TestCase {
         a.destroy();
     }
 
+    // The handle buttons live in the tooltip Dialog's own window. A real pointer press has
+    // to reach them there, which clicked() never exercises: it fires on hidden, disabled or
+    // covered buttons, and it never flips `checked` first. So this one clicks with the mouse
+    // and asserts the values the handlers send, which depend on that flip.
+    function test_tooltipButtons_pointerClick() {
+        var ml = mainLayoutOf();
+        var a = appletMock.createObject(ml);
+        host.dragOverlay.currentApplet = a;
+        overlay.currentApplet = a;
+
+        // The timer is the live hover-out path; it would null currentApplet between clicks.
+        findHideTimer().interval = 600000;
+
+        var configure = findButton("configure");
+        var color = findButton("color-picker");
+        var lock = findButton("lock");
+        var close = findButton("delete");
+        verify(configure && color && lock && close, "handle buttons not found");
+        compare(color.checked, false, "colorize starts unchecked for a blocked applet");
+        compare(lock.checked, true, "lock starts checked for a locked applet");
+
+        showTooltip();
+
+        clickButton(color);
+        compare(color.checked, true, "pointer click checks the colorize button");
+        compare(host.flm.lastSetKey, "userBlocksColorizing");
+        compare(host.flm.lastSetValue, false, "colorize click sends !checked");
+
+        clickButton(lock);
+        compare(lock.checked, false, "pointer click unchecks the lock button");
+        compare(host.flm.lastSetKey, "lockZoom");
+        compare(host.flm.lastSetValue, false, "lock click sends checked");
+        compare(a.configureAct.triggers, 0, "colorize and lock clicks hit only their own buttons");
+        compare(a.removeAct.triggers, 0, "colorize and lock clicks hit only their own buttons");
+
+        clickButton(configure);
+        compare(a.configureAct.triggers, 1, "configure click triggered the configure action");
+        compare(a.removeAct.triggers, 0, "configure click did not trigger remove");
+
+        // The configure click hid the dialog.
+        showTooltip();
+        clickButton(close);
+        compare(a.removeAct.triggers, 1, "close click triggered the remove action");
+        compare(a.configureAct.triggers, 1, "close click did not trigger configure again");
+
+        host.dragOverlay.currentApplet = null;
+        overlay.currentApplet = null;
+        a.destroy();
+    }
+
+    // A remove action that is disabled hides the close button; the remaining buttons still
+    // take pointer clicks and stay on their own actions.
+    function test_removeButton_hiddenWhenActionDisabled() {
+        var ml = mainLayoutOf();
+        var a = appletMock.createObject(ml);
+        a.removeAct.enabled = false;   // visibility is computed once, on visualParent change
+        host.dragOverlay.currentApplet = a;
+        overlay.currentApplet = a;
+        findHideTimer().interval = 600000;
+
+        verify(findButton("delete").visible === false, "close button hidden for a disabled remove action");
+
+        showTooltip();
+        clickButton(findButton("configure"));
+        compare(a.configureAct.triggers, 1, "configure click triggered the configure action");
+        compare(a.removeAct.triggers, 0, "remove action stayed untriggered");
+
+        host.dragOverlay.currentApplet = null;
+        overlay.currentApplet = null;
+        a.destroy();
+    }
+
+    function showTooltip() {
+        var dlg = tooltipDialog();
+        verify(dlg, "tooltip dialog not found");
+        dlg.visible = true;
+        tryVerify(function() { return dlg.width > 0 && dlg.height > 0; }, 2000,
+                  "tooltip dialog has no size");
+        // The Row positioners place the buttons once the window is polished; until then
+        // they can all sit at x=0 on top of each other.
+        tryVerify(function() {
+            var item = dlg.mainItem;
+            var xs = [];
+            var names = ["configure", "color-picker", "lock", "delete"];
+            for (var i = 0; i < names.length; i++) {
+                var b = findButton(names[i]);
+                if (!b || !b.visible)
+                    continue;
+                xs.push(b.mapToItem(item, 0, 0).x);
+            }
+            for (var j = 1; j < xs.length; j++) {
+                if (!(xs[j] > xs[j - 1]))
+                    return false;
+            }
+            return xs.length > 1;
+        }, 2000, "handle buttons did not lay out side by side");
+    }
+
+    function clickButton(btn) {
+        compare(overlay.currentApplet !== null, true, "currentApplet was lost before the click");
+        tryVerify(function() { return btn.visible && btn.enabled && btn.width > 0 && btn.height > 0; },
+                  2000, "button is not clickable");
+        mouseClick(btn, btn.width / 2, btn.height / 2);
+    }
+
     function isButton(k) {
         return k.hasOwnProperty("icon") && typeof k.clicked === "function";
     }
@@ -367,13 +472,18 @@ TestCase {
         }, isButton);
     }
 
-    function tooltipMainItem() {
+    function tooltipDialog() {
         const res = overlay.resources;
         for (var i = 0; i < res.length; i++) {
             if (res[i] && res[i].hasOwnProperty("visualParent") && res[i].hasOwnProperty("mainItem"))
-                return res[i].mainItem;
+                return res[i];
         }
         return null;
+    }
+
+    function tooltipMainItem() {
+        const dlg = tooltipDialog();
+        return dlg ? dlg.mainItem : null;
     }
 
     function findInTree(node, pred, skipDescend) {
