@@ -39,6 +39,10 @@ public:
 
     virtual void requestActivate();
 
+    //! Closes (Wayland) or hides the window. WidgetExplorerView overrides it to delete itself
+    //! instead of closing, so do not call it through a SubConfigView pointer expecting close/hide.
+    virtual void hideConfigWindow();
+
     QString validTitle() const;
 
     KSvg::FrameSvg::EnabledBorders enabledBorders() const;
@@ -63,6 +67,10 @@ protected:
     virtual void initParentView(Latte::View *view);
     virtual void updateEnabledBorders() = 0;
 
+    void setEnabledBorders(KSvg::FrameSvg::EnabledBorders borders);
+    void applyDialogBackgroundEffects();
+    void trackSizeForDialogBackgroundEffects();
+
     void showEvent(QShowEvent *ev) override;
 
     virtual Qt::WindowFlags wFlags() const;
@@ -77,6 +85,9 @@ protected:
     QList<QMetaObject::Connection> viewconnections;
 
     KSvg::FrameSvg::EnabledBorders m_enabledBorders{KSvg::FrameSvg::AllBorders};
+
+    //only for the mask on disabled compositing, not to actually paint
+    KSvg::FrameSvg *m_background{nullptr};
 
     Latte::Corona *m_corona{nullptr};
 

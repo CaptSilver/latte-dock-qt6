@@ -260,8 +260,9 @@ inline QRect canvasGeometry(Plasma::Types::Location location,
 // From Positioner::slideLocation() — the switch body only, without the
 // Floating-resolution that belongs to the live caller. Returns SlideEdge::None
 // for any location not one of the four edges (including Floating).
-// The Positioner adapter casts the result to AbstractWindowInterface::Slide via
-// a static_cast (the two enums share the same enumerators in the same order).
+// The Positioner adapter and SubConfigView::syncSlideEffect cast the result to
+// AbstractWindowInterface::Slide via a static_cast (the two enums share the same
+// enumerators in the same order; the static_asserts in subconfigview.cpp enforce it).
 inline SlideEdge slideEdge(Plasma::Types::Location location)
 {
     switch (location) {

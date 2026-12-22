@@ -31,7 +31,6 @@
 // KDE
 #include <KWayland/Client/plasmashell.h>
 #include <KWayland/Client/surface.h>
-#include <KWindowEffects>
 #include <KWindowSystem>
 
 // Plasma
@@ -52,16 +51,9 @@ PrimaryConfigView::PrimaryConfigView(Latte::View *view)
     connect(this, &QQuickWindow::xChanged, this, &PrimaryConfigView::xChanged);
     connect(this, &QQuickWindow::yChanged, this, &PrimaryConfigView::yChanged);
 
-    connect(this, &QQuickView::widthChanged, this, &PrimaryConfigView::updateEffects);
-    connect(this, &QQuickView::heightChanged, this, &PrimaryConfigView::updateEffects);
+    trackSizeForDialogBackgroundEffects();
 
     connect(this, &PrimaryConfigView::availableScreenGeometryChanged, this, &PrimaryConfigView::syncGeometry);
-
-    connect(this, &QQuickView::statusChanged, [&](QQuickView::Status status) {
-        if (status == QQuickView::Ready) {
-            updateEffects();
-        }
-    });
 
     if (m_corona) {
         connections << connect(m_corona, &Latte::Corona::availableScreenRectChangedFrom, this, &PrimaryConfigView::updateAvailableScreenGeometry);
@@ -163,13 +155,7 @@ void PrimaryConfigView::showConfigWindow()
 
 void PrimaryConfigView::hideConfigWindow()
 {
-    if (KWindowSystem::isPlatformWayland()) {
-        //!NOTE: Avoid crash in wayland environment with qt5.9
-        close();
-    } else {
-        hide();
-    }
-
+    SubConfigView::hideConfigWindow();
     hideCanvasWindow();
     hideSecondaryWindow();
 }
@@ -634,46 +620,13 @@ void PrimaryConfigView::updateEnabledBorders()
         break;
     }
 
-    if (m_enabledBorders != borders) {
-        m_enabledBorders = borders;
-
-        m_corona->dialogShadows()->addWindow(this, m_enabledBorders);
-
-        Q_EMIT enabledBordersChanged();
-    }
+    setEnabledBorders(borders);
 }
 //!END borders
 
 void PrimaryConfigView::updateEffects()
 {
-    //! Don't apply any effect before the wayland surface is created under wayland
-    //! https://bugs.kde.org/show_bug.cgi?id=392890
-    if (KWindowSystem::isPlatformWayland() && !isVisible()) {
-        return;
-    }
-
-    if (!m_background) {
-        m_background = new KSvg::FrameSvg(this);
-    }
-
-    if (m_background->imagePath() != QStringLiteral("dialogs/background")) {
-        m_background->setImagePath(QStringLiteral("dialogs/background"));
-    }
-
-    m_background->setEnabledBorders(m_enabledBorders);
-    m_background->resizeFrame(size());
-
-    QRegion mask = m_background->mask();
-
-    QRegion fixedMask = mask.isNull() ? QRegion(QRect(0,0,width(),height())) : mask;
-
-    if (!fixedMask.isEmpty()) {
-        setMask(fixedMask);
-    } else {
-        setMask(QRegion());
-    }
-
-    KWindowEffects::enableBlurBehind(this, true, fixedMask);
+    applyDialogBackgroundEffects();
 }
 
 }

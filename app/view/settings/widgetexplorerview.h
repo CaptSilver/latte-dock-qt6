@@ -55,7 +55,7 @@ public:
     QRect geometryWhenVisible() const;
 
 public Q_SLOTS:
-    Q_INVOKABLE void hideConfigWindow();
+    Q_INVOKABLE void hideConfigWindow() override;
     Q_INVOKABLE void syncGeometry() override;
     Q_INVOKABLE void updateEffects();
 
@@ -80,9 +80,6 @@ private:
 private:
     bool m_hideOnWindowDeactivate{true};
     QRect m_geometryWhenVisible;
-
-    //only for the mask on disabled compositing, not to actually paint
-    KSvg::FrameSvg *m_background{nullptr};
 };
 
 }

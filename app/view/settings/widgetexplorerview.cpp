@@ -16,7 +16,6 @@
 #include <QScreen>
 
 // KDE
-#include <KWindowEffects>
 #include <KWindowSystem>
 #include <KWayland/Client/plasmashell.h>
 
@@ -33,14 +32,7 @@ WidgetExplorerView::WidgetExplorerView(Latte::View *view)
     //!set flags early in order for wayland to initialize properly
     setFlags(wFlags());
 
-    connect(this, &QQuickView::widthChanged, this, &WidgetExplorerView::updateEffects);
-    connect(this, &QQuickView::heightChanged, this, &WidgetExplorerView::updateEffects);
-
-    connect(this, &QQuickView::statusChanged, [&](QQuickView::Status status) {
-        if (status == QQuickView::Ready) {
-            updateEffects();
-        }
-    });
+    trackSizeForDialogBackgroundEffects();
 
     setParentView(view);
     init();
@@ -168,34 +160,7 @@ void WidgetExplorerView::focusOutEvent(QFocusEvent *ev)
 
 void WidgetExplorerView::updateEffects()
 {
-    //! Don't apply any effect before the wayland surface is created under wayland
-    //! https://bugs.kde.org/show_bug.cgi?id=392890
-    if (KWindowSystem::isPlatformWayland() && !isVisible()) {
-        return;
-    }
-
-    if (!m_background) {
-        m_background = new KSvg::FrameSvg(this);
-    }
-
-    if (m_background->imagePath() != QStringLiteral("dialogs/background")) {
-        m_background->setImagePath(QStringLiteral("dialogs/background"));
-    }
-
-    m_background->setEnabledBorders(m_enabledBorders);
-    m_background->resizeFrame(size());
-
-    QRegion mask = m_background->mask();
-
-    QRegion fixedMask = mask.isNull() ? QRegion(QRect(0,0,width(),height())) : mask;
-
-    if (!fixedMask.isEmpty()) {
-        setMask(fixedMask);
-    } else {
-        setMask(QRegion());
-    }
-
-    KWindowEffects::enableBlurBehind(this, true, fixedMask);
+    applyDialogBackgroundEffects();
 }
 
 void WidgetExplorerView::hideConfigWindow()

@@ -61,7 +61,6 @@ public:
 
     QRect geometryWhenVisible() const;
 
-    void hideConfigWindow();
 
 public Q_SLOTS:
     Q_INVOKABLE void syncGeometry() override;

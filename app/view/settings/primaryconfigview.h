@@ -95,7 +95,7 @@ public:
 
 public Q_SLOTS:
     Q_INVOKABLE void syncGeometry() override;
-    Q_INVOKABLE void hideConfigWindow();
+    Q_INVOKABLE void hideConfigWindow() override;
     Q_INVOKABLE void setSticker(bool blockFocusLost);    
     Q_INVOKABLE void updateEffects();
 
@@ -156,9 +156,6 @@ private:
     QPointer<CanvasConfigView> m_canvasConfigView;
 
     Config::IndicatorUiManager *m_indicatorUiManager{nullptr};
-
-    //only for the mask on disabled compositing, not to actually paint
-    KSvg::FrameSvg *m_background{nullptr};
 };
 
 }

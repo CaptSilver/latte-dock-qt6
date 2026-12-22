@@ -228,16 +228,6 @@ void CanvasConfigView::focusOutEvent(QFocusEvent *ev)
     }
 }
 
-void CanvasConfigView::hideConfigWindow()
-{
-    if (KWindowSystem::isPlatformWayland()) {
-        //!NOTE: Avoid crash in wayland environment with qt5.9
-        close();
-    } else {
-        hide();
-    }
-}
-
 //!BEGIN borders
 void CanvasConfigView::updateEnabledBorders()
 {
@@ -268,12 +258,7 @@ void CanvasConfigView::updateEnabledBorders()
         break;
     }
 
-    if (m_enabledBorders != borders) {
-        m_enabledBorders = borders;
-        m_corona->dialogShadows()->addWindow(this, m_enabledBorders);
-
-        Q_EMIT enabledBordersChanged();
-    }
+    setEnabledBorders(borders);
 }
 
 //!END borders

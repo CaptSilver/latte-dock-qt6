@@ -7,6 +7,7 @@
 
 //local
 #include <config-latte.h>
+#include "../positionergeometry.h"
 #include "../view.h"
 #include "../../lattecorona.h"
 #include "../../layouts/manager.h"
@@ -18,6 +19,7 @@
 #include "../../wm/waylandlayershell.h"
 
 // KDE
+#include <KWindowEffects>
 #include <KWindowSystem>
 
 // Plasma
@@ -203,37 +205,95 @@ void SubConfigView::showAfter(int msecs)
 
 }
 
+// syncSlideEffect() casts a SlideEdge to a Slide, which is only right while the enumerators match
+static_assert(static_cast<int>(PositionerGeometry::SlideEdge::None) == static_cast<int>(WindowSystem::AbstractWindowInterface::Slide::None),
+              "SlideEdge and AbstractWindowInterface::Slide must stay in step");
+static_assert(static_cast<int>(PositionerGeometry::SlideEdge::Top) == static_cast<int>(WindowSystem::AbstractWindowInterface::Slide::Top),
+              "SlideEdge and AbstractWindowInterface::Slide must stay in step");
+static_assert(static_cast<int>(PositionerGeometry::SlideEdge::Left) == static_cast<int>(WindowSystem::AbstractWindowInterface::Slide::Left),
+              "SlideEdge and AbstractWindowInterface::Slide must stay in step");
+static_assert(static_cast<int>(PositionerGeometry::SlideEdge::Bottom) == static_cast<int>(WindowSystem::AbstractWindowInterface::Slide::Bottom),
+              "SlideEdge and AbstractWindowInterface::Slide must stay in step");
+static_assert(static_cast<int>(PositionerGeometry::SlideEdge::Right) == static_cast<int>(WindowSystem::AbstractWindowInterface::Slide::Right),
+              "SlideEdge and AbstractWindowInterface::Slide must stay in step");
+
 void SubConfigView::syncSlideEffect()
 {
     if (!m_latteView || !m_latteView->containment()) {
         return;
     }
 
-    auto slideLocation = WindowSystem::AbstractWindowInterface::Slide::None;
+    const auto edge = PositionerGeometry::slideEdge(m_latteView->containment()->location());
 
-    switch (m_latteView->containment()->location()) {
-    case Plasma::Types::TopEdge:
-        slideLocation = WindowSystem::AbstractWindowInterface::Slide::Top;
-        break;
-
-    case Plasma::Types::RightEdge:
-        slideLocation = WindowSystem::AbstractWindowInterface::Slide::Right;
-        break;
-
-    case Plasma::Types::BottomEdge:
-        slideLocation = WindowSystem::AbstractWindowInterface::Slide::Bottom;
-        break;
-
-    case Plasma::Types::LeftEdge:
-        slideLocation = WindowSystem::AbstractWindowInterface::Slide::Left;
-        break;
-
-    default:
+    if (edge == PositionerGeometry::SlideEdge::None) {
         qDebug() << staticMetaObject.className() << "wrong location";
-        break;
     }
 
-    m_corona->wm()->slideWindow(*this, slideLocation);
+    m_corona->wm()->slideWindow(*this, static_cast<WindowSystem::AbstractWindowInterface::Slide>(edge));
+}
+
+void SubConfigView::hideConfigWindow()
+{
+    if (KWindowSystem::isPlatformWayland()) {
+        //!NOTE: Avoid crash in wayland environment with qt5.9
+        close();
+    } else {
+        hide();
+    }
+}
+
+void SubConfigView::setEnabledBorders(KSvg::FrameSvg::EnabledBorders borders)
+{
+    if (m_enabledBorders != borders) {
+        m_enabledBorders = borders;
+
+        m_corona->dialogShadows()->addWindow(this, m_enabledBorders);
+
+        Q_EMIT enabledBordersChanged();
+    }
+}
+
+void SubConfigView::applyDialogBackgroundEffects()
+{
+    //! Don't apply any effect before the wayland surface is created under wayland
+    //! https://bugs.kde.org/show_bug.cgi?id=392890
+    if (KWindowSystem::isPlatformWayland() && !isVisible()) {
+        return;
+    }
+
+    if (!m_background) {
+        m_background = new KSvg::FrameSvg(this);
+    }
+
+    if (m_background->imagePath() != QStringLiteral("dialogs/background")) {
+        m_background->setImagePath(QStringLiteral("dialogs/background"));
+    }
+
+    m_background->setEnabledBorders(m_enabledBorders);
+    m_background->resizeFrame(size());
+
+    QRegion mask = m_background->mask();
+
+    QRegion fixedMask = mask.isNull() ? QRegion(QRect(0,0,width(),height())) : mask;
+
+    if (!fixedMask.isEmpty()) {
+        setMask(fixedMask);
+    } else {
+        setMask(QRegion());
+    }
+
+    KWindowEffects::enableBlurBehind(this, true, fixedMask);
+}
+
+void SubConfigView::trackSizeForDialogBackgroundEffects()
+{
+    connect(this, &QQuickView::widthChanged, this, &SubConfigView::applyDialogBackgroundEffects);
+    connect(this, &QQuickView::heightChanged, this, &SubConfigView::applyDialogBackgroundEffects);
+    connect(this, &QQuickView::statusChanged, this, [this](QQuickView::Status status) {
+        if (status == QQuickView::Ready) {
+            applyDialogBackgroundEffects();
+        }
+    });
 }
 
 void SubConfigView::setupWaylandIntegration()

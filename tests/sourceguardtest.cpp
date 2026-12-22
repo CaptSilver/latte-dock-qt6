@@ -298,6 +298,7 @@ private Q_SLOTS:
     void synchronizer_switchToLayoutInMultipleMode_guardsEmptyActivities();
     void panelBackground_cornerScansShareOneWalk();
     void panelBackground_shadowRowScanKeepsTheBaseline();
+    void configWindows_shareTheirHideBordersAndBlurCode();
     void theme_cornersMask_delegatesTheScan();
     void genericLayout_recreateView_usesQPointerAndAlwaysDequeues();
     void addView_constructsViewsThroughFactory();
@@ -829,6 +830,7 @@ void SourceGuardTest::deadCompositingBranchesAreCollapsed()
         "app/view/settings/secondaryconfigview.cpp",
         "app/view/settings/primaryconfigview.cpp",
         "app/view/settings/widgetexplorerview.cpp",
+        "app/view/settings/subconfigview.cpp",
     };
     for (const char *f : files) {
         const QString s = stripped(readRepoFile(QString::fromUtf8(f)));
@@ -4740,6 +4742,90 @@ void SourceGuardTest::coprRecipe_chrootDenylist_sparesDistrosTheSpecBuilds()
                                     .arg(row.prefix, arg)));
         }
     }
+}
+
+void SourceGuardTest::configWindows_shareTheirHideBordersAndBlurCode()
+{
+    const QString base = readRepoFile(QStringLiteral("app/view/settings/subconfigview.cpp"));
+    const QString baseHeader = stripped(readRepoFile(QStringLiteral("app/view/settings/subconfigview.h")));
+    const QString primary = readRepoFile(QStringLiteral("app/view/settings/primaryconfigview.cpp"));
+    const QString secondary = readRepoFile(QStringLiteral("app/view/settings/secondaryconfigview.cpp"));
+    const QString canvas = readRepoFile(QStringLiteral("app/view/settings/canvasconfigview.cpp"));
+    const QString explorer = readRepoFile(QStringLiteral("app/view/settings/widgetexplorerview.cpp"));
+
+    // The three helpers live once, in the base.
+    for (const QString &sig : {QStringLiteral("void SubConfigView::hideConfigWindow()"),
+                               QStringLiteral("void SubConfigView::setEnabledBorders(KSvg::FrameSvg::EnabledBorders borders)"),
+                               QStringLiteral("void SubConfigView::applyDialogBackgroundEffects()")}) {
+        QVERIFY2(!stripped(functionBody(base, sig)).isEmpty(), qPrintable(sig + QStringLiteral(" not found in subconfigview.cpp")));
+    }
+
+    // The slide edge comes from the tested pure mapping, and the cast it feeds is
+    // only sound while the two enums stay in step, which the compiler must check.
+    const QString slide = stripped(functionBody(base, QStringLiteral("void SubConfigView::syncSlideEffect()")));
+    QVERIFY2(!slide.isEmpty(), "syncSlideEffect() not found");
+    QVERIFY2(slide.contains(QStringLiteral("PositionerGeometry::slideEdge(")), "syncSlideEffect must use PositionerGeometry::slideEdge");
+    QVERIFY2(!slide.contains(QStringLiteral("casePlasma::Types::")), "syncSlideEffect re-derives the edge mapping");
+    QVERIFY2(base.contains(QStringLiteral("static_assert")), "the SlideEdge/Slide enumerator check is gone while the cast stays");
+
+    QVERIFY2(!secondary.contains(QStringLiteral("::hideConfigWindow()")), "secondaryconfigview.cpp defines its own hideConfigWindow");
+    QVERIFY2(!canvas.contains(QStringLiteral("::hideConfigWindow()")), "canvasconfigview.cpp defines its own hideConfigWindow");
+
+    struct Borders {
+        const char *name;
+        const QString *src;
+        const char *sig;
+    };
+    const Borders borders[] = {{"primary", &primary, "void PrimaryConfigView::updateEnabledBorders()"},
+                               {"secondary", &secondary, "void SecondaryConfigView::updateEnabledBorders()"},
+                               {"canvas", &canvas, "void CanvasConfigView::updateEnabledBorders()"}};
+    for (const Borders &b : borders) {
+        const QString body = stripped(functionBody(*b.src, QString::fromUtf8(b.sig)));
+        QVERIFY2(!body.isEmpty(), b.sig);
+        QVERIFY2(body.contains(QStringLiteral("setEnabledBorders(borders);")), qPrintable(QStringLiteral("%1 updateEnabledBorders does not call the shared setter").arg(QString::fromUtf8(b.name))));
+        QVERIFY2(!body.contains(QStringLiteral("dialogShadows()")), qPrintable(QStringLiteral("%1 updateEnabledBorders still repeats the shadow tail").arg(QString::fromUtf8(b.name))));
+    }
+
+    struct Effects {
+        const char *name;
+        const QString *src;
+        const char *sig;
+    };
+    const Effects effects[] = {{"primary", &primary, "void PrimaryConfigView::updateEffects()"},
+                               {"secondary", &secondary, "void SecondaryConfigView::updateEffects()"},
+                               {"explorer", &explorer, "void WidgetExplorerView::updateEffects()"}};
+    for (const Effects &e : effects) {
+        const QString file = stripped(*e.src);
+        const QString body = stripped(functionBody(*e.src, QString::fromUtf8(e.sig)));
+        QVERIFY2(!body.isEmpty(), e.sig);
+        QVERIFY2(!file.contains(QStringLiteral("enableBlurBehind")), qPrintable(QStringLiteral("%1 still repeats the blur mask").arg(QString::fromUtf8(e.name))));
+        QVERIFY2(!file.contains(QStringLiteral("newKSvg::FrameSvg")), qPrintable(QStringLiteral("%1 still builds its own background").arg(QString::fromUtf8(e.name))));
+        QCOMPARE(body, QStringLiteral("{applyDialogBackgroundEffects();}"));
+    }
+
+    for (const char *h : {"primaryconfigview.h", "secondaryconfigview.h", "widgetexplorerview.h"}) {
+        QVERIFY2(!readRepoFile(QStringLiteral("app/view/settings/") + QString::fromUtf8(h)).contains(QStringLiteral("m_background")),
+                 qPrintable(QStringLiteral("%1 still has its own m_background").arg(QString::fromUtf8(h))));
+    }
+
+    // The canvas owns its mask through updateInputRegion(); a dialog-background mask would break click-through.
+    QVERIFY2(!canvas.contains(QStringLiteral("applyDialogBackgroundEffects")), "canvas must keep its own input mask");
+    QVERIFY2(!canvas.contains(QStringLiteral("trackSizeForDialogBackgroundEffects")), "canvas must keep its own input mask");
+
+    // Only primary and the widget explorer are callable from QML; the base virtual must not widen that.
+    QVERIFY2(baseHeader.contains(QStringLiteral("virtualvoidhideConfigWindow();")), "base hideConfigWindow must be a plain virtual");
+    QVERIFY2(!baseHeader.contains(QStringLiteral("Q_INVOKABLEvirtualvoidhideConfigWindow")), "base hideConfigWindow is invokable");
+    QVERIFY2(!baseHeader.contains(QStringLiteral("Q_INVOKABLEvoidhideConfigWindow")), "base hideConfigWindow is invokable");
+    const int slots = baseHeader.indexOf(QStringLiteral("publicQ_SLOTS:"));
+    const int signalsAt = baseHeader.indexOf(QStringLiteral("Q_SIGNALS:"));
+    QVERIFY2(slots >= 0 && signalsAt > slots, "subconfigview.h slot section not found");
+    QVERIFY2(!baseHeader.mid(slots, signalsAt - slots).contains(QStringLiteral("hideConfigWindow")), "base hideConfigWindow became a slot");
+
+    // The widget explorer holds the new borders back until it is visible so that the change is
+    // announced again once the surface exists, which is what re-runs its mask and blur.
+    const QString explorerBorders = stripped(functionBody(explorer, QStringLiteral("void WidgetExplorerView::updateEnabledBorders()")));
+    QVERIFY2(explorerBorders.contains(QStringLiteral("if(isVisible()){m_enabledBorders=borders;}")),
+             "the widget explorer must keep assigning its borders only while visible");
 }
 
 QTEST_GUILESS_MAIN(SourceGuardTest)
