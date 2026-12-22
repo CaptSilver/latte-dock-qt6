@@ -409,6 +409,7 @@ private Q_SLOTS:
     void upgrader_carriesNoTasksAppletMigration();
     void appletIdListKeys_areSpelledOnce();
     void layoutManager_classifiesChildrenThroughOnePredicate();
+    void layoutManager_createsQmlItemsThroughNullReturningCreators();
     void containmentInterface_reflectedLayoutManagerNamesResolve();
     void qmlInvocationsRouteThroughTheSharedHelper();
     void latteFileExtensions_areSpelledOnce();
@@ -3719,6 +3720,23 @@ void SourceGuardTest::layoutManager_classifiesChildrenThroughOnePredicate()
     const int spacerreads = cpp.count(QStringLiteral("property(\"isParabolicEdgeSpacer\")"));
     QVERIFY2(spacerreads == 1,
              qPrintable(QStringLiteral("layoutmanager.cpp reads isParabolicEdgeSpacer %1 times, expected only isParabolicSpacer()").arg(spacerreads)));
+}
+
+void SourceGuardTest::layoutManager_createsQmlItemsThroughNullReturningCreators()
+{
+    // The QML root hands back nothing when it fails to build a container or splitter. The two
+    // creators return that as a null item and every caller checks it, so a new invoke() site
+    // that unwraps the variant on its own would bring the unchecked dereference back.
+    const QString cpp = readRepoFile(QStringLiteral("containment/plugin/layoutmanager.cpp"));
+    QVERIFY2(!cpp.isEmpty(), "layoutmanager.cpp not found");
+
+    const int appletinvokes = cpp.count(QStringLiteral("m_createAppletItemMethod.invoke("));
+    QVERIFY2(appletinvokes == 1,
+             qPrintable(QStringLiteral("layoutmanager.cpp invokes createAppletItem %1 times, expected only inside createAppletItem()").arg(appletinvokes)));
+
+    const int splitterinvokes = cpp.count(QStringLiteral("m_createJustifySplitterMethod.invoke("));
+    QVERIFY2(splitterinvokes == 1,
+             qPrintable(QStringLiteral("layoutmanager.cpp invokes createJustifySplitter %1 times, expected only inside createJustifySplitter()").arg(splitterinvokes)));
 }
 
 void SourceGuardTest::containmentInterface_reflectedLayoutManagerNamesResolve()

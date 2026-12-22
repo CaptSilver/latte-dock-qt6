@@ -13,13 +13,28 @@
 // round-tripping a target index through a fake QPoint, so they're checked end-to-end too.
 // The justify-splitter search is covered here as well: reordering anchors applets to the two
 // splitters, so a search that skips a layout hands the reorder the wrong anchor (or none).
+// restore() is covered through a manager wired to a real KConfigPropertyMap: the order it plans
+// from the stored applet order is checked as a pure function, and the paths where the QML root
+// builds no splitter or applet container must leave the layouts empty instead of dereferencing
+// the missing item.
 
 #include <QtTest>
 #include <QGuiApplication>
 #include <QObject>
 #include <QPoint>
+#include <QQmlComponent>
+#include <QQmlEngine>
 #include <QQuickItem>
 #include <QSignalSpy>
+#include <QTemporaryDir>
+
+#include <KConfigPropertyMap>
+#include <KCoreConfigSkeleton>
+#include <KSharedConfig>
+
+#include <PlasmaQuick/AppletQuickItem>
+
+#include <plugin/lattetypes.h>
 
 #include "layoutmanager.h"
 
@@ -48,6 +63,12 @@ private Q_SLOTS:
     void masqueradedIndex_roundTrip();
     void masqueradedIndex_isMasqueradedClassification();
     void justifySplitterIdConstant();
+    void restore_justifyWithoutSplitterFactoryLeavesLayoutsEmpty();
+    void addJustifySplitters_withoutSplitterFactoryIsNoOp();
+    void addAppletItem_withoutContainerFactoryAddsNothing();
+    void restore_justifyParksSplittersInStartAndEndLayouts();
+    void plannedAppletOrder_data();
+    void plannedAppletOrder();
 };
 
 void LayoutManagerTest::lockedZoomApplets_setAndSignal()
@@ -396,10 +417,169 @@ void LayoutManagerTest::masqueradedIndex_isMasqueradedClassification()
 void LayoutManagerTest::justifySplitterIdConstant()
 {
     // The justify-splitter sentinel must stay distinct from any real applet id (ids are positive)
-    // and from the -1 "missing applet" marker used in restore().
+    // and from -1, the "no stored position" value of splitterPosition/splitterPosition2.
     QCOMPARE(LayoutManager::JUSTIFYSPLITTERID, -10);
     QVERIFY(LayoutManager::JUSTIFYSPLITTERID < 0);
     QVERIFY(LayoutManager::JUSTIFYSPLITTERID != -1);
+}
+
+//! A manager wired to a KConfigPropertyMap backed by a skeleton on a file in a temporary
+//! directory, with bare layouts and a bare root item. The plasmoid is a plain QObject that only
+//! answers "configuration", so the applet list is empty and nothing touches Plasma or the real
+//! config home. A bare root has neither createAppletItem nor createJustifySplitter, so every
+//! item the manager asks it for comes back null.
+struct ConfiguredManager {
+    QTemporaryDir dir;
+    KSharedConfig::Ptr config;
+    int alignment{0};
+    int splitterPosition{-1};
+    int splitterPosition2{-1};
+    QString appletOrder;
+    QString lockedZoomApplets;
+    QString userBlocksColorizingApplets;
+    KCoreConfigSkeleton skeleton;
+    std::unique_ptr<KConfigPropertyMap> map; //built after the skeleton items exist, it snapshots them
+    QObject plasmoid;
+    QQuickItem root;
+    QQuickItem start;
+    QQuickItem main;
+    QQuickItem end;
+    LayoutManager lm;
+
+    static KSharedConfig::Ptr openConfig(const QTemporaryDir &dir)
+    {
+        return KSharedConfig::openConfig(dir.filePath(QStringLiteral("containmentrc")), KConfig::SimpleConfig);
+    }
+
+    explicit ConfiguredManager(int alignmentValue)
+        : config(openConfig(dir))
+        , alignment(alignmentValue)
+        , skeleton(config)
+    {
+        skeleton.addItemInt(QStringLiteral("alignment"), alignment, alignmentValue);
+        skeleton.addItemInt(QStringLiteral("splitterPosition"), splitterPosition, -1);
+        skeleton.addItemInt(QStringLiteral("splitterPosition2"), splitterPosition2, -1);
+        skeleton.addItemString(Latte::ConfigKeys::APPLETORDER, appletOrder);
+        skeleton.addItemString(Latte::ConfigKeys::LOCKEDZOOMAPPLETS, lockedZoomApplets);
+        skeleton.addItemString(Latte::ConfigKeys::USERBLOCKSCOLORIZINGAPPLETS, userBlocksColorizingApplets);
+
+        map = std::make_unique<KConfigPropertyMap>(&skeleton);
+        plasmoid.setProperty("configuration", QVariant::fromValue<QObject *>(map.get()));
+        lm.setPlasmoid(&plasmoid);
+        lm.setStartLayout(&start);
+        lm.setMainLayout(&main);
+        lm.setEndLayout(&end);
+        lm.setRootItem(&root);
+    }
+};
+
+void LayoutManagerTest::restore_justifyWithoutSplitterFactoryLeavesLayoutsEmpty()
+{
+    ConfiguredManager fixture(Latte::Types::Justify);
+
+    fixture.lm.restore();
+
+    QVERIFY(fixture.start.childItems().isEmpty());
+    QVERIFY(fixture.main.childItems().isEmpty());
+    QVERIFY(fixture.end.childItems().isEmpty());
+    QVERIFY(fixture.lm.appletOrder().isEmpty());
+}
+
+void LayoutManagerTest::addJustifySplitters_withoutSplitterFactoryIsNoOp()
+{
+    ConfiguredManager fixture(Latte::Types::Justify);
+
+    fixture.lm.addJustifySplittersInMainLayout();
+
+    QVERIFY(fixture.main.childItems().isEmpty());
+}
+
+void LayoutManagerTest::addAppletItem_withoutContainerFactoryAddsNothing()
+{
+    ConfiguredManager fixture(Latte::Types::Justify);
+
+    QQuickItem dndSpacer(&fixture.root);
+    fixture.lm.setDndSpacer(&dndSpacer);
+
+    // An applet-less graphic item still passes appletGraphicItem(), and the bare root builds no
+    // container, so there is nothing to put at the end of the main layout.
+    PlasmaQuick::AppletQuickItem appletItem;
+    fixture.lm.addAppletItem(&appletItem, -1, -1);
+
+    QVERIFY(fixture.main.childItems().isEmpty());
+}
+
+void LayoutManagerTest::restore_justifyParksSplittersInStartAndEndLayouts()
+{
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    component.setData(QByteArrayLiteral(
+        "import QtQuick\n"
+        "Item {\n"
+        "    id: root\n"
+        "    function createAppletItem(applet) { return null }\n"
+        "    function createJustifySplitter() {\n"
+        "        return Qt.createQmlObject('import QtQuick; Item { property bool isInternalViewSplitter: true }', root)\n"
+        "    }\n"
+        "}\n"), QUrl());
+    QVERIFY2(component.isReady(), qPrintable(component.errorString()));
+    std::unique_ptr<QObject> created(component.create());
+    QVERIFY(created);
+    QQuickItem *qmlRoot = qobject_cast<QQuickItem *>(created.get());
+    QVERIFY(qmlRoot);
+
+    ConfiguredManager fixture(Latte::Types::Justify);
+    fixture.lm.setRootItem(qmlRoot);
+
+    fixture.lm.restore();
+
+    QCOMPARE(fixture.start.childItems().count(), 1);
+    QVERIFY(LayoutManager::isJustifySplitter(fixture.start.childItems().first()));
+    QCOMPARE(fixture.end.childItems().count(), 1);
+    QVERIFY(LayoutManager::isJustifySplitter(fixture.end.childItems().first()));
+    QVERIFY(fixture.main.childItems().isEmpty());
+    QCOMPARE(fixture.lm.splitterPosition(), 1);
+    QCOMPARE(fixture.lm.splitterPosition2(), 2);
+    QCOMPARE(fixture.lm.order(), (QList<int>{LayoutManager::JUSTIFYSPLITTERID, LayoutManager::JUSTIFYSPLITTERID}));
+}
+
+void LayoutManagerTest::plannedAppletOrder_data()
+{
+    QTest::addColumn<QList<int>>("recorded");
+    QTest::addColumn<QList<int>>("loaded");
+    QTest::addColumn<bool>("justify");
+    QTest::addColumn<int>("position");
+    QTest::addColumn<int>("position2");
+    QTest::addColumn<QList<int>>("expected");
+
+    const int S = LayoutManager::JUSTIFYSPLITTERID;
+
+    QTest::newRow("plain order kept") << QList<int>{3, 1, 2} << QList<int>{1, 2, 3} << false << -1 << -1 << QList<int>{3, 1, 2};
+    QTest::newRow("unloaded ids dropped") << QList<int>{3, 9, 1} << QList<int>{1, 3} << false << -1 << -1 << QList<int>{3, 1};
+    QTest::newRow("unrecorded applets appended in containment order") << QList<int>{2} << QList<int>{5, 2, 4} << false << -1 << -1 << QList<int>{2, 5, 4};
+    QTest::newRow("empty record") << QList<int>{} << QList<int>{4, 1} << false << -1 << -1 << QList<int>{4, 1};
+    QTest::newRow("positions ignored when not justify") << QList<int>{1, 2} << QList<int>{1, 2} << false << 1 << 3 << QList<int>{1, 2};
+    QTest::newRow("justify, stored positions") << QList<int>{1, 2, 3} << QList<int>{1, 2, 3} << true << 2 << 4 << QList<int>{1, S, 2, S, 3};
+    QTest::newRow("justify, no stored positions") << QList<int>{1, 2} << QList<int>{1, 2} << true << -1 << -1 << QList<int>{S, 1, 2, S};
+    QTest::newRow("justify, one position missing") << QList<int>{1, 2} << QList<int>{1, 2} << true << 2 << -1 << QList<int>{S, 1, 2, S};
+    QTest::newRow("splitters placed before dead ids are dropped") << QList<int>{9, 1, 2, 3} << QList<int>{1, 2, 3} << true << 3 << 5 << QList<int>{1, S, 2, S, 3};
+    QTest::newRow("justify, unrecorded applet goes after the second splitter") << QList<int>{1, 2} << QList<int>{1, 2, 7} << true << 2 << 3 << QList<int>{1, S, S, 2, 7};
+    QTest::newRow("position zero clamps to the front") << QList<int>{1, 2} << QList<int>{1, 2} << true << 0 << 3 << QList<int>{S, 1, S, 2};
+    QTest::newRow("position past the end clamps to the back") << QList<int>{1, 2} << QList<int>{1, 2} << true << 1 << 99 << QList<int>{S, 1, 2, S};
+    QTest::newRow("duplicate id planned once") << QList<int>{1, 2, 1} << QList<int>{1, 2} << false << -1 << -1 << QList<int>{1, 2};
+    QTest::newRow("stored non-positive entries are not splitters") << QList<int>{1, -1, 0, -10, 2} << QList<int>{1, 2} << true << 1 << 6 << QList<int>{S, 1, S, 2};
+}
+
+void LayoutManagerTest::plannedAppletOrder()
+{
+    QFETCH(QList<int>, recorded);
+    QFETCH(QList<int>, loaded);
+    QFETCH(bool, justify);
+    QFETCH(int, position);
+    QFETCH(int, position2);
+    QFETCH(QList<int>, expected);
+
+    QCOMPARE(LayoutManager::plannedAppletOrder(recorded, loaded, justify, position, position2), expected);
 }
 
 int main(int argc, char *argv[])

@@ -93,6 +93,12 @@ public:
     static bool isJustifySplitter(const QQuickItem *item);
     static bool isParabolicSpacer(const QQuickItem *item);
 
+    //! The order restore() builds containers in: applet ids, with JUSTIFYSPLITTERID standing for
+    //! each justify splitter. recordedOrder is the stored appletOrder, loadedIds the applets the
+    //! containment actually has, in containment order. Public for the same testability reason.
+    static QList<int> plannedAppletOrder(const QList<int> &recordedOrder, const QList<int> &loadedIds,
+                                         bool justify, int splitterPosition, int splitterPosition2);
+
 public Q_SLOTS:
     Q_INVOKABLE void restore();
     Q_INVOKABLE void save();
@@ -163,6 +169,12 @@ private:
     //! expects. Returns nullptr if the applet has no graphic item yet.
     QQuickItem *appletGraphicItem(QObject *applet) const;
 
+    //! Ask the QML root for a new applet container / justify splitter. Null when the root built
+    //! nothing, so every caller must check before parenting or stacking the result.
+    //! Not slots: main.qml defines functions with the same names on the root.
+    QQuickItem *createAppletItem(QQuickItem *appletGraphic);
+    QQuickItem *createJustifySplitter();
+
     void initSaveConnections();
 
     void insertAtLayoutTail(QQuickItem *layout, QQuickItem *item);
@@ -180,7 +192,6 @@ private:
     void reorderSplitterInStartLayout();
     void reorderSplitterInEndLayout();
 
-    bool isValidApplet(const int &id);
     bool insertAtLayoutCoordinates(QQuickItem *layout, QQuickItem *item, int x, int y);
 
     int distanceFromTail(QQuickItem *layout, QPointF pos) const;

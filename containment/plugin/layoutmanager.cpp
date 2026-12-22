@@ -329,163 +329,124 @@ QQuickItem *LayoutManager::appletGraphicItem(QObject *applet) const
     return nullptr;
 }
 
-bool LayoutManager::isValidApplet(const int &id)
+QList<int> LayoutManager::plannedAppletOrder(const QList<int> &recordedOrder, const QList<int> &loadedIds,
+                                             bool justify, int splitterPosition, int splitterPosition2)
 {
-    //! should be loaded after m_plasmoid has been set properly
-    if (!m_plasmoid) {
-        return false;
-    }
-
-    QList<QObject *> applets = appletObjects();
-
-    for(int i=0; i<applets.count(); ++i) {
-        uint appletid = applets[i]->property("id").toUInt();
-        if (id>0 && appletid == (uint)id) {
-            return true;
+    //! Applet ids are positive. A stored non-positive entry becomes a placeholder that keeps the
+    //! positions stable and can match neither a loaded applet nor the splitter marker.
+    QList<int> order = recordedOrder;
+    for (int &id : order) {
+        if (id <= 0) {
+            id = 0;
         }
     }
 
-    return false;
+    //! The stored splitter positions index the stored order, dead ids included, so the
+    //! splitters go in before the unloaded ids are filtered out. Positions come from the config
+    //! file, so they are clamped like addJustifySplittersInMainLayout() does.
+    if (justify) {
+        if (splitterPosition != -1 && splitterPosition2 != -1) {
+            order.insert(qBound(0, splitterPosition - 1, int(order.size())), JUSTIFYSPLITTERID);
+            order.insert(qBound(0, splitterPosition2 - 1, int(order.size())), JUSTIFYSPLITTERID);
+        } else {
+            order.prepend(JUSTIFYSPLITTERID);
+            order.append(JUSTIFYSPLITTERID);
+        }
+    }
+
+    QList<int> planned;
+    for (const int id : order) {
+        if (id == JUSTIFYSPLITTERID || (id > 0 && loadedIds.contains(id) && !planned.contains(id))) {
+            planned << id;
+        }
+    }
+
+    //! applets the stored order does not mention are added in the end
+    for (const int id : loadedIds) {
+        if (!planned.contains(id)) {
+            planned << id;
+        }
+    }
+
+    return planned;
+}
+
+QQuickItem *LayoutManager::createAppletItem(QQuickItem *appletGraphic)
+{
+    QVariant appletItemVariant;
+    QVariant appletVariant; appletVariant.setValue(appletGraphic);
+    m_createAppletItemMethod.invoke(m_rootItem, Q_RETURN_ARG(QVariant, appletItemVariant), Q_ARG(QVariant, appletVariant));
+    return appletItemVariant.value<QQuickItem *>();
+}
+
+//! The QML factory throws when it cannot build the splitter component, which leaves the
+//! variant empty, so callers must check the result.
+QQuickItem *LayoutManager::createJustifySplitter()
+{
+    QVariant splitterItemVariant;
+    m_createJustifySplitterMethod.invoke(m_rootItem, Q_RETURN_ARG(QVariant, splitterItemVariant));
+    return splitterItemVariant.value<QQuickItem *>();
 }
 
 //! Actions
 void LayoutManager::restore()
 {
-    QList<int> appletIdsOrder = toIntList((*m_configuration)[Latte::ConfigKeys::APPLETORDER].toString());
-    QList<QObject *> applets = appletObjects();
+    const QList<int> appletIdsOrder = toIntList((*m_configuration)[Latte::ConfigKeys::APPLETORDER].toString());
+    const QList<QObject *> applets = appletObjects();
 
     Latte::Types::Alignment alignment = static_cast<Latte::Types::Alignment>((*m_configuration)[QStringLiteral("alignment")].toInt());
     int splitterPosition = (*m_configuration)[QStringLiteral("splitterPosition")].toInt();
     int splitterPosition2 = (*m_configuration)[QStringLiteral("splitterPosition2")].toInt();
+    const bool justify = (alignment == Latte::Types::Justify);
 
-    if (alignment==Latte::Types::Justify) {
-        if (splitterPosition!=-1 && splitterPosition2!=-1) {
-            appletIdsOrder.insert(splitterPosition-1, -1);
-            appletIdsOrder.insert(splitterPosition2-1, -1);
-        } else {
-            appletIdsOrder.insert(0, -1);
-            appletIdsOrder << -1;
+    QList<int> loadedIds;
+    QHash<int, QObject *> appletsById;
+    for (QObject *applet : applets) {
+        const int id = applet->property("id").toInt();
+        loadedIds << id;
+        if (!appletsById.contains(id)) {
+            appletsById[id] = applet;
         }
     }
 
-    QList<int> invalidApplets;
+    const QList<int> planned = plannedAppletOrder(appletIdsOrder, loadedIds, justify, splitterPosition, splitterPosition2);
 
-    //! track invalid applets, meaning applets that have not be loaded properly
-    for (int i=0; i<appletIdsOrder.count(); ++i) {
-        int aid = appletIdsOrder[i];
+    qDebug() << "org.kde.latte ::: applets found :: " << applets.count() << " : recorded order " << appletIdsOrder
+             << " :: " << splitterPosition << " : " << splitterPosition2 << " | " << alignment << " :: produced order " << planned;
 
-        if (aid>0 && !isValidApplet(aid)) {
-            invalidApplets << aid;
-        }
-    }
+    QQuickItem *parentlayout = justify ? m_startLayout : m_mainLayout;
 
-    //! remove invalid applets from the ids order
-    for (int i=0; i<invalidApplets.count(); ++i) {
-        appletIdsOrder.removeAll(invalidApplets[i]);
-    }
+    for (const int id : planned) {
+        if (id == JUSTIFYSPLITTERID) {
+            QQuickItem *splitterItem = createJustifySplitter();
 
-    //! order valid applets based on the cleaned applet ids order
-    QList<QObject *> orderedApplets;
-
-    for (int i=0; i<appletIdsOrder.count(); ++i) {
-        if (appletIdsOrder[i] == -1) {
-            orderedApplets << nullptr;
-            continue;
-        }
-
-        for(int j=0; j<applets.count(); ++j) {
-            if (applets[j]->property("id").toInt() == appletIdsOrder[i]) {
-                orderedApplets << applets[j];
-                break;
-            }
-        }
-    }
-
-    QList<int> orphanedIds;
-    for(int i=0; i<applets.count(); ++i) {
-        uint id = applets[i]->property("id").toUInt();
-
-        if (!appletIdsOrder.contains(id)) {
-            orphanedIds << id;
-        }
-    }
-
-    //Validator
-    QList<int> validateAppletsOrder;
-    for (int i=0; i<orderedApplets.count(); ++i) {
-        if (orderedApplets[i] == nullptr) {
-            validateAppletsOrder << -1;
-            continue;
-        }
-
-        validateAppletsOrder << orderedApplets[i]->property("id").toUInt();
-    }
-
-    for(int i=0; i<applets.count(); ++i) {
-        if (!orderedApplets.contains(applets[i])) {
-            //! after order has been loaded correctly all renaming applets that do not have specified position are added in the end
-            orderedApplets<<applets[i];
-        }
-    }
-
-    qDebug() << "org.kde.latte ::: applets found :: " << applets.count() << " : " << appletIdsOrder << " :: " << splitterPosition << " : " << splitterPosition2 << " | " << alignment;
-    qDebug() << "org.kde.latte ::: applets orphaned added in the end:: " << orphanedIds;
-    qDebug() << "org.kde.latte ::: applets recorded order :: " << appletIdsOrder;
-    qDebug() << "org.kde.latte ::: applets produced order ?? " << validateAppletsOrder;
-
-    if (alignment != Latte::Types::Justify) {
-        for (int i=0; i<orderedApplets.count(); ++i) {
-            if (orderedApplets[i] == nullptr) {
-                continue;
-            }
-
-            QQuickItem *appletGraphic = appletGraphicItem(orderedApplets[i]);
-            if (!appletGraphic) {
-                continue;
-            }
-
-            QVariant appletItemVariant;
-            QVariant appletVariant; appletVariant.setValue(appletGraphic);
-            m_createAppletItemMethod.invoke(m_rootItem, Q_RETURN_ARG(QVariant, appletItemVariant), Q_ARG(QVariant, appletVariant));
-            QQuickItem *appletItem = appletItemVariant.value<QQuickItem *>();
-            if (appletItem) {
-                appletItem->setParentItem(m_mainLayout);
-            }
-        }
-    } else {
-        QQuickItem *parentlayout = m_startLayout;
-
-        for (int i=0; i<orderedApplets.count(); ++i) {
-            if (orderedApplets[i] == nullptr) {
-                QVariant splitterItemVariant;
-                m_createJustifySplitterMethod.invoke(m_rootItem, Q_RETURN_ARG(QVariant, splitterItemVariant));
-                QQuickItem *splitterItem = splitterItemVariant.value<QQuickItem *>();
-
-                if (parentlayout == m_startLayout) {
-                    //! first splitter as last child in startlayout
-                    splitterItem->setParentItem(parentlayout);
-                    parentlayout = m_mainLayout;
-                } else if (parentlayout == m_mainLayout) {
-                    //! second splitter as first child in endlayout
-                    parentlayout = m_endLayout;
+            //! the layout advances even when the splitter could not be built, otherwise
+            //! every applet after it would land in the wrong layout
+            if (parentlayout == m_startLayout) {
+                //! first splitter as last child in startlayout
+                if (splitterItem) {
                     splitterItem->setParentItem(parentlayout);
                 }
-
-                continue;
+                parentlayout = m_mainLayout;
+            } else if (parentlayout == m_mainLayout) {
+                //! second splitter as first child in endlayout
+                parentlayout = m_endLayout;
+                if (splitterItem) {
+                    splitterItem->setParentItem(parentlayout);
+                }
             }
 
-            QQuickItem *appletGraphic = appletGraphicItem(orderedApplets[i]);
-            if (!appletGraphic) {
-                continue;
-            }
+            continue;
+        }
 
-            QVariant appletItemVariant;
-            QVariant appletVariant; appletVariant.setValue(appletGraphic);
-            m_createAppletItemMethod.invoke(m_rootItem, Q_RETURN_ARG(QVariant, appletItemVariant), Q_ARG(QVariant, appletVariant));
-            QQuickItem *appletItem = appletItemVariant.value<QQuickItem *>();
-            if (appletItem) {
-                appletItem->setParentItem(parentlayout);
-            }
+        QQuickItem *appletGraphic = appletGraphicItem(appletsById.value(id));
+        if (!appletGraphic) {
+            continue;
+        }
+
+        QQuickItem *appletItem = createAppletItem(appletGraphic);
+        if (appletItem) {
+            appletItem->setParentItem(parentlayout);
         }
     }
 
@@ -1150,10 +1111,7 @@ void LayoutManager::addAppletItem(QObject *applet, int index)
     }
 
     Latte::Types::Alignment alignment = static_cast<Latte::Types::Alignment>((*m_configuration)[QStringLiteral("alignment")].toInt());
-    QVariant appletItemVariant;
-    QVariant appletVariant; appletVariant.setValue(appletGraphic);
-    m_createAppletItemMethod.invoke(m_rootItem, Q_RETURN_ARG(QVariant, appletItemVariant), Q_ARG(QVariant, appletVariant));
-    QQuickItem *aitem = appletItemVariant.value<QQuickItem *>();
+    QQuickItem *aitem = createAppletItem(appletGraphic);
 
     if (m_dndSpacer) {
         m_dndSpacer->setParentItem(m_rootItem);
@@ -1222,10 +1180,7 @@ void LayoutManager::addAppletItem(QObject *applet, int x, int y)
         return;
     }
 
-    QVariant appletItemVariant;
-    QVariant appletVariant; appletVariant.setValue(appletGraphic);
-    m_createAppletItemMethod.invoke(m_rootItem, Q_RETURN_ARG(QVariant, appletItemVariant), Q_ARG(QVariant, appletVariant));
-    QQuickItem *appletItem = appletItemVariant.value<QQuickItem *>();
+    QQuickItem *appletItem = createAppletItem(appletGraphic);
 
     if (m_dndSpacer->parentItem() == m_mainLayout
             || m_dndSpacer->parentItem() == m_startLayout
@@ -1243,7 +1198,7 @@ void LayoutManager::addAppletItem(QObject *applet, int x, int y)
     } else if (x >= 0 && y >= 0) {
         // If the provided position is valid, use it.
         insertAtCoordinates(appletItem, x , y);
-    } else {
+    } else if (appletItem) {
         // Fall through to adding at the end of main layout.
         appletItem->setParentItem(m_mainLayout);
     }
@@ -1411,53 +1366,53 @@ void LayoutManager::addJustifySplittersInMainLayout()
     int splitterIndex2 = (splitterPosition2 >= 1 ? splitterPosition2 - 1 : -1);
 
     //! First Splitter
-    QVariant splitterItemVariant;
-    m_createJustifySplitterMethod.invoke(m_rootItem, Q_RETURN_ARG(QVariant, splitterItemVariant));
-    QQuickItem *splitterItem = splitterItemVariant.value<QQuickItem *>();
+    QQuickItem *splitterItem = createJustifySplitter();
 
     int size = m_mainLayout->childItems().count()-2; //we need to remove parabolic spacers
 
-    splitterItem->setParentItem(m_mainLayout);
+    if (splitterItem) {
+        splitterItem->setParentItem(m_mainLayout);
 
-    if (size>0 && splitterIndex>=0) {
-        bool atend = (splitterIndex >= size);
-        int validindex = (atend ? size-1 : splitterIndex) + 1; //we need to take into account first parabolic spacer
-        QQuickItem *currentitem = m_mainLayout->childItems()[validindex];
+        if (size>0 && splitterIndex>=0) {
+            bool atend = (splitterIndex >= size);
+            int validindex = (atend ? size-1 : splitterIndex) + 1; //we need to take into account first parabolic spacer
+            QQuickItem *currentitem = m_mainLayout->childItems()[validindex];
 
-        if (atend) {
-            splitterItem->stackAfter(currentitem);
-        } else {
+            if (atend) {
+                splitterItem->stackAfter(currentitem);
+            } else {
+                splitterItem->stackBefore(currentitem);
+            }
+        } else if (size>0) {
+            //! add in first position
+            QQuickItem *currentitem = m_mainLayout->childItems()[0];
             splitterItem->stackBefore(currentitem);
         }
-    } else if (size>0) {
-        //! add in first position
-        QQuickItem *currentitem = m_mainLayout->childItems()[0];
-        splitterItem->stackBefore(currentitem);
     }
 
     //! Second Splitter
-    QVariant splitterItemVariant2;
-    m_createJustifySplitterMethod.invoke(m_rootItem, Q_RETURN_ARG(QVariant, splitterItemVariant2));
-    QQuickItem *splitterItem2 = splitterItemVariant2.value<QQuickItem *>();
+    QQuickItem *splitterItem2 = createJustifySplitter();
 
     int size2 = m_mainLayout->childItems().count()-2; //we need to remove parabolic spacers
 
-    splitterItem2->setParentItem(m_mainLayout);
+    if (splitterItem2) {
+        splitterItem2->setParentItem(m_mainLayout);
 
-    if (size2>0 && splitterIndex2>=0) {
-        bool atend = (splitterIndex2 >= size2);
-        int validindex2 = (atend ? size2-1 : splitterIndex2) + 1; //we need to take into account first parabolic spacer
-        QQuickItem *currentitem2 = m_mainLayout->childItems()[validindex2];
+        if (size2>0 && splitterIndex2>=0) {
+            bool atend = (splitterIndex2 >= size2);
+            int validindex2 = (atend ? size2-1 : splitterIndex2) + 1; //we need to take into account first parabolic spacer
+            QQuickItem *currentitem2 = m_mainLayout->childItems()[validindex2];
 
-        if (atend) {
+            if (atend) {
+                splitterItem2->stackAfter(currentitem2);
+            } else {
+                splitterItem2->stackBefore(currentitem2);
+            }
+        } else if (size2>1){
+            //! add in last position
+            QQuickItem *currentitem2 = m_mainLayout->childItems()[size2-1+1]; //we need to take into account first parabolic spacer
             splitterItem2->stackAfter(currentitem2);
-        } else {
-            splitterItem2->stackBefore(currentitem2);
         }
-    } else if (size2>1){
-        //! add in last position
-        QQuickItem *currentitem2 = m_mainLayout->childItems()[size2-1+1]; //we need to take into account first parabolic spacer
-        splitterItem2->stackAfter(currentitem2);
     }
 }
 
