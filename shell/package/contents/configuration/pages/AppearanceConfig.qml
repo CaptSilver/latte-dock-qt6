@@ -177,7 +177,7 @@ PlasmaComponents.Page {
                     Layout.minimumWidth: dialog.optionsWidth
                     Layout.maximumWidth: Layout.minimumWidth
                     spacing: Kirigami.Units.smallSpacing
-                    enabled: LatteCore.WindowSystem.compositingActive && plasmoid.configuration.animationsEnabled
+                    enabled: plasmoid.configuration.animationsEnabled
 
                     PlasmaComponents.Label {
                         text: i18n("Zoom on hover")
@@ -866,7 +866,6 @@ PlasmaComponents.Page {
                 Layout.maximumWidth: Layout.minimumWidth
                 Layout.minimumHeight: implicitHeight
                 Layout.bottomMargin: Kirigami.Units.smallSpacing
-                enabled: LatteCore.WindowSystem.compositingActive
 
                 checked: plasmoid.configuration.useThemePanel
                 text: i18n("Background")
@@ -885,7 +884,6 @@ PlasmaComponents.Page {
                 RowLayout {
                     Layout.minimumWidth: dialog.optionsWidth
                     Layout.maximumWidth: Layout.minimumWidth
-                    enabled: LatteCore.WindowSystem.compositingActive
 
                     PlasmaComponents.Label {
                         enabled: showBackground.checked
@@ -934,7 +932,6 @@ PlasmaComponents.Page {
                 RowLayout {
                     Layout.minimumWidth: dialog.optionsWidth
                     Layout.maximumWidth: Layout.minimumWidth
-                    enabled: LatteCore.WindowSystem.compositingActive
 
                     PlasmaComponents.Label {
                         text: plasmoid.configuration.backgroundOnlyOnMaximized && plasmoid.configuration.solidBackgroundForMaximized ?
@@ -1026,7 +1023,6 @@ PlasmaComponents.Page {
                 RowLayout {
                     Layout.minimumWidth: dialog.optionsWidth
                     Layout.maximumWidth: Layout.minimumWidth
-                    enabled: LatteCore.WindowSystem.compositingActive
                     visible: dialog.advancedLevel
 
                     PlasmaComponents.Label {
@@ -1081,7 +1077,7 @@ PlasmaComponents.Page {
                         Layout.maximumWidth: Layout.minimumWidth
                         text: i18n("Blur")
                         checkable: true
-                        enabled: showBackground.checked && LatteCore.WindowSystem.compositingActive
+                        enabled: showBackground.checked
                         QQC2.ToolTip.text: i18n("Background is blurred underneath")
                         QQC2.ToolTip.visible: hovered
 
@@ -1100,7 +1096,7 @@ PlasmaComponents.Page {
                         Layout.maximumWidth: Layout.minimumWidth
                         text: i18n("Shadows")
                         checkable: true
-                        enabled: showBackground.checked && LatteCore.WindowSystem.compositingActive && themeExtended.hasShadow
+                        enabled: showBackground.checked && themeExtended.hasShadow
                         QQC2.ToolTip.text: i18n("Background shows its shadows")
                         QQC2.ToolTip.visible: hovered
 
@@ -1153,11 +1149,9 @@ PlasmaComponents.Page {
                 LatteComponents.SubHeader {
                     visible: dialog.advancedLevel
                     text: i18nc("dynamic visibility for background", "Dynamic Visibility")
-                    enabled: LatteCore.WindowSystem.compositingActive
                 }
 
                 LatteComponents.CheckBoxesColumn {
-                    enabled: LatteCore.WindowSystem.compositingActive
                     LatteComponents.CheckBox {
                         id: solidForMaximizedChk
                         Layout.maximumWidth: dialog.optionsWidth
@@ -1195,7 +1189,6 @@ PlasmaComponents.Page {
                 LatteComponents.SubHeader {
                     visible: dialog.advancedLevel
                     text: i18n("Exceptions")
-                    enabled: LatteCore.WindowSystem.compositingActive
                 }
 
                 LatteComponents.CheckBox {

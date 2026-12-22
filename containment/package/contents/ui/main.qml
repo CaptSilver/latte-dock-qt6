@@ -104,7 +104,7 @@ ContainmentItem {
     property bool containsOnlyPlasmaTasks: latteView ? latteView.extendedInterface.hasPlasmaTasks && !latteView.extendedInterface.hasLatteTasks : false
     property bool dockContainsMouse: latteView && latteView.visibility ? latteView.visibility.containsMouse : false
 
-    property bool disablePanelShadowMaximized: Plasmoid.configuration.disablePanelShadowForMaximized && LatteCore.WindowSystem.compositingActive
+    property bool disablePanelShadowMaximized: Plasmoid.configuration.disablePanelShadowForMaximized
     property bool drawShadowsExternal: panelShadowsActive && behaveAsPlasmaPanel
 
     property bool editMode: Plasmoid.userConfiguring
@@ -116,20 +116,17 @@ ContainmentItem {
                                                      && !parabolic.isEnabled
                                                      && (root.behaveAsPlasmaPanel || (root.behaveAsDockWithMask && !root.floatingInternalGapIsForced))
 
-    property bool forceSolidPanel: (latteView && latteView.visibility
-                                    && LatteCore.WindowSystem.compositingActive
-                                    && !inConfigureAppletsMode
-                                    && userShowPanelBackground
-                                    && ( (Plasmoid.configuration.solidBackgroundForMaximized
-                                          && !(hasExpandedApplet && !plasmaBackgroundForPopups)
-                                          && (latteView.windowsTracker.currentScreen.existsWindowTouching
-                                              || latteView.windowsTracker.currentScreen.existsWindowTouchingEdge))
-                                        || (hasExpandedApplet && plasmaBackgroundForPopups) ))
-                                   || !LatteCore.WindowSystem.compositingActive
+    property bool forceSolidPanel: latteView && latteView.visibility
+                                   && !inConfigureAppletsMode
+                                   && userShowPanelBackground
+                                   && ( (Plasmoid.configuration.solidBackgroundForMaximized
+                                         && !(hasExpandedApplet && !plasmaBackgroundForPopups)
+                                         && (latteView.windowsTracker.currentScreen.existsWindowTouching
+                                             || latteView.windowsTracker.currentScreen.existsWindowTouchingEdge))
+                                       || (hasExpandedApplet && plasmaBackgroundForPopups) )
 
     property bool forceTransparentPanel: root.backgroundOnlyOnMaximized
                                          && latteView && latteView.visibility
-                                         && LatteCore.WindowSystem.compositingActive
                                          && !inConfigureAppletsMode
                                          && !forceSolidPanel
                                          && !(latteView.windowsTracker.currentScreen.existsWindowTouching
@@ -184,8 +181,8 @@ ContainmentItem {
     //property bool smallAutomaticIconJumps: Plasmoid.configuration.smallAutomaticIconJumps
     property bool smallAutomaticIconJumps: true
 
-    property bool userShowPanelBackground: LatteCore.WindowSystem.compositingActive ? Plasmoid.configuration.useThemePanel : true
-    property bool useThemePanel: noApplets === 0 || !LatteCore.WindowSystem.compositingActive ?
+    property bool userShowPanelBackground: Plasmoid.configuration.useThemePanel
+    property bool useThemePanel: noApplets === 0 ?
                                      true : (Plasmoid.configuration.useThemePanel || Plasmoid.configuration.solidBackgroundForMaximized)
 
     readonly property int minAppletLengthInConfigure: 16
@@ -201,9 +198,9 @@ ContainmentItem {
         }
 
         if (root.isHorizontal) {
-            return behaveAsPlasmaPanel && LatteCore.WindowSystem.compositingActive ? width : width * (minLengthPerCentage/100)
+            return behaveAsPlasmaPanel ? width : width * (minLengthPerCentage/100)
         } else {
-            return behaveAsPlasmaPanel && LatteCore.WindowSystem.compositingActive ? height : height * (minLengthPerCentage/100)
+            return behaveAsPlasmaPanel ? height : height * (minLengthPerCentage/100)
         }
     }
 
@@ -222,8 +219,7 @@ ContainmentItem {
 
     property bool panelOutline: Plasmoid.configuration.panelOutline
 
-    property bool backgroundShadowsInRegularStateEnabled: LatteCore.WindowSystem.compositingActive
-                                                          && userShowPanelBackground
+    property bool backgroundShadowsInRegularStateEnabled: userShowPanelBackground
                                                           && Plasmoid.configuration.panelShadows
 
     property bool panelShadowsActive: {
@@ -275,9 +271,7 @@ ContainmentItem {
     }
 
     property int editShadow: {
-        if (!LatteCore.WindowSystem.compositingActive) {
-            return 0;
-        } else if (latteView && latteView.screenGeometry) {
+        if (latteView && latteView.screenGeometry) {
             return latteView.screenGeometry.height/90;
         } else {
             return 7;

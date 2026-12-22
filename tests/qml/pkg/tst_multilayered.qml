@@ -261,6 +261,17 @@ TestCase {
         compare(obj.paddings.top, sb.margins.top);
     }
 
+    // The opacity fade is a Behavior over barLine.animationTime (600 ms here). A write must
+    // still be at its starting value right after the assignment: collapsing the old
+    // enabled/disabled pair of Behaviors must not have swapped the fade for an instant jump.
+    function test_opacityWriteIsAnimated() {
+        const obj = make();
+        compare(obj.opacity, 1);
+        obj.opacity = 0.5;
+        verify(obj.opacity > 0.5, "opacity jumped to its target instead of fading");
+        tryCompare(obj, "opacity", 0.5, 3000);
+    }
+
     // The 11ms effects-area Timer lives in solidBackground.resources (non-visual),
     // identified by its distinctive interval so this survives reordering.
     function effectsTimer(sb) {
@@ -302,8 +313,7 @@ TestCase {
         verify(tmr.running);
     }
 
-    // invUpdateEffectsArea(): with a live-ish latteView mock and compositing active
-    // (real KWindowSystem reports true on this session) it takes the visible,
+    // invUpdateEffectsArea(): with a live-ish latteView mock it takes the visible,
     // non-plasma-panel branch, maps geometry, and writes latteView.effects.rect.
     // Seed the rect to a sentinel and assert the function overwrote it with the
     // computed geometry (x=0, y=0, width/height from solidBackground's size).

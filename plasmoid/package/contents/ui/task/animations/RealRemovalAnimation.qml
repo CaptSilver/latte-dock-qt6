@@ -8,8 +8,6 @@ import QtQuick 2.0
 
 import org.kde.plasma.plasmoid 2.0
 
-import org.kde.latte.core 0.2 as LatteCore
-
 SequentialAnimation {
     id: taskRealRemovalAnimation
     PropertyAction { target: taskItem; property: "ListView.delayRemove"; value: !taskItem.isSeparator } //try to delete separators instantly, this way maybe tasks model does not break when switching activities fastly
@@ -23,14 +21,12 @@ SequentialAnimation {
                                  && tasksModel.launcherPosition(taskItem.launcherUrlWithIcon) === -1)
                                || ((!taskItem.abilities.launchers.inCurrentActivity(taskItem.launcherUrl)/*no-launcher-in-current-activity*/
                                     && !taskItem.abilities.launchers.inCurrentActivity(taskItem.launcherUrlWithIcon)))
-                               && !taskItem.isStartup
-                               && LatteCore.WindowSystem.compositingActive)
+                               && !taskItem.isStartup)
 
     property bool animation4: (tasksExtendedManager.launchersToBeRemovedCount /*update trigger*/
                                && (tasksExtendedManager.isLauncherToBeRemoved(taskItem.launcherUrl)
                                  || tasksExtendedManager.isLauncherToBeRemoved(taskItem.launcherUrlWithIcon))
-                               && !taskItem.isStartup
-                               && LatteCore.WindowSystem.compositingActive)
+                               && !taskItem.isStartup)
 
     property bool enabledAnimation: (animation1 || animation4)
                                     && root.newWindowSlidingEnabled
@@ -106,7 +102,7 @@ SequentialAnimation {
             taskItem.abilities.animations.needLength.addEvent(needLengthEvent);
 
             if (taskItem.parabolicItem.zoom > 1 && !taskRealRemovalAnimation.enabledAnimation
-                    && !taskItem.inBouncingAnimation && LatteCore.WindowSystem.compositingActive) {
+                    && !taskItem.inBouncingAnimation) {
                 tasksExtendedManager.setFrozenTask(taskItem.launcherUrl, taskItem.parabolicItem.zoom);
             } else {
                 //! remove frozen task if it is deprecated. This fixes the libreoffice launcher issue with custom indicator launcher animations,

@@ -107,7 +107,7 @@ MouseArea {
 
     onPressed: (mouse) => {
         //console.log("Pressed Task Delegate..");
-        if (LatteCore.WindowSystem.compositingActive && !LatteCore.WindowSystem.isPlatformWayland) {
+        if (!LatteCore.WindowSystem.isPlatformWayland) {
             if(root.leftClickAction !== LatteTasks.Types.PreviewWindows) {
                 isAbleToShowPreview = false;
                 windowsPreviewDlg.hide(2);
@@ -184,7 +184,7 @@ MouseArea {
                     activateTask();
                 }
             } else if (mouse.button == Qt.LeftButton){
-                var canPresentWindowsIsSupported = LatteCore.WindowSystem.compositingActive && backend.windowViewAvailable;
+                var canPresentWindowsIsSupported = backend.windowViewAvailable;
 
                 if( !taskItem.isLauncher && !root.disableAllWindowsFunctionality ){
                     if ( (root.leftClickAction === LatteTasks.Types.PreviewWindows && isGroupParent)
@@ -196,8 +196,8 @@ MouseArea {
                         } else {
                             forceHidePreview(21.1);
                         }
-                    } else if ( (root.leftClickAction === LatteTasks.Types.PresentWindows && !(isGroupParent && !LatteCore.WindowSystem.compositingActive))
-                               || ((root.leftClickAction === LatteTasks.Types.PreviewWindows && !isGroupParent)) ) {
+                    } else if ( root.leftClickAction === LatteTasks.Types.PresentWindows
+                               || (root.leftClickAction === LatteTasks.Types.PreviewWindows && !isGroupParent) ) {
                         activateTask();
                     } else if (root.leftClickAction === LatteTasks.Types.CycleThroughTasks) {
                         if (isGroupParent) {

@@ -32,7 +32,7 @@ Loader {
         readonly property bool basicLevel: !advancedLevel
         readonly property bool advancedLevel: universalSettings.inAdvancedModeForEditSettings
 
-        readonly property bool inConfigureAppletsMode: universalSettings.inConfigureAppletsMode || !LatteCore.WindowSystem.compositingActive
+        readonly property bool inConfigureAppletsMode: universalSettings.inConfigureAppletsMode
 
         //! max size based on screen resolution
         //!    TODO: if we can access availableScreenGeometry.height this can be improved, currently

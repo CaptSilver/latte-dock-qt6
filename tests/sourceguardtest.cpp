@@ -315,6 +315,8 @@ private Q_SLOTS:
     void corona_addView_resolvesTheTemplateOnceForBothBranches();
     void corona_windowColorScheme_forwardsToTheSchemesTracker();
     void deadCompositingBranchesAreCollapsed();
+    void shippedQml_doesNotReadCompositingActive();
+    void themeExtended_hasNoCompositingState();
     void synchronizer_runningActivities_usesStatesCache();
     void synchronizer_syncMultipleLayouts_invalidatesStatesCacheOnce();
     void synchronizer_syncMultipleLayouts_activatesThroughActivateLayout();
@@ -847,6 +849,41 @@ void SourceGuardTest::deadCompositingBranchesAreCollapsed()
                  qPrintable(QStringLiteral("%1 still has an if(true) dead branch").arg(QString::fromUtf8(f))));
         QVERIFY2(!s.contains(QStringLiteral("!true")),
                  qPrintable(QStringLiteral("%1 still has a !true dead branch").arg(QString::fromUtf8(f))));
+    }
+}
+
+void SourceGuardTest::shippedQml_doesNotReadCompositingActive()
+{
+    // The flag is a constant true on Wayland, so every read is a dead branch (and a
+    // !read an unreachable one). The property itself stays on the org.kde.latte.core
+    // module for applets; the shipped QML must not consult it. Case-insensitive so the
+    // onCompositingActiveChanged handler is caught too.
+    const QStringList sources = qmlSourcesUnder({QStringLiteral("containment"),
+                                                 QStringLiteral("plasmoid"),
+                                                 QStringLiteral("declarativeimports"),
+                                                 QStringLiteral("shell")});
+    QVERIFY2(sources.size() > 100, qPrintable(QStringLiteral("only %1 QML sources found").arg(sources.size())));
+
+    QStringList offenders;
+    for (const QString &path : sources) {
+        QFile f(path);
+        QVERIFY2(f.open(QIODevice::ReadOnly), qPrintable(QStringLiteral("%1 is unreadable").arg(path)));
+        if (QString::fromUtf8(f.readAll()).contains(QStringLiteral("compositingactive"), Qt::CaseInsensitive)) {
+            offenders << path;
+        }
+    }
+    QVERIFY2(offenders.isEmpty(),
+             qPrintable(QStringLiteral("QML still reads the always-true compositingActive: %1").arg(offenders.join(QStringLiteral(", ")))));
+}
+
+void SourceGuardTest::themeExtended_hasNoCompositingState()
+{
+    // Theme tracked a compositing flag that was only ever assigned true and never read.
+    for (const char *rel : {"app/plasma/extended/theme.h", "app/plasma/extended/theme.cpp"}) {
+        const QString src = readRepoFile(QString::fromUtf8(rel));
+        QVERIFY2(!src.isEmpty(), qPrintable(QStringLiteral("%1 is unreadable").arg(QString::fromUtf8(rel))));
+        QVERIFY2(!src.contains(QStringLiteral("m_compositing")),
+                 qPrintable(QStringLiteral("%1 still carries the write-only m_compositing").arg(QString::fromUtf8(rel))));
     }
 }
 
@@ -2659,6 +2696,7 @@ void SourceGuardTest::orphanHeaderDeclarationsAreGone()
         {"app/settings/universalsettings.h", "layoutsWindowSizeChanged"},
         {"app/view/effects.h", "backgroundRadiusIsEnabled"},
         {"app/plasma/extended/theme.h", "loadCompositingRoundness"},
+        {"app/plasma/extended/theme.h", "compositingChanged"},
         {"app/layout/centrallayout.h", "importLocalLayout"},
         {"app/layouts/manager.h", "setMenuLayouts"},
         {"app/settings/exporttemplatedialog/exporttemplatehandler.h", "loadViewApplets"},

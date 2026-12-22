@@ -561,7 +561,7 @@ PlasmoidItem {
         tasksModel: tasksModel
 
         animations.local.speedFactor.current: Plasmoid.configuration.durationTime
-        animations.local.requirements.zoomFactor: hasHighThicknessAnimation && LatteCore.WindowSystem.compositingActive ? 1.65 : 1.0
+        animations.local.requirements.zoomFactor: hasHighThicknessAnimation ? 1.65 : 1.0
 
         indexer.updateIsBlocked: root.inDraggingPhase || root.inActivityChange || tasksExtendedManager.launchersInPausedStateCount>0
 

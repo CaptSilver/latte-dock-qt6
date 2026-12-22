@@ -95,7 +95,6 @@ public:
 
 Q_SIGNALS:
     void backgroundsChanged();
-    void compositingChanged();
     void hasShadowChanged();
     void outlineWidthChanged();
     void marginsAreaChanged();
@@ -124,7 +123,6 @@ private:
 private:
     bool m_hasShadow{false};
     bool m_isLightTheme{false};
-    bool m_compositing{true};
 
     int m_outlineWidth{1};
 

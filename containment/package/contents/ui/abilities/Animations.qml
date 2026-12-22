@@ -12,7 +12,7 @@ import "./privates" as Ability
 
 Ability.AnimationsPrivate {
     //! Public Properties
-    active: Plasmoid.configuration.animationsEnabled && LatteCore.WindowSystem.compositingActive
+    active: Plasmoid.configuration.animationsEnabled
 
     duration.large: LatteCore.Environment.longDuration
     duration.proposed: speedFactor.current * 2.8 * duration.large

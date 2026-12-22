@@ -215,8 +215,8 @@ TestCase {
         compare(taskItem.inAnimation, false);
     }
 
-    // execute(): the separator / non-compositing / dragging branch. isSeparator
-    // makes the OR true regardless of compositing, fully revealing the task.
+    // execute(): the separator / dragging branch. isSeparator makes the OR true
+    // regardless of dragging, fully revealing the task.
     function test_execute_separatorBranch() {
         reset();
         taskItem.isSeparator = true;
@@ -232,8 +232,7 @@ TestCase {
     }
 
     // execute(): the start()-the-animation branch. A window with no shown
-    // launcher and compositing active (true offscreen) and speedFactor!=0 and
-    // not already-shown => zoom collapses to 0 and the animation starts.
+    // launcher and speedFactor!=0 and not already-shown => zoom collapses to 0 and the animation starts.
     function test_execute_startsAnimation() {
         reset();
         taskItem.isWindow = true;

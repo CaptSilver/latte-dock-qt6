@@ -88,7 +88,7 @@ BackgroundProperties{
                                 themeExtendedBackground ? themeExtendedBackground.paddingRight : 0, solidBackground.margins.right)
 
     length: {
-        if (root.behaveAsPlasmaPanel && LatteCore.WindowSystem.compositingActive) {
+        if (root.behaveAsPlasmaPanel) {
             return root.isVertical ? root.height : root.width;
         }
 
@@ -140,7 +140,7 @@ BackgroundProperties{
             maximumItem = maximumItem - totals.minThickness;
         }
 
-        var percentage = LatteCore.WindowSystem.compositingActive ? Plasmoid.configuration.panelSize/100 : 1;
+        var percentage = Plasmoid.configuration.panelSize/100;
         return Math.max(totals.minThickness, totals.minThickness + (percentage*maximumItem));
     }
 
@@ -152,7 +152,7 @@ BackgroundProperties{
             maximumItem = maximumItem - totals.minThickness;
         }
 
-        var percentage = LatteCore.WindowSystem.compositingActive ? Plasmoid.configuration.panelSize/100 : 1;
+        var percentage = Plasmoid.configuration.panelSize/100;
         return Math.max(totals.minThickness, totals.minThickness + (percentage*maximumItem));
     }
 
@@ -201,13 +201,11 @@ BackgroundProperties{
     //! CustomShadowedRectangle  properties
     readonly property bool customShadowedRectangleIsEnabled: customRadiusIsEnabled || (customDefShadowIsEnabled || customUserShadowIsEnabled)
 
-    readonly property bool customShadowIsSupported: LatteCore.WindowSystem.compositingActive
-
     //!current shadow state but do not change other values of normal mode, for example if a Dock hides its screen edge thickness
     //!shouldn't change the fact that customShadowedRectangle is still used
     readonly property bool customShadowIsEnabled: (customDefShadowIsEnabled || customUserShadowIsEnabled) && panelShadowsActive
-    readonly property bool customDefShadowIsEnabled: customShadowIsSupported && !customUserShadowIsEnabled && customRadiusIsEnabled
-    readonly property bool customUserShadowIsEnabled: customShadowIsSupported && Plasmoid.configuration.backgroundShadowSize >= 0
+    readonly property bool customDefShadowIsEnabled: !customUserShadowIsEnabled && customRadiusIsEnabled
+    readonly property bool customUserShadowIsEnabled: Plasmoid.configuration.backgroundShadowSize >= 0
 
     readonly property bool customRadiusIsEnabled: Plasmoid.configuration.backgroundRadius >= 0
 
@@ -233,16 +231,8 @@ BackgroundProperties{
     property QtObject themeExtendedBackground: null
 
     Behavior on opacity{
-        enabled: LatteCore.WindowSystem.compositingActive
         NumberAnimation {
             duration: barLine.animationTime
-        }
-    }
-
-    Behavior on opacity{
-        enabled: !LatteCore.WindowSystem.compositingActive
-        NumberAnimation {
-            duration: 0
         }
     }
 
@@ -285,20 +275,12 @@ BackgroundProperties{
         readonly property bool themeHasShadow: themeExtended ? themeExtended.hasShadow : true
 
         readonly property bool hideShadow: root.behaveAsPlasmaPanel
-                                           || !LatteCore.WindowSystem.compositingActive
                                            || !root.panelShadowsActive
                                            || !themeHasShadow
                                            || customShadowedRectangleIsEnabled
 
         Behavior on opacity {
-            enabled: LatteCore.WindowSystem.compositingActive
             NumberAnimation { duration: barLine.animationTime }
-        }
-
-
-        Behavior on opacity{
-            enabled: !LatteCore.WindowSystem.compositingActive
-            NumberAnimation { duration: 0 }
         }
     }
 
@@ -311,19 +293,13 @@ BackgroundProperties{
         opacity: normalizedOpacity
         backgroundColor: colorizerManager.backgroundColor
         roundness: overlayedBackground.roundness
-        visible: LatteCore.WindowSystem.compositingActive && solidBackground.exceedsThemeOpacityLimits
+        visible: solidBackground.exceedsThemeOpacityLimits
 
         readonly property real normalizedOpacity: visible ?  Math.min(1, (appliedOpacity - solidBackground.themeMaxOpacity)/(1-solidBackground.themeMaxOpacity)) : 0
         readonly property real appliedOpacity: visible ? solidBackground.appliedOpacity : 0
 
         Behavior on opacity{
-            enabled: LatteCore.WindowSystem.compositingActive
             NumberAnimation { duration: barLine.animationTime }
-        }
-
-        Behavior on opacity{
-            enabled: !LatteCore.WindowSystem.compositingActive
-            NumberAnimation { duration: 0 }
         }
     }
 
@@ -343,7 +319,7 @@ BackgroundProperties{
         opacity: normalizedOpacity
 
         readonly property bool exceedsThemeOpacityLimits: appliedOpacity > themeMaxOpacity
-        readonly property bool forceSolidness: root.forceSolidPanel || !LatteCore.WindowSystem.compositingActive
+        readonly property bool forceSolidness: root.forceSolidPanel
 
         //! must be normalized to plasma theme maximum opacity
         readonly property real normalizedOpacity: Math.min(1, appliedOpacity / themeMaxOpacity)
@@ -409,34 +385,24 @@ BackgroundProperties{
             if (!latteView)
                 return;
 
-            if (!LatteCore.WindowSystem.compositingActive) {
-                //! NOCOMPOSITING mode is a special case and Effects Area is also used for
-                //! different calculations for View::mask()
-                var rootGeometry = mapToItem(root, 0, 0);
-                efGeometry.x = rootGeometry.x;
-                efGeometry.y = rootGeometry.y;
+            if (latteView.visibility.isHidden) {
+                //! valid hide mask
+                efGeometry.x = -1;
+                efGeometry.y = -1;
+                efGeometry.width = 1;
+                efGeometry.height = 1;
+            } else {
+                if (!root.behaveAsPlasmaPanel) {
+                    var rootGeometry = mapToItem(root, 0, 0);
+                    efGeometry.x = rootGeometry.x;
+                    efGeometry.y = rootGeometry.y;
+                } else {
+                    efGeometry.x = 0;
+                    efGeometry.y = 0;
+                }
+
                 efGeometry.width = width;
                 efGeometry.height = height;
-            } else {
-                if (latteView.visibility.isHidden) {
-                    //! valid hide mask
-                    efGeometry.x = -1;
-                    efGeometry.y = -1;
-                    efGeometry.width = 1;
-                    efGeometry.height = 1;
-                } else {
-                    if (!root.behaveAsPlasmaPanel) {
-                        var rootGeometry = mapToItem(root, 0, 0);
-                        efGeometry.x = rootGeometry.x;
-                        efGeometry.y = rootGeometry.y;
-                    } else {
-                        efGeometry.x = 0;
-                        efGeometry.y = 0;
-                    }
-
-                    efGeometry.width = width;
-                    efGeometry.height = height;
-                }
             }
 
             latteView.effects.rect = efGeometry;
@@ -456,13 +422,8 @@ BackgroundProperties{
         enabledBorders: latteView && latteView.effects ? latteView.effects.enabledBorders : KSvg.FrameSvg.NoBorder
 
         Behavior on opacity{
-            enabled: LatteCore.WindowSystem.compositingActive && !solidBackground.paintInstantly
+            enabled: !solidBackground.paintInstantly
             NumberAnimation { duration: barLine.animationTime }
-        }
-
-        Behavior on opacity{
-            enabled: !LatteCore.WindowSystem.compositingActive
-            NumberAnimation { duration: 0 }
         }
 
         function adjustPrefix() {
@@ -535,26 +496,14 @@ BackgroundProperties{
             }
         }
 
-        readonly property bool forceSolidness: root.forceSolidPanel || !LatteCore.WindowSystem.compositingActive
+        readonly property bool forceSolidness: root.forceSolidPanel
 
         Behavior on backgroundOpacity{
-            enabled: LatteCore.WindowSystem.compositingActive
             NumberAnimation { duration: barLine.animationTime }
         }
 
-        Behavior on backgroundOpacity{
-            enabled: !LatteCore.WindowSystem.compositingActive
-            NumberAnimation { duration: 0 }
-        }
-
         Behavior on backgroundColor{
-            enabled: LatteCore.WindowSystem.compositingActive
             ColorAnimation { duration: barLine.animationTime }
-        }
-
-        Behavior on backgroundColor{
-            enabled: !LatteCore.WindowSystem.compositingActive
-            ColorAnimation { duration: 0 }
         }
     }
 

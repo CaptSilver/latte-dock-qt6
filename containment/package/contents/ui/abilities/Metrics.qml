@@ -8,8 +8,6 @@ import QtQuick 2.7
 import org.kde.plasma.plasmoid 2.0
 import org.kde.plasma.core 2.0 as PlasmaCore
 
-import org.kde.latte.core 0.2 as LatteCore
-
 import "./privates" as Ability
 
 Ability.MetricsPrivate {
@@ -79,7 +77,7 @@ Ability.MetricsPrivate {
       // window geometry is updated after the local screen margin animation was zeroed*/
     mask.screenEdge: (!root.screenEdgeMarginEnabled || root.hideThickScreenGap) ? 0 : Plasmoid.configuration.screenEdgeMargin
 
-    mask.thickness.hidden: LatteCore.WindowSystem.compositingActive ?  2 : 1
+    mask.thickness.hidden: 2
     mask.thickness.normal: mask.screenEdge + Math.max(totals.thickness + extraThicknessForNormal, background.thickness + background.shadows.headThickness)
     mask.thickness.zoomed: mask.screenEdge + ((iconSize+extraThicknessForZoomed) * parabolic.factor.maxZoom) + maxMarginsFactor*totals.thicknessEdges + 2
     mask.thickness.maxNormal: mask.maxScreenEdge + maxIconSize + (margin.maxTailThickness + margin.maxHeadThickness) + extraThicknessForNormal

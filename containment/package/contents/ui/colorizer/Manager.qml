@@ -139,7 +139,6 @@ Loader{
     readonly property color textColor: {
         if (latteView && latteView.layout
                 && root.inConfigureAppletsMode
-                && LatteCore.WindowSystem.compositingActive
                 && root.myView.backgroundStoredOpacity<0.40
                 && (root.themeColors === LatteContainment.Types.SmartThemeColors)) {
             return latteView.layout.textColor;
@@ -164,10 +163,6 @@ Loader{
 
     readonly property string scheme: {
         if (root.inConfigureAppletsMode && (root.themeColors === LatteContainment.Types.SmartThemeColors)) {
-            if (!LatteCore.WindowSystem.compositingActive && applyTheme !== plasmaTheme) {
-                return applyTheme.schemeFile;
-            }
-
             //! in edit mode (that is shown the edit visual without opacity)
             //! take care the applets that need a proper color scheme to paint themselves
             if ((editModeTextColorIsBright && themeExtended.isLightTheme)

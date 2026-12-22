@@ -205,9 +205,8 @@ Item {
         target: latteView && latteView.effects ? latteView.effects : null
         property: "drawEffects"
         when: latteView && latteView.effects && !root.inStartup
-        value: LatteCore.WindowSystem.compositingActive
-               && (((root.blurEnabled && root.useThemePanel) || (root.blurEnabled && root.forceSolidPanel))
-                   && (!root.inStartup || visibilityManager.inRelocationHiding))
+        value: ((root.blurEnabled && root.useThemePanel) || (root.blurEnabled && root.forceSolidPanel))
+               && (!root.inStartup || visibilityManager.inRelocationHiding)
     }
 
     Binding{
@@ -245,7 +244,6 @@ Item {
         when: latteView && latteView.effects && visibilityManager.inNormalState
         value: {
             if (root.behaveAsPlasmaPanel
-                    || !LatteCore.WindowSystem.compositingActive
                     || (!parabolic.isEnabled && root.userShowPanelBackground && Plasmoid.configuration.panelSize===100)) {
                 var paddingtail = background.tailRoundness + background.tailRoundnessMargin;
                 var paddinghead = background.headRoundness + background.headRoundnessMargin;

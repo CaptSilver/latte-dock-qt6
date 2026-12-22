@@ -656,7 +656,7 @@ TestCase {
     }
 
     // shortcutRequestedActivate routes to activateTask (non-group) which, for a
-    // launcher task with compositing, requests activation through tasksModel.
+    // launcher task, requests activation through tasksModel.
     // For a plain non-launcher non-group window task it toggles/activate via
     // tasksModel as well. We assert the activate path fires.
     function test_shortcutActivate_routesToActivate() {

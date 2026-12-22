@@ -10,7 +10,6 @@ import QtQuick.Layouts 1.1
 import org.kde.plasma.core 2.0 as PlasmaCore
 import org.kde.plasma.plasmoid 2.0
 
-import org.kde.latte.core 0.2 as LatteCore
 import org.kde.latte.private.tasks 0.1 as LatteTasks
 
 import org.kde.latte.abilities.items 0.1 as AbilityItem
@@ -411,11 +410,9 @@ AbilityItem.BasicItem {
     }
 
     function activateLauncher() {
-        if (LatteCore.WindowSystem.compositingActive) {
-            taskItem.taskLauncherActivated();
-            hasAddedWaitingLauncher = true;
-            tasksExtendedManager.addWaitingLauncher(taskItem.launcherUrl);
-        }
+        taskItem.taskLauncherActivated();
+        hasAddedWaitingLauncher = true;
+        tasksExtendedManager.addWaitingLauncher(taskItem.launcherUrl);
 
         if (root.disableAllWindowsFunctionality) {
             tasksModel.requestNewInstance(modelIndex());
@@ -429,8 +426,7 @@ AbilityItem.BasicItem {
             activateLauncher();
         } else{
             if (model.IsGroupParent) {
-                var isWindowViewAvailable = LatteCore.WindowSystem.compositingActive && backend.windowViewAvailable;
-                if (isWindowViewAvailable) {
+                if (backend.windowViewAvailable) {
                     root.activateWindowView(model.WinIdList);
                 }
             } else {
@@ -832,9 +828,7 @@ AbilityItem.BasicItem {
         var hideStartup =  ((!hasShownLauncher || !taskItem.abilities.launchers.inCurrentActivity(taskItem.launcherUrl))
                             && taskItem.isStartup);
 
-        if (!LatteCore.WindowSystem.compositingActive) {
-            visible = true;
-        } else if ( (isWindow || isStartup || isLauncher) && tasksExtendedManager.waitingLauncherExists(launcherUrl)) {
+        if ( (isWindow || isStartup || isLauncher) && tasksExtendedManager.waitingLauncherExists(launcherUrl)) {
             tasksExtendedManager.waitingLauncherRemoved.connect(slotWaitingLauncherRemoved);
             visible = false;
         } else if (hideStartup){

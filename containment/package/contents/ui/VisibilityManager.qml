@@ -24,8 +24,7 @@ Item{
                                           && !inSlidingIn
                                           && !inSlidingOut
 
-    property int animationSpeed: LatteCore.WindowSystem.compositingActive ?
-                                     (root.editMode ? 400 : animations.speedFactor.current * 1.62 * animations.duration.large) : 0
+    property int animationSpeed: root.editMode ? 400 : animations.speedFactor.current * 1.62 * animations.duration.large
 
     property bool inClientSideScreenEdgeSliding: root.behaveAsDockWithMask && hideThickScreenGap
     property bool inNormalState: ((animations.needBothAxis.count === 0) && (animations.needLength.count === 0))
@@ -97,7 +96,7 @@ Item{
     Connections{
         target: layoutsManager
         function onCurrentLayoutIsSwitching(layoutName) {
-            if (LatteCore.WindowSystem.compositingActive && latteView && latteView.layout && latteView.layout.name === layoutName) {
+            if (latteView && latteView.layout && latteView.layout.name === layoutName) {
                 parabolic.sglClearZoom();
             }
         }
@@ -125,13 +124,6 @@ Item{
     Connections{
         target: themeExtended ? themeExtended : null
         onThemeChanged: latteView.effects.forceMaskRedraw();
-    }
-
-    Connections {
-        target: LatteCore.WindowSystem
-        onCompositingActiveChanged: {
-            manager.updateMaskArea();
-        }
     }
 
     onIsFloatingInClientSideChanged: updateMaskArea();
@@ -325,7 +317,7 @@ Item{
         // by specifying inputThickness when ParabolicEffect is applied. (inputThickness->animated scenario)
         var animated = (animations.needBothAxis.count>0);
 
-        if (!LatteCore.WindowSystem.compositingActive || latteView.behaveAsPlasmaPanel) {
+        if (latteView.behaveAsPlasmaPanel) {
             //! clear input mask
             latteView.effects.inputMask = Qt.rect(0, 0, -1, -1);
         } else {
@@ -432,21 +424,7 @@ Item{
         PropertyAnimation {
             target: !root.behaveAsPlasmaPanel ? layoutsContainer : latteView.positioner
             property: !root.behaveAsPlasmaPanel ? (root.isVertical ? "x" : "y") : "slideOffset"
-            to: {
-                if (root.behaveAsPlasmaPanel) {
-                    return slidingOutToPos;
-                }
-
-                if (LatteCore.WindowSystem.compositingActive) {
-                    return slidingOutToPos;
-                } else {
-                    if ((Plasmoid.location===PlasmaCore.Types.LeftEdge)||(Plasmoid.location===PlasmaCore.Types.TopEdge)) {
-                        return slidingOutToPos + 1;
-                    } else {
-                        return slidingOutToPos - 1;
-                    }
-                }
-            }
+            to: slidingOutToPos
             duration: manager.animationSpeed
             easing.type: Easing.InQuad
         }

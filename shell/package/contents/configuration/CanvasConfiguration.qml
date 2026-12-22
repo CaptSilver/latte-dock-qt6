@@ -11,7 +11,6 @@ import org.kde.plasma.components 3.0 as PlasmaComponents
 import org.kde.kirigami 2.20 as Kirigami
 
 import org.kde.latte.private.app 0.1 as LatteApp
-import org.kde.latte.core 0.2 as LatteCore
 import org.kde.latte.private.containment 0.1 as LatteContainment
 
 import "canvas" as CanvasComponent
@@ -39,7 +38,7 @@ Loader {
             return b.mapToItem(root, 0, 0, b.width, b.height);
         }
 
-        property int animationSpeed: LatteCore.WindowSystem.compositingActive ? 500 : 0
+        property int animationSpeed: 500
         property int panelAlignment: plasmoid.configuration.alignment
 
         readonly property real appliedOpacity: imageTiler.opacity
@@ -49,11 +48,6 @@ Loader {
             //! transparent too -- otherwise it paints over the very widgets you are trying to see and move.
             if (universalSettings.inConfigureAppletsMode) {
                 return 0;
-            }
-
-            //! No compositor -> no real transparency, so show the blueprint solid.
-            if (!LatteCore.WindowSystem.compositingActive) {
-                return 1;
             }
 
             //! Track the dock's real background opacity (what the edit-mode wheel now changes) so the

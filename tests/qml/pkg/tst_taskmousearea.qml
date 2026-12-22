@@ -27,6 +27,7 @@
 import QtQuick
 import QtTest
 import Stage 1.0
+import org.kde.latte.private.tasks 0.1 as LatteTasks
 
 TestCase {
     id: root
@@ -78,6 +79,9 @@ TestCase {
 
     // root functions the handlers call, recording for assertions.
     function modifierAccepted(mouse) { return false; }
+    // onReleased calls this unqualified, so it resolves here and not on taskItem.
+    property int showPreviewWindowCalls: 0
+    function showPreviewWindow() { showPreviewWindowCalls++; }
     property int publishGeometriesCalls: 0
     function slotPublishGeometries() { publishGeometriesCalls++; }
     property int activateTaskCalls: 0
@@ -168,6 +172,9 @@ TestCase {
         pressY = -1;
         publishGeometriesCalls = 0;
         activateTaskCalls = 0;
+        showPreviewWindowCalls = 0;
+        leftClickAction = 0;
+        isGroupParent = false;
         windowsHoveredCalls = 0;
         windowsHoveredArgs = null;
         lastHidePreview = -1;
@@ -182,6 +189,8 @@ TestCase {
         taskItem.lastPressed = null;
         taskItem.lastReleased = null;
         taskItem.showPreviewWindowCalls = 0;
+
+        backend.windowViewAvailable = false;
 
         windowsPreviewDlg.visible = false;
         windowsPreviewDlg.activeItem = null;
@@ -249,6 +258,37 @@ TestCase {
         compare(obj.pressed, false);
         compare(root.activateTaskCalls, 1);
         compare(backend.cancelHighlightCalls, 1);
+    }
+
+    // A left click on a grouped task set to Present Windows activates the task when the
+    // compositor offers a window view; the group is not an obstacle.
+    function test_leftClick_presentWindowsOnGroupActivatesTask() {
+        const obj = make();
+        root.leftClickAction = LatteTasks.Types.PresentWindows;
+        root.isGroupParent = true;
+        backend.windowViewAvailable = true;
+        root.isLauncher = true;   // keeps onEntered quiet on the hover that precedes the press
+        taskItem.isLauncher = false;
+
+        mousePress(root, 40, 40, Qt.LeftButton);
+        mouseRelease(root, 40, 40, Qt.LeftButton);
+        compare(root.activateTaskCalls, 1);
+        compare(root.showPreviewWindowCalls, 0);
+    }
+
+    // Without a window view the same click falls back to the preview popup.
+    function test_leftClick_presentWindowsOnGroupWithoutWindowViewShowsPreview() {
+        const obj = make();
+        root.leftClickAction = LatteTasks.Types.PresentWindows;
+        root.isGroupParent = true;
+        backend.windowViewAvailable = false;
+        root.isLauncher = true;
+        taskItem.isLauncher = false;
+
+        mousePress(root, 40, 40, Qt.LeftButton);
+        mouseRelease(root, 40, 40, Qt.LeftButton);
+        compare(root.activateTaskCalls, 0);
+        compare(root.showPreviewWindowCalls, 1);
     }
 
     // onEntered launcher branch: an open preview dialog is hidden with the "1"

@@ -75,15 +75,7 @@ Item{
                 }
 
                 if (layoutsContainer.isHidden && root.isVertical) {
-                    if (LatteCore.WindowSystem.compositingActive) {
-                        return visibilityManager.slidingOutToPos;
-                    } else {
-                        if ((Plasmoid.location===PlasmaCore.Types.LeftEdge)||(Plasmoid.location===PlasmaCore.Types.TopEdge)) {
-                            return visibilityManager.slidingOutToPos + 1;
-                        } else {
-                            return visibilityManager.slidingOutToPos - 1;
-                        }
-                    }
+                    return visibilityManager.slidingOutToPos;
                 } else {
                     return 0;
                 }
@@ -109,15 +101,7 @@ Item{
                 }
 
                 if (layoutsContainer.isHidden && root.isHorizontal) {
-                    if (LatteCore.WindowSystem.compositingActive) {
-                        return visibilityManager.slidingOutToPos;
-                    } else {
-                        if ((Plasmoid.location===PlasmaCore.Types.LeftEdge)||(Plasmoid.location===PlasmaCore.Types.TopEdge)) {
-                            return visibilityManager.slidingOutToPos + 1;
-                        } else {
-                            return visibilityManager.slidingOutToPos - 1;
-                        }
-                    }
+                    return visibilityManager.slidingOutToPos;
                 } else {
                     return 0;
                 }

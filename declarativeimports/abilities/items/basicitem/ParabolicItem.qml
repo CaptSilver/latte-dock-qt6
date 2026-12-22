@@ -10,7 +10,6 @@ import QtQuick.Effects
 import org.kde.plasma.plasmoid 2.0
 import org.kde.plasma.core 2.0 as PlasmaCore
 
-import org.kde.latte.core 0.2 as LatteCore
 import org.kde.latte.components 1.0 as LatteComponents
 
 Item{
@@ -267,12 +266,6 @@ Item{
                 //! axis animations should be released in that case
                 parabolicItem.sendEndOfNeedBothAxisAnimation();
             }
-        }
-    }
-
-    Component.onCompleted: {
-        if (!LatteCore.WindowSystem.compositingActive) {
-            opacity = 1;
         }
     }
 }//parabolicItem

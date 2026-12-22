@@ -44,13 +44,8 @@ Theme::Theme(KSharedConfig::Ptr config, QObject *parent) :
 
     m_corona = qobject_cast<Latte::Corona *>(parent);
 
-    //! compositing tracking — Wayland always composites
-    m_compositing = true;
-    //!
-
     loadConfig();
 
-    connect(this, &Theme::compositingChanged, this, &Theme::updateBackgrounds);
     connect(this, &Theme::outlineWidthChanged, this, &Theme::saveConfig);
 
     connect(&m_theme, &KSvg::ImageSet::imageSetChanged, this, [this](const QString &) { load(); });

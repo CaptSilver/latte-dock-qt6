@@ -7,14 +7,12 @@ import QtQuick 2.7
 
 import org.kde.plasma.plasmoid 2.0
 
-import org.kde.latte.core 0.2 as LatteCore
-
 import "./privates" as Ability
 
 Ability.ParabolicEffectPrivate {
     isEnabled: factor.zoom>1 && !root.inConfigureAppletsMode
     factor.zoom: {
-        var storedZoom = LatteCore.WindowSystem.compositingActive && animations.active ? ( 1 + (Plasmoid.configuration.zoomLevel / 20) ) : 1;
+        var storedZoom = animations.active ? ( 1 + (Plasmoid.configuration.zoomLevel / 20) ) : 1;
         var maxSize = storedZoom * metrics.iconSize;
         //! round to nearest odd number
         maxSize = 2 * Math.round(Math.round(maxSize) / 2);

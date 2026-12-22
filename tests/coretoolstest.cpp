@@ -10,6 +10,7 @@
 #include "tools.h"
 #include "environment.h"
 #include "extras.h"
+#include "quickwindowsystem.h"
 
 // Plasma
 #include <Plasma/Plasma>
@@ -42,6 +43,8 @@ private Q_SLOTS:
     void extras_qRectToStr();
     void extras_qEnumToStrLocation();
     void extras_almostEqual();
+
+    void windowSystem_stillExposesCompositingActive();
 };
 
 void CoreToolsTest::colorBrightness_matchesWeightedAverage()
@@ -174,6 +177,17 @@ void CoreToolsTest::extras_almostEqual()
     QVERIFY(almost_equal(1.0f, 1.0f, 1));
     QVERIFY(!almost_equal(0.3, 0.30001, 2));
     QVERIFY(almost_equal(0.0, 0.0, 1));
+}
+
+void CoreToolsTest::windowSystem_stillExposesCompositingActive()
+{
+    // Applets importing org.kde.latte.core may read this property, so the shipped QML no
+    // longer using it must not be "finished" by deleting module API.
+    const QMetaObject &mo = Latte::QuickWindowSystem::staticMetaObject;
+    QVERIFY(mo.indexOfProperty("compositingActive") >= 0);
+
+    Latte::QuickWindowSystem windowSystem;
+    QCOMPARE(windowSystem.property("compositingActive"), QVariant(true));
 }
 
 QTEST_GUILESS_MAIN(CoreToolsTest)

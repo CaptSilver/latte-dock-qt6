@@ -8,10 +8,8 @@
 // paths. Every test asserts an observable effect: a returned/bound value, a
 // property the function mutates, or a mock side-effect a signal handler triggers.
 //
-// Offscreen reality (probed, not assumed): LatteCore.WindowSystem.compositingActive
-// is TRUE here, so animationSpeed = speedFactor.current * 1.62 * duration.large
-// = 324ms (animations run, they don't snap), and updateInputGeometry takes its
-// compositing branch. `Plasmoid.location` is undefined (no live containment), so
+// Offscreen reality (probed, not assumed): animationSpeed = speedFactor.current * 1.62
+// * duration.large = 324ms (animations run, they don't snap). `Plasmoid.location` is undefined (no live containment), so
 // the per-edge if/else chains in updateMaskArea/updateInputGeometry fall through;
 // the function bodies still run and produce the no-edge geometry, which is what
 // we assert. The edge-specific geometry needs a live containment -> live-only.
@@ -216,7 +214,7 @@ TestCase {
     function test_boundProperties() {
         resetState();
         const m = make();
-        // compositingActive=true, not editMode -> 1.0 * 1.62 * 200
+        // not editMode -> 1.0 * 1.62 * 200
         compare(m.animationSpeed, 324);
         // not panel && screenEdgeMargin && !forced && !sliding
         compare(m.isFloatingInClientSide, true);
@@ -275,7 +273,7 @@ TestCase {
         verify(effectsObj.inputMask.width !== 9 || effectsObj.inputMask.x !== 9);
     }
 
-    // updateInputGeometry, compositing + non-panel: writes a computed inputMask.
+    // updateInputGeometry, non-panel: writes a computed inputMask.
     function test_updateInputGeometry_setsInputMask() {
         resetState();
         const m = make();
@@ -307,7 +305,7 @@ TestCase {
         compare(effectsObj.inputMask.height, 44);
     }
 
-    // updateInputGeometry, panel / no-compositing branch: clears the mask.
+    // updateInputGeometry, panel branch: clears the mask.
     function test_updateInputGeometry_panelClearsMask() {
         resetState();
         const m = make();
@@ -397,8 +395,7 @@ TestCase {
     }
 
     // The layout-switch Connections handler fires sglClearZoom only when the
-    // switching layout name matches the view's layout AND compositing is active
-    // (it is, here). A non-matching name must not call it. We drive the real
+    // switching layout name matches the view's layout. A non-matching name must not call it. We drive the real
     // SIGNAL, so the mock side-effect proves the handler body ran.
     function test_layout_switch_signal() {
         resetState();
@@ -423,8 +420,8 @@ TestCase {
         compare(latteView.localGeometry.width, 500);
     }
 
-    // Auto-hide slide-out then slide-in. animationSpeed is 324ms (compositing
-    // active), so the PropertyAnimation runs and onStopped fires within a couple
+    // Auto-hide slide-out then slide-in. animationSpeed is 324ms, so the
+    // PropertyAnimation runs and onStopped fires within a couple
     // hundred ms. Counters live on `root`; assert on deltas.
     function test_slide_out_then_in() {
         resetState();

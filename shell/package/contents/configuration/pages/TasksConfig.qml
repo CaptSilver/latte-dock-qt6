@@ -370,7 +370,6 @@ PlasmaComponents.Page {
                 Layout.maximumWidth: Layout.minimumWidth
                 Layout.minimumHeight: implicitHeight
                 Layout.bottomMargin: Kirigami.Units.smallSpacing
-                enabled: LatteCore.WindowSystem.compositingActive
 
                 checked: tasks.configuration.scrollTasksEnabled
                 text: i18n("Scrolling")

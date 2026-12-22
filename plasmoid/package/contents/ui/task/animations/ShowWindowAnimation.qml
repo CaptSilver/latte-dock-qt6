@@ -8,8 +8,6 @@ import QtQuick 2.0
 
 import org.kde.plasma.plasmoid 2.0
 
-import org.kde.latte.core 0.2 as LatteCore
-
 ///item's added Animation
 SequentialAnimation{
     id:showWindowAnimation
@@ -120,18 +118,15 @@ SequentialAnimation{
         //Animation Add/Remove (2) - when is window with no launcher, animations enabled
         //Animation Add/Remove (3) - when is launcher with no window, animations enabled
         var animation2 = ((!hasShownLauncher || !taskItem.abilities.launchers.inCurrentActivity(taskItem.launcherUrl))
-                          && taskItem.isWindow
-                          && LatteCore.WindowSystem.compositingActive);
+                          && taskItem.isWindow);
 
         var animation3 = (!tasksExtendedManager.immediateLauncherExists(taskItem.launcherUrl)
-                          && taskItem.isLauncher
-                          && LatteCore.WindowSystem.compositingActive);
+                          && taskItem.isLauncher);
 
         var activities = tasksModel.launcherActivities(taskItem.launcherUrl);
         var animation6 = (root.inActivityChange && taskItem.isWindow
                           && activities.indexOf(activityInfo.currentActivity)>=0
-                          && activities.indexOf(activityInfo.previousActivity) === -1
-                          && LatteCore.WindowSystem.compositingActive);
+                          && activities.indexOf(activityInfo.previousActivity) === -1);
 
 
         //startup without launcher, animation should be blocked
@@ -152,8 +147,7 @@ SequentialAnimation{
             taskItem.parabolicItem.zoomThickness = 0.0;
             taskItem.parabolicItem.opacity = 0;
             taskItem.inAnimation = false;
-        } else if (!LatteCore.WindowSystem.compositingActive || root.inDraggingPhase
-                   || taskItem.isSeparator) {
+        } else if (root.inDraggingPhase || taskItem.isSeparator) {
             isForcedHidden = false;
             taskItem.visible = true;
             taskItem.parabolicItem.zoomLength = 1.0;
