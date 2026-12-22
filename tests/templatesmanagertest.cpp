@@ -27,6 +27,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStringList>
 #include <QtTest>
@@ -49,6 +50,7 @@ private Q_SLOTS:
     void proposedPathDedupesAndRoutesByExtension();
     void newLayoutCreatesFileFromTemplate();
     void newLayoutRejectsUnknownTemplate();
+    void newLayoutReportsAFailedCopy();
     void importSystemLayoutsCopiesToUserDir();
     void installCustomLayoutTemplateCopiesAndIsCustom();
     void installCustomLayoutTemplateKeepsDotsInTheName();
@@ -169,6 +171,24 @@ void TemplatesManagerTest::newLayoutRejectsUnknownTemplate()
     QSignalSpy spy(m_tm, &Templates::Manager::newLayoutAdded);
 
     const QString path = m_tm->newLayout(QStringLiteral("Whatever"), QStringLiteral("No Such Template"));
+
+    QVERIFY(path.isEmpty());
+    QCOMPARE(spy.count(), 0);
+}
+
+void TemplatesManagerTest::newLayoutReportsAFailedCopy()
+{
+    // QFile::copy does not create the layouts directory, so with it gone the copy fails
+    const QString latteDir = m_sandbox.configHome() + QStringLiteral("/latte");
+    const QString aside = m_sandbox.configHome() + QStringLiteral("/latte-aside");
+    QVERIFY(QDir().rename(latteDir, aside));
+    const auto restore = qScopeGuard([&]() {
+        QDir().rename(aside, latteDir);
+    });
+
+    QSignalSpy spy(m_tm, &Templates::Manager::newLayoutAdded);
+
+    const QString path = m_tm->newLayout(QStringLiteral("Unwritable"), QStringLiteral("Default"));
 
     QVERIFY(path.isEmpty());
     QCOMPARE(spy.count(), 0);

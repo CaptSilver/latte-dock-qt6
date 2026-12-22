@@ -353,6 +353,12 @@ private Q_SLOTS:
     void settingsDialog_importFullConfiguration_reportsARejectedFile();
     void layoutsController_addLayoutByText_guardsTheTemporaryFile();
     void importer_checksEveryArchiveOpen();
+    void importer_fileVersion_checksTheExtraction();
+    void importer_importHelper_stagesBeforeTouchingTheConfiguration();
+    void layoutsController_layoutFileCopiesAreChecked();
+    void layoutsController_importLayoutsFromV1ConfigFile_checksTheExtraction();
+    void layoutsController_save_checksTheLayoutRemoval();
+    void tabLayouts_addedLayouts_areCheckedBeforeTheSuccessMessage();
     void abilityMemberReadsResolve();
     void shippedJavaScriptIsImported();
     void everyScriptImportResolves();
@@ -1542,6 +1548,94 @@ void SourceGuardTest::importer_checksEveryArchiveOpen()
     // a null entry when the archive never opened.
     QVERIFY2(!s.contains(QStringLiteral("archive.open(QIODevice::ReadOnly);")),
              "importer.cpp must not ignore the result of KArchive::open()");
+}
+
+void SourceGuardTest::importer_fileVersion_checksTheExtraction()
+{
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/layouts/importer.cpp")),
+                                            QStringLiteral("Importer::LatteFileVersion Importer::fileVersion(QString file)")));
+    QVERIFY2(!s.isEmpty(), "Importer::fileVersion() not found");
+    // An invalid QTemporaryDir has an empty path(), and copyTo("") unpacks into the working directory.
+    QVERIFY2(s.contains(QStringLiteral("archiveTempDir.isValid()")),
+             "fileVersion must not unpack into a temporary directory it never checked");
+    QVERIFY2(s.contains(QStringLiteral("if(!archiveTempDir.isValid()||!archive.directory()->copyTo(")),
+             "fileVersion must treat an archive that cannot be unpacked as an unknown file");
+}
+
+void SourceGuardTest::importer_importHelper_stagesBeforeTouchingTheConfiguration()
+{
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/layouts/importer.cpp")),
+                                            QStringLiteral("bool Importer::importHelper(QString fileName)")));
+    QVERIFY2(!s.isEmpty(), "Importer::importHelper() not found");
+    // The archive is unpacked into a staging directory and only then moved over the user's
+    // layouts; a failed unpack must leave them alone.
+    QVERIFY2(s.contains(QStringLiteral("if(!archive.directory()->copyTo(stage.path()))")),
+             "importHelper must refuse an archive that cannot be unpacked into the staging directory");
+    QVERIFY2(!s.contains(QStringLiteral("removeRecursively")),
+             "importHelper must not delete the layouts before the archive is known to unpack");
+    QVERIFY2(!s.contains(QStringLiteral("copyTo(Latte::configPath())")),
+             "importHelper must not unpack straight over the configuration directory");
+}
+
+void SourceGuardTest::layoutsController_layoutFileCopiesAreChecked()
+{
+    const QString file = readRepoFile(QStringLiteral("app/settings/settingsdialog/layoutscontroller.cpp"));
+    const QStringList signatures = {QStringLiteral("const Latte::Data::Layout Layouts::addLayoutForFile(QString file, QString layoutName, bool newTempDirectory)"),
+                                    QStringLiteral("void Layouts::duplicateSelectedLayout()")};
+
+    for (const auto &signature : signatures) {
+        const QString s = stripped(functionBody(file, signature));
+        const QByteArray missing = signature.toUtf8();
+        const QByteArray unchecked = QStringLiteral("%1 must check the copy of the layout file").arg(signature).toUtf8();
+        QVERIFY2(!s.isEmpty(), missing.constData());
+        QVERIFY2(s.contains(QStringLiteral("if(!Latte::Layouts::Importer::copyLayoutFile(")), unchecked.constData());
+        QVERIFY2(!s.contains(QStringLiteral(".copy(")), unchecked.constData());
+    }
+}
+
+void SourceGuardTest::layoutsController_importLayoutsFromV1ConfigFile_checksTheExtraction()
+{
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/settings/settingsdialog/layoutscontroller.cpp")),
+                                            QStringLiteral("bool Layouts::importLayoutsFromV1ConfigFile(QString file)")));
+    QVERIFY2(!s.isEmpty(), "Layouts::importLayoutsFromV1ConfigFile() not found");
+    // file() answers null for a directory entry
+    QVERIFY2(s.contains(QStringLiteral("if(!fileEntry){continue;}")),
+             "a directory entry in the archive must be skipped, not dereferenced");
+    QVERIFY2(s.contains(QStringLiteral("if(!fileEntry->copyTo(")),
+             "a file that cannot be extracted must fail the import");
+}
+
+void SourceGuardTest::layoutsController_save_checksTheLayoutRemoval()
+{
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/settings/settingsdialog/layoutscontroller.cpp")),
+                                            QStringLiteral("void Layouts::save()")));
+    QVERIFY2(!s.isEmpty(), "Layouts::save() not found");
+    QVERIFY2(s.contains(QStringLiteral("if(!QFile::remove(removedLayouts[i].id))")),
+             "a layout file that cannot be deleted must be logged, not forgotten");
+}
+
+void SourceGuardTest::tabLayouts_addedLayouts_areCheckedBeforeTheSuccessMessage()
+{
+    const QString file = readRepoFile(QStringLiteral("app/settings/settingsdialog/tablayoutshandler.cpp"));
+    // addLayoutForFile() returns a default-constructed layout when the copy fails; every caller has
+    // to look at the variable it stored that in before announcing success.
+    const struct {
+        QString signature;
+        QString check;
+    } sites[] = {
+        {QStringLiteral("void TabLayouts::newLayout(const QString &templateName)"), QStringLiteral("newlayout.isNull()")},
+        {QStringLiteral("void TabLayouts::downloadLayout()"), QStringLiteral("downloaded.isNull()")},
+        {QStringLiteral("void TabLayouts::importLayout()"), QStringLiteral("importedlayout.isNull()")},
+        {QStringLiteral("void TabLayouts::onLayoutFilesDropped(const QStringList &paths)"), QStringLiteral("importedlayout.isNull()")},
+    };
+
+    for (const auto &site : sites) {
+        const QString s = stripped(functionBody(file, site.signature));
+        const QByteArray missing = site.signature.toUtf8();
+        const QByteArray unchecked = QStringLiteral("%1 must test %2 before reporting success").arg(site.signature, site.check).toUtf8();
+        QVERIFY2(!s.isEmpty(), missing.constData());
+        QVERIFY2(s.contains(site.check), unchecked.constData());
+    }
 }
 
 void SourceGuardTest::abilityMemberReadsResolve()
@@ -3718,7 +3812,7 @@ void SourceGuardTest::templatesUserDir_isSpelledOnce()
     // layoutUserDir()+"/templates", and a bare mkdir("templates") -- so a grep for any one of
     // them found only part of the call sites. Importer::layoutTemplatesUserDir() is the name.
     // importer.cpp keeps two "latte/templates/" hits: without a leading slash they are entry
-    // names INSIDE the exported .latterc, matched at extraction by copyTo(configPath()).
+    // names INSIDE the exported .latterc, matched when importHelper() unpacks the archive and moves it into configPath().
     // Turning those into absolute host paths embeds /home/<user>/... in every backup.
     const QHash<QString, int> allowedDirSpellings{{QStringLiteral("app/layouts/importer.cpp"), 2}};
 

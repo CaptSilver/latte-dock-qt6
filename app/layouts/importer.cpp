@@ -376,8 +376,8 @@ bool Importer::exportFullConfiguration(QString file)
     }
 
     //! custom templates. The "latte/templates/" below names the entry INSIDE the archive,
-    //! which importHelper() unpacks with copyTo(configPath()) -- an absolute host path there
-    //! would bake /home/<user> into every backup.
+    //! which importHelper() unpacks into a staging directory under configPath() -- an absolute
+    //! host path there would bake /home/<user> into every backup.
     QDir templatesDir(layoutTemplatesUserDir());
     QStringList filters;
     filters.append(QStringLiteral("*") + CoronaHelpers::LAYOUTEXTENSION);
@@ -447,8 +447,12 @@ Importer::LatteFileVersion Importer::fileVersion(QString file)
     bool version2LatteDir = false;
     bool version2layout = false;
 
-    archive.directory()->copyTo(archiveTempDir.path());
-
+    //! an invalid QTemporaryDir has an empty path(), and copyTo("") would unpack the
+    //! archive into the working directory
+    if (!archiveTempDir.isValid() || !archive.directory()->copyTo(archiveTempDir.path())) {
+        qWarning() << "archive could not be unpacked:" << file;
+        return Importer::UnknownFileType;
+    }
 
     //rc file
     QString rcFile(archiveTempDir.path() + QStringLiteral("/lattedockrc"));
@@ -496,6 +500,99 @@ Importer::LatteFileVersion Importer::fileVersion(QString file)
     return Importer::UnknownFileType;
 }
 
+//! moves the unpacked configuration from the staging directory into the configuration
+//! directory. Everything it replaces is moved aside into the staging directory first, so a
+//! failure puts the old files back instead of leaving a mix of old and new.
+static bool installStagedConfiguration(QTemporaryDir &stage)
+{
+    const QString configDir = Latte::configPath();
+    const QString stagePath = stage.path();
+    const QString previousPath = stagePath + QStringLiteral("/previous");
+
+    QDir stageDir(stagePath);
+    const QFileInfoList stagedFiles = stageDir.entryInfoList(QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot);
+
+    //! a directory (or anything else but a file) where an rc file belongs cannot be replaced
+    for (const auto &staged : stagedFiles) {
+        const QFileInfo target(configDir + QStringLiteral("/") + staged.fileName());
+
+        if (target.exists() && !target.isFile()) {
+            qWarning() << "configuration could not be imported, not a file:" << target.filePath();
+            return false;
+        }
+    }
+
+    if (!QDir().mkpath(previousPath)) {
+        qWarning() << "configuration could not be imported, no room to keep the old files:" << previousPath;
+        return false;
+    }
+
+    //! every move made so far, as {where it came from, where it went}, undone in reverse order
+    QList<QPair<QString, QString>> moves;
+
+    const auto move = [&](const QString &from, const QString &to) {
+        if (!QDir().rename(from, to)) {
+            return false;
+        }
+
+        moves << qMakePair(from, to);
+        return true;
+    };
+
+    const auto rollBack = [&]() {
+        bool restored = true;
+
+        for (int i = moves.count() - 1; i >= 0; --i) {
+            if (!QDir().rename(moves[i].second, moves[i].first)) {
+                qWarning() << "configuration could not be restored:" << moves[i].second << "->" << moves[i].first;
+                restored = false;
+            }
+        }
+
+        if (!restored) {
+            //! the moved-aside files are the only copy of the old configuration
+            stage.setAutoRemove(false);
+            qWarning() << "the previous configuration is kept in" << stagePath;
+        }
+
+        return false;
+    };
+
+    const QString layoutsDir = configDir + QStringLiteral("/latte");
+
+    if (QFileInfo::exists(layoutsDir) && !move(layoutsDir, previousPath + QStringLiteral("/latte"))) {
+        qWarning() << "configuration could not be imported, old layouts could not be moved away:" << layoutsDir;
+        return rollBack();
+    }
+
+    if (QFileInfo::exists(stagePath + QStringLiteral("/latte")) && !move(stagePath + QStringLiteral("/latte"), layoutsDir)) {
+        qWarning() << "configuration could not be imported, layouts could not be installed:" << layoutsDir;
+        return rollBack();
+    }
+
+    for (const auto &staged : stagedFiles) {
+        const QString target = configDir + QStringLiteral("/") + staged.fileName();
+
+        if (QFileInfo::exists(target) && !move(target, previousPath + QStringLiteral("/") + staged.fileName())) {
+            qWarning() << "configuration could not be imported, old file could not be moved away:" << target;
+            return rollBack();
+        }
+
+        if (!move(staged.filePath(), target)) {
+            qWarning() << "configuration could not be imported, file could not be installed:" << target;
+            return rollBack();
+        }
+    }
+
+    for (const auto &entry : stageDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        if (entry.fileName() != QLatin1String("latte") && entry.fileName() != QLatin1String("previous")) {
+            qWarning() << "directory in the configuration archive is not imported:" << entry.fileName();
+        }
+    }
+
+    return true;
+}
+
 bool Importer::importHelper(QString fileName)
 {
     LatteFileVersion version = fileVersion(fileName);
@@ -510,15 +607,27 @@ bool Importer::importHelper(QString fileName)
         return false;
     }
 
-    QDir latteDir(layoutUserDir());
-
-    if (latteDir.exists()) {
-        latteDir.removeRecursively();
+    //! the staging directory lives in the configuration directory so that moving its
+    //! content into place never crosses a filesystem
+    if (!QDir().mkpath(Latte::configPath())) {
+        qWarning() << "configuration could not be imported, no configuration directory:" << Latte::configPath();
+        return false;
     }
 
-    archive.directory()->copyTo(Latte::configPath());
+    QTemporaryDir stage(Latte::configPath() + QStringLiteral("/latte-import-XXXXXX"));
 
-    return true;
+    if (!stage.isValid()) {
+        qWarning() << "configuration could not be imported, no staging directory:" << stage.errorString();
+        return false;
+    }
+
+    //! nothing outside the staging directory has been touched yet
+    if (!archive.directory()->copyTo(stage.path())) {
+        qWarning() << "configuration could not be imported, archive could not be unpacked:" << fileName;
+        return false;
+    }
+
+    return installStagedConfiguration(stage);
 }
 
 bool Importer::isAutostartEnabled()
@@ -527,14 +636,16 @@ bool Importer::isAutostartEnabled()
     return autostartFile.exists();
 }
 
-void Importer::enableAutostart()
+bool Importer::enableAutostart()
 {
     //! deprecated old file
     QFile oldAutostartFile(Latte::configPath() + QStringLiteral("/autostart/latte-dock.desktop"));
 
     if (oldAutostartFile.exists()) {
         //! remove deprecated file
-        oldAutostartFile.remove();
+        if (!oldAutostartFile.remove()) {
+            qWarning() << "deprecated autostart file could not be removed:" << oldAutostartFile.fileName();
+        }
     }
 
     QFile autostartFile(Latte::configPath() + QStringLiteral("/autostart/org.kde.latte-dock.desktop"));
@@ -543,19 +654,31 @@ void Importer::enableAutostart()
 
     if (autostartFile.exists()) {
         //! if autostart file already exists, do nothing
-        return;
+        return true;
     }
 
-    if (metaFile.exists()) {
-        //! check if autostart folder exists and create otherwise
-        QDir autostartDir(Latte::configPath() + QStringLiteral("/autostart"));
-        if (!autostartDir.exists()) {
-            QDir configDir(Latte::configPath());
-            configDir.mkdir(QStringLiteral("autostart"));
+    if (!metaFile.exists()) {
+        qWarning() << "autostart could not be enabled, the packaged org.kde.latte-dock.desktop was not found";
+        return false;
+    }
+
+    //! check if autostart folder exists and create otherwise
+    QDir autostartDir(Latte::configPath() + QStringLiteral("/autostart"));
+    if (!autostartDir.exists()) {
+        QDir configDir(Latte::configPath());
+
+        if (!configDir.mkdir(QStringLiteral("autostart"))) {
+            qWarning() << "autostart could not be enabled, directory could not be created:" << autostartDir.path();
+            return false;
         }
-
-        metaFile.copy(autostartFile.fileName());
     }
+
+    if (!metaFile.copy(autostartFile.fileName())) {
+        qWarning() << "autostart could not be enabled, file could not be copied:" << metaFile.fileName() << "->" << autostartFile.fileName();
+        return false;
+    }
+
+    return true;
 }
 
 void Importer::disableAutostart()
@@ -611,19 +734,32 @@ QString Importer::importLayoutHelper(const QString &fileName, const QString &sug
 
     QDir localLayoutsDir(layoutUserDir());
 
-    if (!localLayoutsDir.exists()) {
-        QDir(Latte::configPath()).mkdir(QStringLiteral("latte"));
+    if (!localLayoutsDir.exists() && !QDir(Latte::configPath()).mkdir(QStringLiteral("latte"))) {
+        qWarning() << "layout could not be imported, directory could not be created:" << localLayoutsDir.path();
+        return QString();
     }
 
-    QFile(fileName).copy(newPath);
-
-    QFileInfo newFileInfo(newPath);
-
-    if (newFileInfo.exists() && !newFileInfo.isWritable()) {
-        QFile(newPath).setPermissions(QFileDevice::ReadUser | QFileDevice::WriteUser | QFileDevice::ReadGroup | QFileDevice::ReadOther);
+    if (!copyLayoutFile(fileName, newPath)) {
+        return QString();
     }
 
     return newLayoutName;
+}
+
+bool Importer::copyLayoutFile(const QString &from, const QString &to)
+{
+    if (!QFile::copy(from, to)) {
+        qWarning() << "layout file could not be copied:" << from << "->" << to;
+        return false;
+    }
+
+    QFileInfo newFileInfo(to);
+
+    if (newFileInfo.exists() && !newFileInfo.isWritable()) {
+        QFile(to).setPermissions(QFileDevice::ReadUser | QFileDevice::WriteUser | QFileDevice::ReadGroup | QFileDevice::ReadOther);
+    }
+
+    return true;
 }
 
 QStringList Importer::availableLayouts()

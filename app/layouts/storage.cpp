@@ -744,11 +744,17 @@ bool Storage::exportTemplate(const QString &originFile, const QString &destinati
         return false;
     }
 
-    if (QFile(destinationFile).exists()) {
-        QFile::remove(destinationFile);
+    if (QFile(destinationFile).exists() && !QFile::remove(destinationFile)) {
+        qWarning() << "template could not be exported, old file could not be removed:" << destinationFile;
+        return false;
     }
 
-    QFile(originFile).copy(destinationFile);
+    //! KConfig creates a missing destination (and its directory) on its own,
+    //! so a failed copy has to stop here
+    if (!QFile::copy(originFile, destinationFile)) {
+        qWarning() << "template could not be exported, file could not be copied:" << originFile << "->" << destinationFile;
+        return false;
+    }
 
     KSharedConfigPtr destFilePtr = KSharedConfig::openConfig(destinationFile);
     destFilePtr->reparseConfiguration();

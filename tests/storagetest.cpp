@@ -43,6 +43,9 @@ class StorageTest : public QObject
 private:
     QTemporaryDir m_dir;
 
+    // the non-clone origin layout the export tests start from
+    QString writeExportOrigin();
+
     // Writes a layout file with one Latte containment (id 1) carrying a
     // plasmoid applet (id 2) and a systray applet (id 3) whose Configuration
     // points at subcontainment 99, plus a non-Latte containment (id 5) and the
@@ -107,6 +110,7 @@ private Q_SLOTS:
     void errorsReportDuplicateAppletIds();
     void warningsReportOrphanedSubcontainment();
     void exportTemplateStripsUnapprovedApplets();
+    void exportTemplateFailsWhenTheDestinationCannotBeWritten();
     void pluginsFromFileListsAppletMetadata();
     void importContainmentsCopiesGroups();
     void metadataFallsBackToPluginId();
@@ -465,13 +469,8 @@ void StorageTest::warningsReportOrphanedSubcontainment()
     QVERIFY(sawOrphan);
 }
 
-void StorageTest::exportTemplateStripsUnapprovedApplets()
+QString StorageTest::writeExportOrigin()
 {
-    // writeLayout marks containment 1 with isClonedFrom=5, so exportTemplate's
-    // removeAllClonedViews pass would remove it. Use a dedicated non-clone fixture.
-    // Both applets carry a [Configuration] subgroup so the strip is observable:
-    // exportTemplate deletes the config subgroups of UNAPPROVED, non-subcontainment
-    // applets, leaving the applet's own plugin key and the approved applet intact.
     const QString origin = m_dir.filePath(QStringLiteral("exportsrc.latte"));
     {
         KSharedConfigPtr ptr = KSharedConfig::openConfig(origin);
@@ -490,6 +489,17 @@ void StorageTest::exportTemplateStripsUnapprovedApplets()
         a3.group(QStringLiteral("Configuration")).writeEntry(QStringLiteral("gone"), QStringLiteral("soon"));
         ptr->sync();
     }
+    return origin;
+}
+
+void StorageTest::exportTemplateStripsUnapprovedApplets()
+{
+    // writeLayout marks containment 1 with isClonedFrom=5, so exportTemplate's
+    // removeAllClonedViews pass would remove it. Use a dedicated non-clone fixture.
+    // Both applets carry a [Configuration] subgroup so the strip is observable:
+    // exportTemplate deletes the config subgroups of UNAPPROVED, non-subcontainment
+    // applets, leaving the applet's own plugin key and the approved applet intact.
+    const QString origin = writeExportOrigin();
     const QString dest = m_dir.filePath(QStringLiteral("exported.latte"));
 
     // Approve only the plasmoid (applet "2"); the systray applet "3" is not approved.
@@ -519,6 +529,18 @@ void StorageTest::exportTemplateStripsUnapprovedApplets()
     // layoutId is cleared on every containment.
     QCOMPARE(cfg.group(QStringLiteral("Containments")).group(QStringLiteral("1")).readEntry(QStringLiteral("layoutId"), QStringLiteral("x")),
              QString());
+}
+
+void StorageTest::exportTemplateFailsWhenTheDestinationCannotBeWritten()
+{
+    const QString origin = writeExportOrigin();
+    const QString dest = m_dir.filePath(QStringLiteral("nosuchdir/out.layout.latte"));
+
+    Latte::Data::AppletsTable approved;
+
+    QVERIFY(!Storage::self()->exportTemplate(origin, dest, approved));
+    QVERIFY(!QFile::exists(dest));
+    QVERIFY(!QDir(m_dir.filePath(QStringLiteral("nosuchdir"))).exists());
 }
 
 void StorageTest::pluginsFromFileListsAppletMetadata()

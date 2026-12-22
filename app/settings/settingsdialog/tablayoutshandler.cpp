@@ -457,6 +457,12 @@ void TabLayouts::newLayout(const QString &templateName)
     if (!tdata.isNull()) {
         Data::Layout newlayout = m_layoutsController->addLayoutForFile(tdata.id, tdata.name, true);
 
+        if (newlayout.isNull()) {
+            showInlineMessage(i18nc("settings:layout import failed", "Layout could not be imported..."),
+                              KMessageWidget::Error);
+            return;
+        }
+
         if (newlayout.errors == 0 && newlayout.warnings == 0) {
             showInlineMessage(i18nc("settings:layout added successfully","Layout <b>%1</b> added successfully...", newlayout.name),
                               KMessageWidget::Positive);
@@ -498,6 +504,13 @@ void TabLayouts::downloadLayout()
 
                 if (version == Latte::Layouts::Importer::LayoutVersion2) {
                     Latte::Data::Layout downloaded = m_layoutsController->addLayoutForFile(entryFile);
+
+                    if (downloaded.isNull()) {
+                        showInlineMessage(i18nc("settings:layout import failed", "Layout could not be imported..."),
+                                          KMessageWidget::Error);
+                        break;
+                    }
+
                     showInlineMessage(i18nc("settings:layout downloaded successfully","Layout <b>%1</b> downloaded successfully...", downloaded.name),
                                       KMessageWidget::Positive);
                     break;
@@ -581,6 +594,13 @@ void TabLayouts::importLayout()
 
         if (version == Latte::Layouts::Importer::LayoutVersion2) {
             Latte::Data::Layout importedlayout = m_layoutsController->addLayoutForFile(file);
+
+            if (importedlayout.isNull()) {
+                showInlineMessage(i18nc("settings:layout import failed", "Layout could not be imported..."),
+                                  KMessageWidget::Error);
+                return;
+            }
+
             showInlineMessage(i18nc("settings:layout imported successfully","Layout <b>%1</b> imported successfully...", importedlayout.name),
                               KMessageWidget::Positive);
         } else if (version == Latte::Layouts::Importer::ConfigVersion1) {
@@ -790,6 +810,13 @@ void TabLayouts::onLayoutFilesDropped(const QStringList &paths)
     for (int i=0; i<paths.count(); ++i) {
         if (paths[i].endsWith(CoronaHelpers::LAYOUTEXTENSION)) {
             Latte::Data::Layout importedlayout = m_layoutsController->addLayoutForFile(paths[i]);
+
+            if (importedlayout.isNull()) {
+                showInlineMessage(i18nc("settings:layout import failed", "Layout could not be imported..."),
+                                  KMessageWidget::Error);
+                continue;
+            }
+
             layoutNames << importedlayout.name;
         }
     }

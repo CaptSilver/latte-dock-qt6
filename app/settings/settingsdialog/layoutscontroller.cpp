@@ -702,15 +702,18 @@ const Latte::Data::Layout Layouts::addLayoutForFile(QString file, QString layout
 
     if (newTempDirectory) {
         copied.id = uniqueTempDirectory() + QStringLiteral("/") + layoutName + CoronaHelpers::LAYOUTEXTENSION;
-        QFile(file).copy(copied.id);
+
+        if (!Latte::Layouts::Importer::copyLayoutFile(file, copied.id)) {
+            return Latte::Data::Layout();
+        }
     } else {
         copied.id = file;
-    }
 
-    QFileInfo newFileInfo(copied.id);
+        QFileInfo newFileInfo(copied.id);
 
-    if (newFileInfo.exists() && !newFileInfo.isWritable()) {
-        QFile(copied.id).setPermissions(QFileDevice::ReadUser | QFileDevice::WriteUser | QFileDevice::ReadGroup | QFileDevice::ReadOther);
+        if (newFileInfo.exists() && !newFileInfo.isWritable()) {
+            QFile(copied.id).setPermissions(QFileDevice::ReadUser | QFileDevice::WriteUser | QFileDevice::ReadGroup | QFileDevice::ReadOther);
+        }
     }
 
     CentralLayout *settings = new CentralLayout(this, copied.id);
@@ -739,6 +742,10 @@ const Latte::Data::Layout Layouts::addLayoutByText(QString rawLayoutText)
     tempFile.close();
 
     Latte::Data::Layout newLayout = addLayoutForFile(tempFile.fileName(),i18n("Dropped Raw Layout"));
+
+    if (newLayout.isNull()) {
+        return newLayout;
+    }
 
     int selectedRow = m_view->currentIndex().row();
     QModelIndex tIndex = m_proxyModel->index(selectedRow, Model::Layouts::NAMECOLUMN);
@@ -782,11 +789,10 @@ void Layouts::duplicateSelectedLayout()
     copied.isLocked = false;
     copied.activities = QStringList();
 
-    QFile(selectedLayoutCurrent.id).copy(copied.id);
-    QFileInfo newFileInfo(copied.id);
-
-    if (newFileInfo.exists() && !newFileInfo.isWritable()) {
-        QFile(copied.id).setPermissions(QFileDevice::ReadUser | QFileDevice::WriteUser | QFileDevice::ReadGroup | QFileDevice::ReadOther);
+    if (!Latte::Layouts::Importer::copyLayoutFile(selectedLayoutCurrent.id, copied.id)) {
+        m_handler->showInlineMessage(i18nc("settings:layout import failed", "Layout could not be imported..."),
+                                     KMessageWidget::Error);
+        return;
     }
 
     CentralLayout *settings = new CentralLayout(this, copied.id);
@@ -810,7 +816,16 @@ bool Layouts::importLayoutsFromV1ConfigFile(QString file)
 
         for (const auto &name : archiveRootDir->entries()) {
             auto fileEntry = archiveRootDir->file(name);
-            fileEntry->copyTo(tempDir.absolutePath());
+
+            //! file() answers null for a directory entry
+            if (!fileEntry) {
+                continue;
+            }
+
+            if (!fileEntry->copyTo(tempDir.absolutePath())) {
+                qWarning() << "layouts could not be imported, archive entry could not be extracted:" << name;
+                return false;
+            }
         }
 
         QString name = Latte::Layouts::Importer::nameOfConfigFile(file);
@@ -822,14 +837,20 @@ bool Layouts::importLayoutsFromV1ConfigFile(QString file)
 
             if (m_handler->corona()->layoutsManager()->importer()->importOldLayout(applets, name, false, tempDir.absolutePath())) {
                 Latte::Data::Layout imported = addLayoutForFile(tempDir.absolutePath() + QStringLiteral("/") + name + CoronaHelpers::LAYOUTEXTENSION, name);
-                importedlayouts << imported.name;
+
+                if (!imported.isNull()) {
+                    importedlayouts << imported.name;
+                }
             }
 
             QString alternativeName = name + QStringLiteral("-") + i18nc("layout", "Alternative");
 
             if (m_handler->corona()->layoutsManager()->importer()->importOldLayout(applets, alternativeName, false, tempDir.absolutePath())) {
                 Latte::Data::Layout imported = addLayoutForFile(tempDir.absolutePath() + QStringLiteral("/") + alternativeName + CoronaHelpers::LAYOUTEXTENSION, alternativeName, false);
-                importedlayouts << imported.name;
+
+                if (!imported.isNull()) {
+                    importedlayouts << imported.name;
+                }
             }
 
             if (importedlayouts.count() > 0) {
@@ -878,7 +899,9 @@ void Layouts::save()
 
     //! remove layouts that have been removed from the user
     for (int i=0; i<removedLayouts.rowCount(); ++i) {
-        QFile(removedLayouts[i].id).remove();
+        if (!QFile::remove(removedLayouts[i].id)) {
+            qWarning() << "removed layout file could not be deleted:" << removedLayouts[i].id;
+        }
     }
 
     QList<Data::UniqueIdInfo> alteredIdsInfo;

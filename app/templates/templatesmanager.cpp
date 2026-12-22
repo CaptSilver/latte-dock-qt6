@@ -179,7 +179,12 @@ QString Manager::newLayout(QString layoutName, QString layoutTemplate)
     QString newLayoutPath = Layouts::Importer::layoutUserFilePath(layoutName);
 
     Data::Layout dlayout = layoutTemplateForName(layoutTemplate);
-    QFile(dlayout.id).copy(newLayoutPath);
+
+    if (!QFile::copy(dlayout.id, newLayoutPath)) {
+        qWarning() << "layout could not be created from the template:" << dlayout.id << "->" << newLayoutPath;
+        return QString();
+    }
+
     qDebug() << "adding layout : " << layoutName << " based on layout template:" << layoutTemplate;
 
     Q_EMIT newLayoutAdded(newLayoutPath);

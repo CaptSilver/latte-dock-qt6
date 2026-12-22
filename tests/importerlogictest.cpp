@@ -33,6 +33,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSignalSpy>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -162,11 +163,15 @@ private Q_SLOTS:
     void importLayoutHelperDedupsName();
     void importLayoutHelperRejectsNameThatEscapesTheLayoutsDir();
     void importLayoutHelperRejectsUnusableFileStem();
+    void copyLayoutFileReportsAFailedCopy();
+    void importLayoutHelperReturnsNothingWhenTheLayoutsDirCannotBeCreated();
+    void importLayoutHelperReturnsNothingWhenTheCopyFails();
     void importLayoutInstanceRejectsUnusableName();
     void existingLayoutFilePathStaysInsideTheLayoutsDir();
     void availableTemplatesScanAndDedup();
     void autostartEnableDisableRoundTrip();
     void enableAutostartCopiesTheSystemDesktopFileOverTheUsers();
+    void enableAutostartReportsFailure();
     void checkRepairMovesLinkedContainments();
     void importLayoutInstanceEmitsSignal();
     void storageTmpDirExists();
@@ -177,6 +182,8 @@ private Q_SLOTS:
     void importOldConfigurationExtractsAndImports();
     void importOldConfigurationRejectsMissingAndWrongFormat();
     void importOldConfigurationDerivesNameFromArchive();
+    void importHelperKeepsTheOldConfigurationWhenTheInstallFails();
+    void importHelperInstallsVersionOneConfiguration();
     void importHelperExtractsConfigArchive();
 };
 
@@ -467,6 +474,73 @@ void ImporterLogicTest::importLayoutHelperRejectsUnusableFileStem()
     QVERIFY(!QFile::exists(Importer::layoutUserFilePath(QStringLiteral(".dotted - 2"))));
 }
 
+void ImporterLogicTest::copyLayoutFileReportsAFailedCopy()
+{
+    const QString src = writeLayoutFile(configPath() + QStringLiteral("/copysource.layout.latte"), 2);
+    QVERIFY(QFile::setPermissions(src, QFileDevice::ReadOwner));
+    const auto restore = qScopeGuard([&]() {
+        QFile::setPermissions(src, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        QFile::remove(src);
+    });
+
+    // QFile::copy does not create parent directories, so the destination cannot be written
+    const QString bad = latteDir() + QStringLiteral("/nosuchdir/x.layout.latte");
+    QVERIFY(!Importer::copyLayoutFile(src, bad));
+    QVERIFY(!QFile::exists(bad));
+
+    // a read-only source still yields a writable copy
+    const QString good = latteDir() + QStringLiteral("/copied.layout.latte");
+    QFile::remove(good);
+    QVERIFY(Importer::copyLayoutFile(src, good));
+    QVERIFY(QFile::exists(good));
+    QVERIFY(QFileInfo(good).isWritable());
+    QVERIFY(QFile::remove(good));
+}
+
+void ImporterLogicTest::importLayoutHelperReturnsNothingWhenTheLayoutsDirCannotBeCreated()
+{
+    const QString aside = configPath() + QStringLiteral("/latte-aside");
+    QVERIFY(QDir().rename(latteDir(), aside));
+
+    const auto restore = qScopeGuard([&]() {
+        QFile::remove(latteDir());
+        QDir().rename(aside, latteDir());
+    });
+
+    // a regular file named latte makes the mkdir fail
+    QFile blocker(latteDir());
+    QVERIFY(blocker.open(QIODevice::WriteOnly));
+    blocker.write("x");
+    blocker.close();
+
+    const QString validV2 = writeLayoutFile(configPath() + QStringLiteral("/blocked.layout.latte"), 2);
+    QVERIFY(Importer::importLayoutHelper(validV2, QStringLiteral("Blocked")).isEmpty());
+
+    Importer imp(nullptr);
+    QSignalSpy added(&imp, &Importer::newLayoutAdded);
+    QVERIFY(imp.importLayout(validV2, QStringLiteral("Blocked")).isEmpty());
+    QCOMPARE(added.count(), 0);
+
+    QFile::remove(validV2);
+}
+
+void ImporterLogicTest::importLayoutHelperReturnsNothingWhenTheCopyFails()
+{
+    // a dangling link where the layout would land: nothing is there as far as the name
+    // lookup can tell, but writing through the link has no directory to write into
+    const QString link = latteDir() + QStringLiteral("/Dangling.layout.latte");
+    QVERIFY(QFile::link(configPath() + QStringLiteral("/no/such/dir/target"), link));
+    const auto restore = qScopeGuard([&]() {
+        QFile::remove(link);
+    });
+    QVERIFY(!Importer::layoutExists(QStringLiteral("Dangling")));
+
+    const QString validV2 = writeLayoutFile(configPath() + QStringLiteral("/dangling.layout.latte"), 2);
+    QVERIFY(Importer::importLayoutHelper(validV2, QStringLiteral("Dangling")).isEmpty());
+
+    QFile::remove(validV2);
+}
+
 void ImporterLogicTest::importLayoutInstanceRejectsUnusableName()
 {
     Importer imp(nullptr);
@@ -549,12 +623,12 @@ void ImporterLogicTest::autostartEnableDisableRoundTrip()
     old.close();
 
     QVERIFY(!Importer::isAutostartEnabled());
-    Importer::enableAutostart();
+    QVERIFY(Importer::enableAutostart());
     QVERIFY(Importer::isAutostartEnabled());
     QVERIFY(!QFile::exists(configPath() + QStringLiteral("/autostart/latte-dock.desktop")));
 
     // A second enable with the file already present is a no-op.
-    Importer::enableAutostart();
+    QVERIFY(Importer::enableAutostart());
     QVERIFY(Importer::isAutostartEnabled());
 
     Importer::disableAutostart();
@@ -580,7 +654,7 @@ void ImporterLogicTest::enableAutostartCopiesTheSystemDesktopFileOverTheUsers()
     user.close();
 
     QVERIFY(!Importer::isAutostartEnabled());
-    Importer::enableAutostart();
+    QVERIFY(Importer::enableAutostart());
     QVERIFY(Importer::isAutostartEnabled());
 
     QFile copied(configPath() + QStringLiteral("/autostart/org.kde.latte-dock.desktop"));
@@ -593,6 +667,62 @@ void ImporterLogicTest::enableAutostartCopiesTheSystemDesktopFileOverTheUsers()
     Importer::disableAutostart();
     QVERIFY(!Importer::isAutostartEnabled());
     QVERIFY(QFile::remove(m_sandbox.dataHome() + name));
+}
+
+void ImporterLogicTest::enableAutostartReportsFailure()
+{
+    const QString desktopName = QStringLiteral("/applications/org.kde.latte-dock.desktop");
+    const QString systemDesktop = m_dataDir.path() + desktopName;
+    const QString userDesktop = m_sandbox.dataHome() + desktopName;
+    const QString autostartPath = configPath() + QStringLiteral("/autostart");
+
+    const auto restore = qScopeGuard([&]() {
+        if (QFileInfo(systemDesktop).isDir()) {
+            QDir(systemDesktop).removeRecursively();
+        }
+        QFile::remove(systemDesktop);
+        QFile::remove(userDesktop);
+        if (QFileInfo(autostartPath).isDir()) {
+            QDir(autostartPath).removeRecursively();
+        } else {
+            QFile::remove(autostartPath);
+        }
+    });
+
+    QFile::remove(systemDesktop);
+    QFile::remove(userDesktop);
+    if (QFileInfo(autostartPath).isDir()) {
+        QVERIFY(QDir(autostartPath).removeRecursively());
+    }
+
+    // no packaged launcher anywhere on the data path: nothing to enable
+    QVERIFY(!Importer::enableAutostart());
+    QVERIFY(!Importer::isAutostartEnabled());
+    QVERIFY(!QFileInfo::exists(autostartPath));
+
+    // a launcher is there but the autostart directory cannot be created
+    QVERIFY(QDir().mkpath(m_dataDir.path() + QStringLiteral("/applications")));
+    QFile meta(systemDesktop);
+    QVERIFY(meta.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate));
+    meta.write("[Desktop Entry]\nType=Application\nName=Latte\n");
+    meta.close();
+
+    QFile blocker(autostartPath);
+    QVERIFY(blocker.open(QIODevice::WriteOnly));
+    blocker.write("x");
+    blocker.close();
+
+    QVERIFY(!Importer::enableAutostart());
+    QVERIFY(!Importer::isAutostartEnabled());
+    QVERIFY(QFile::remove(autostartPath));
+
+    // the autostart directory is fine but the launcher cannot be copied: a directory
+    // where the file should be passes the existence check and then refuses to copy
+    QVERIFY(QDir().mkpath(autostartPath));
+    QVERIFY(QFile::remove(systemDesktop));
+    QVERIFY(QDir().mkpath(systemDesktop));
+    QVERIFY(!Importer::enableAutostart());
+    QVERIFY(!Importer::isAutostartEnabled());
 }
 
 void ImporterLogicTest::checkRepairMovesLinkedContainments()
@@ -821,10 +951,72 @@ void ImporterLogicTest::importOldConfigurationDerivesNameFromArchive()
     QVERIFY(QFile::exists(latteDir() + QStringLiteral("/DerivedName.layout.latte")));
 }
 
+static QStringList stagingLeftovers(const QString &configDir)
+{
+    return QDir(configDir).entryList({QStringLiteral("latte-import-*")}, QDir::AllEntries | QDir::NoDotAndDotDot);
+}
+
+void ImporterLogicTest::importHelperKeepsTheOldConfigurationWhenTheInstallFails()
+{
+    // a directory where the archive wants to put the lattedockrc file cannot be replaced
+    // by it, so the whole install has to be refused with the old layouts still in place
+    const QString marker = latteDir() + QStringLiteral("/marker.layout.latte");
+    writeLayoutFile(marker, 2);
+
+    const QString rcDir = configPath() + QStringLiteral("/lattedockrc");
+    QFile::remove(rcDir);
+    QVERIFY(QDir().mkpath(rcDir));
+    const QString rcDirFile = rcDir + QStringLiteral("/keep");
+    QFile keep(rcDirFile);
+    QVERIFY(keep.open(QIODevice::WriteOnly));
+    keep.write("kept");
+    keep.close();
+
+    const auto restore = qScopeGuard([&]() {
+        QFile::remove(rcDirFile);
+        QDir().rmdir(rcDir);
+    });
+
+    const QString arc = writeArchive(configPath() + QStringLiteral("/blocked.latterc"),
+                                     /*rc*/ 2, /*applets*/ -1, /*latteDir*/ true);
+    QVERIFY(!arc.isEmpty());
+    QCOMPARE(Importer::fileVersion(arc), Importer::ConfigVersion2);
+
+    QVERIFY(!Importer::importHelper(arc));
+
+    QVERIFY(QFile::exists(marker));
+    KConfig markerConfig(marker);
+    QCOMPARE(markerConfig.group(QStringLiteral("LayoutSettings")).readEntry("version", 0), 2);
+    QVERIFY(!QFile::exists(latteDir() + QStringLiteral("/dummy")));
+    QVERIFY(QFileInfo(rcDir).isDir());
+    QVERIFY(QFile::exists(rcDirFile));
+    QVERIFY(stagingLeftovers(configPath()).isEmpty());
+}
+
+void ImporterLogicTest::importHelperInstallsVersionOneConfiguration()
+{
+    // a version 1 archive carries no latte/ directory: the old layouts are cleared and the
+    // applets file is left for the old-configuration update to rebuild from
+    QVERIFY(QFile::remove(latteDir() + QStringLiteral("/marker.layout.latte")));
+    writeLayoutFile(latteDir() + QStringLiteral("/old.layout.latte"), 2);
+
+    const QString arc = writeArchive(configPath() + QStringLiteral("/v1config.latterc"),
+                                     /*rc*/ 1, /*applets*/ 1, /*latteDir*/ false);
+    QVERIFY(!arc.isEmpty());
+    QCOMPARE(Importer::fileVersion(arc), Importer::ConfigVersion1);
+
+    QVERIFY(Importer::importHelper(arc));
+
+    QVERIFY(QFile::exists(configPath() + QStringLiteral("/lattedock-appletsrc")));
+    QVERIFY(!QFile::exists(latteDir() + QStringLiteral("/old.layout.latte")));
+    QVERIFY(!QDir(latteDir()).exists());
+    QVERIFY(stagingLeftovers(configPath()).isEmpty());
+}
+
 void ImporterLogicTest::importHelperExtractsConfigArchive()
 {
-    // A ConfigVersion2 .latterc archive is unpacked into the config dir; this wipes
-    // and recreates the latte/ dir, so it runs last.
+    // A ConfigVersion2 .latterc archive replaces the latte/ dir and the rc files, so it
+    // runs last.
     const QString arc = writeArchive(configPath() + QStringLiteral("/toimport.latterc"),
                                      /*rc*/ 2, /*applets*/ -1, /*latteDir*/ true);
     QVERIFY(!arc.isEmpty());
@@ -833,8 +1025,16 @@ void ImporterLogicTest::importHelperExtractsConfigArchive()
     const QString layout = writeLayoutFile(configPath() + QStringLiteral("/plain.layout.latte"), 2);
     QVERIFY(!Importer::importHelper(layout));
 
+    const QString marker = writeLayoutFile(latteDir() + QStringLiteral("/marker.layout.latte"), 2);
+    QVERIFY(QFile::exists(marker));
+
     QVERIFY(Importer::importHelper(arc));
     QVERIFY(QFile::exists(latteDir() + QStringLiteral("/dummy")));
+    QVERIFY(!QFile::exists(marker));
+
+    KConfig rc(configPath() + QStringLiteral("/lattedockrc"));
+    QCOMPARE(rc.group(QStringLiteral("UniversalSettings")).readEntry("version", 0), 2);
+    QVERIFY(stagingLeftovers(configPath()).isEmpty());
 }
 
 QTEST_GUILESS_MAIN(ImporterLogicTest)

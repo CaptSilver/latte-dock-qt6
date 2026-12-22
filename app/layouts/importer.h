@@ -66,7 +66,8 @@ public:
     //! if the function didn't succeed returns an empty string
     QString importLayout(const QString &fileName, const QString &suggestedName = QString());
 
-    static void enableAutostart();
+    //! returns true when the autostart file is in place afterwards
+    static bool enableAutostart();
     static void disableAutostart();
     static bool isAutostartEnabled();
 
@@ -86,6 +87,9 @@ public:
     //! A name with a path separator never names a layout: it would resolve outside
     //! the layouts directory.
     static QString existingLayoutFilePath(const QString &layoutName);
+    //! copies a layout file and makes the copy writable; false when nothing usable was written
+    static bool copyLayoutFile(const QString &from, const QString &to);
+
     //! imports the specific layout and return the new layout name.
     //! if the function didn't succeed returns an empty string
     static QString importLayoutHelper(const QString &fileName, const QString &suggestedName = QString());
