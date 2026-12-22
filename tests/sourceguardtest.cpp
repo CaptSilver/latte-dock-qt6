@@ -383,6 +383,7 @@ private Q_SLOTS:
     void alignmentStateSelfReadsResolve();
     void commonTools_standardPath_dropsTheDeadReverseSearch();
     void main_clearCacheUsesTheQmlDiskCacheHelpers();
+    void main_registersOptionsThroughTheSharedTable();
     void orphanHeaderDeclarationsAreGone();
     void mouseSensitivityChainIsGone();
     void containmentMain_loadTimeBindingsGuardLatteView();
@@ -2392,6 +2393,22 @@ void SourceGuardTest::main_clearCacheUsesTheQmlDiskCacheHelpers()
              "main.cpp must not hard-code the cache directory");
     QVERIFY2(!src.contains(QStringLiteral("removeRecursively")),
              "main.cpp must not delete a cache directory recursively");
+}
+
+void SourceGuardTest::main_registersOptionsThroughTheSharedTable()
+{
+    // The option table lives in commandline.cpp, where debugoutputtest and commandlinetest parse
+    // against it. A switch registered in main() again would be invisible to both.
+    const QString raw = readRepoFile(QStringLiteral("app/main.cpp"));
+    QVERIFY2(!raw.isEmpty(), "main.cpp is unreadable");
+    const QString src = stripped(withoutComments(raw));
+
+    QVERIFY2(src.contains(QStringLiteral("Latte::CommandLine::addOptions(parser)")),
+             "main() must register its switches through Latte::CommandLine::addOptions");
+    QVERIFY2(!src.contains(QStringLiteral("QCommandLineOption::HiddenFromHelp")),
+             "hidden switches belong in commandline.cpp, not main()");
+    QVERIFY2(!src.contains(QStringLiteral("parser.addOption")),
+             "main() must not register switches beside the shared table");
 }
 
 void SourceGuardTest::alignmentStateSelfReadsResolve()

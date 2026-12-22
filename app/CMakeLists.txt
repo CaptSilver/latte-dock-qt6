@@ -11,6 +11,7 @@ set(lattedock-app_SRCS
     startuplayoutplanner.cpp
     screenpool.cpp
     primaryoutputwatcher.cpp
+    commandline.cpp
     debugoutput.cpp
     coretypes.h
 )

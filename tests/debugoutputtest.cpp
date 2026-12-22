@@ -11,9 +11,11 @@
 // rules (*.debug=false in qtlogging.ini) drop before any handler runs -- so
 // --debug printed nothing at all on Fedora.
 
+#include "commandline.h"
 #include "debugoutput.h"
 
-#include <QCommandLineOption>
+#include <KLocalizedString>
+
 #include <QCommandLineParser>
 #include <QFile>
 #include <QLoggingCategory>
@@ -30,9 +32,6 @@ class DebugOutputTest : public QObject
     Q_OBJECT
 
 private:
-    //! Mirrors the options main() registers, so the wiring is tested against the
-    //! same names the user types.
-    void addOptions(QCommandLineParser &parser);
     QString captureStderr(const std::function<void()> &emitMessages);
     QStringList editModeLogLines() const;
 
@@ -53,18 +52,6 @@ private Q_SLOTS:
     void editModeLogReachesStderrWhenGated();
     void editModeLogAppendsThroughOneSink();
 };
-
-void DebugOutputTest::addOptions(QCommandLineParser &parser)
-{
-    parser.addOptions({{{QStringLiteral("d"), QStringLiteral("debug")}, QStringLiteral("debug")},
-                       {QStringLiteral("mask"), QStringLiteral("mask")}});
-    QCommandLineOption debugText(QStringList() << QStringLiteral("debug-text"));
-    debugText.setValueName(QStringLiteral("t"));
-    parser.addOption(debugText);
-    QCommandLineOption logFile(QStringList() << QStringLiteral("log-file"));
-    logFile.setValueName(QStringLiteral("f"));
-    parser.addOption(logFile);
-}
 
 QString DebugOutputTest::captureStderr(const std::function<void()> &emitMessages)
 {
@@ -92,6 +79,8 @@ QString DebugOutputTest::captureStderr(const std::function<void()> &emitMessages
 
 void DebugOutputTest::initTestCase()
 {
+    KLocalizedString::setApplicationDomain("latte-dock");
+
     // Assert independence from whatever the host's qtlogging.ini says: this is the
     // rule Fedora ships, and it is what made --debug silent.
     QLoggingCategory::setFilterRules(QStringLiteral("default.debug=false"));
@@ -116,7 +105,7 @@ QStringList DebugOutputTest::editModeLogLines() const
 void DebugOutputTest::logFileAloneSelectsTheRealHandler()
 {
     QCommandLineParser parser;
-    addOptions(parser);
+    Latte::CommandLine::addOptions(parser);
     QVERIFY(parser.parse({QStringLiteral("latte-dock"), QStringLiteral("--log-file"), QStringLiteral("/tmp/x.log")}));
 
     QVERIFY2(Latte::DebugOutput::outputRequested(parser),
@@ -127,7 +116,7 @@ void DebugOutputTest::debugAndMaskSelectTheRealHandler()
 {
     for (const QString &opt : {QStringLiteral("--debug"), QStringLiteral("--mask")}) {
         QCommandLineParser parser;
-        addOptions(parser);
+        Latte::CommandLine::addOptions(parser);
         QVERIFY(parser.parse({QStringLiteral("latte-dock"), opt}));
         QVERIFY2(Latte::DebugOutput::outputRequested(parser), qPrintable(opt));
     }
@@ -136,7 +125,7 @@ void DebugOutputTest::debugAndMaskSelectTheRealHandler()
 void DebugOutputTest::bareCommandLineAsksForNoOutput()
 {
     QCommandLineParser parser;
-    addOptions(parser);
+    Latte::CommandLine::addOptions(parser);
     QVERIFY(parser.parse({QStringLiteral("latte-dock")}));
 
     QVERIFY(!Latte::DebugOutput::outputRequested(parser));

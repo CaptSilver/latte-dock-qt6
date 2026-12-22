@@ -8,6 +8,7 @@
 // local
 #include "config-latte.h"
 #include "apptypes.h"
+#include "commandline.h"
 #include "debugoutput.h"
 #include "lattecorona.h"
 #include "layouts/importer.h"
@@ -39,7 +40,6 @@
 #include <KAboutData>
 #include <KDBusService>
 // KQuickAddons/QtQuickSettings removed: gone in KF6 (render backend now auto-configured)
-
 
 inline void configureAboutData();
 inline void detectPlatform(int argc, char **argv);
@@ -76,95 +76,7 @@ int main(int argc, char **argv)
     configureAboutData();
 
     QCommandLineParser parser;
-    parser.addHelpOption();
-    parser.addVersionOption();
-    parser.addOptions({
-                          {{QStringLiteral("r"), QStringLiteral("replace")}, i18nc("command line", "Replace the current Latte instance.")}
-                          , {{QStringLiteral("d"), QStringLiteral("debug")}, i18nc("command line", "Show the debugging messages on stdout.")}
-                          , {{QStringLiteral("cc"), QStringLiteral("clear-cache")}, i18nc("command line", "Clear qml cache. It can be useful after system upgrades.")}
-                          , {QStringLiteral("enable-autostart"), i18nc("command line", "Enable autostart for this application")}
-                          , {QStringLiteral("disable-autostart"), i18nc("command line", "Disable autostart for this application")}
-                          , {QStringLiteral("default-layout"), i18nc("command line", "Import and load default layout on startup.")}
-                          , {QStringLiteral("available-layouts"), i18nc("command line", "Print available layouts")}
-                          , {QStringLiteral("available-dock-templates"), i18nc("command line", "Print available dock templates")}
-                          , {QStringLiteral("available-layout-templates"), i18nc("command line", "Print available layout templates")}
-                          , {QStringLiteral("layout"), i18nc("command line", "Load specific layout on startup."), i18nc("command line: load", "layout_name")}
-                          , {QStringLiteral("import-layout"), i18nc("command line", "Import and load a layout."), i18nc("command line: import", "absolute_filepath")}
-                          , {QStringLiteral("suggested-layout-name"), i18nc("command line", "Suggested layout name when importing a layout file"), i18nc("command line: import", "suggested_name")}
-                          , {QStringLiteral("import-full"), i18nc("command line", "Import full configuration."), i18nc("command line: import", "file_name")}
-                          , {QStringLiteral("add-dock"), i18nc("command line", "Add Dock/Panel"), i18nc("command line: add", "template_name")}
-                          , {QStringLiteral("single"), i18nc("command line", "Single layout memory mode. Only one layout is active at any case.")}
-                          , {QStringLiteral("multiple"), i18nc("command line", "Multiple layouts memory mode. Multiple layouts can be active at any time based on Activities running.")}
-                      });
-
-    //! START: Hidden options for Developer and Debugging usage
-    QCommandLineOption graphicsOption(QStringList() << QStringLiteral("graphics"));
-    graphicsOption.setDescription(QStringLiteral("Draw boxes around of the applets."));
-    graphicsOption.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(graphicsOption);
-
-    QCommandLineOption withWindowOption(QStringList() << QStringLiteral("with-window"));
-    withWindowOption.setDescription(QStringLiteral("Open a window with much debug information"));
-    withWindowOption.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(withWindowOption);
-
-    QCommandLineOption maskOption(QStringList() << QStringLiteral("mask"));
-    maskOption.setDescription(QStringLiteral("Show messages of debugging for the mask (Only useful to devs)."));
-    maskOption.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(maskOption);
-
-    QCommandLineOption timersOption(QStringList() << QStringLiteral("timers"));
-    timersOption.setDescription(QStringLiteral("Show messages for debugging the timers (Only useful to devs)."));
-    timersOption.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(timersOption);
-
-    QCommandLineOption spacersOption(QStringList() << QStringLiteral("spacers"));
-    spacersOption.setDescription(QStringLiteral("Show visual indicators for debugging spacers (Only useful to devs)."));
-    spacersOption.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(spacersOption);
-
-    QCommandLineOption overloadedIconsOption(QStringList() << QStringLiteral("overloaded-icons"));
-    overloadedIconsOption.setDescription(QStringLiteral("Show visual indicators for debugging overloaded applets icons (Only useful to devs)."));
-    overloadedIconsOption.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(overloadedIconsOption);
-
-    QCommandLineOption edgesOption(QStringList() << QStringLiteral("kwinedges"));
-    edgesOption.setDescription(QStringLiteral("Show visual window indicators for hidden screen edge windows."));
-    edgesOption.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(edgesOption);
-
-    QCommandLineOption localGeometryOption(QStringList() << QStringLiteral("localgeometry"));
-    localGeometryOption.setDescription(QStringLiteral("Show visual window indicators for calculated local geometry."));
-    localGeometryOption.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(localGeometryOption);
-
-    QCommandLineOption layouterOption(QStringList() << QStringLiteral("layouter"));
-    layouterOption.setDescription(QStringLiteral("Show visual debug tags for items sizes."));
-    layouterOption.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(layouterOption);
-
-    QCommandLineOption filterDebugTextOption(QStringList() << QStringLiteral("debug-text"));
-    filterDebugTextOption.setDescription(QStringLiteral("Show only debug messages that contain specific text."));
-    filterDebugTextOption.setFlags(QCommandLineOption::HiddenFromHelp);
-    filterDebugTextOption.setValueName(i18nc("command line: debug-text", "filter_debug_text"));
-    parser.addOption(filterDebugTextOption);
-
-    QCommandLineOption filterDebugInputMask(QStringList() << QStringLiteral("input"));
-    filterDebugInputMask.setDescription(QStringLiteral("Show visual window indicators for calculated input mask."));
-    filterDebugInputMask.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(filterDebugInputMask);
-
-    QCommandLineOption filterDebugEventSinkMask(QStringList() << QStringLiteral("events-sink"));
-    filterDebugEventSinkMask.setDescription(QStringLiteral("Show visual indicators for areas of EventsSink."));
-    filterDebugEventSinkMask.setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOption(filterDebugEventSinkMask);
-
-    QCommandLineOption filterDebugLogCmd(QStringList() << QStringLiteral("log-file"));
-    filterDebugLogCmd.setDescription(QStringLiteral("Forward debug output in a log text file."));
-    filterDebugLogCmd.setFlags(QCommandLineOption::HiddenFromHelp);
-    filterDebugLogCmd.setValueName(i18nc("command line: log-filepath", "filter_log_filepath"));
-    parser.addOption(filterDebugLogCmd);
-    //! END: Hidden options
+    Latte::CommandLine::addOptions(parser);
 
     parser.process(app);
 
@@ -180,54 +92,27 @@ int main(int argc, char **argv)
 
     //! print available-layouts
     if (parser.isSet(QStringLiteral("available-layouts"))) {
-        QStringList layouts = Latte::Layouts::Importer::availableLayouts();
-
-        if (layouts.count() > 0) {
-            qInfo() << i18n("Available layouts that can be used to start Latte:");
-
-            for (const auto &layout : layouts) {
-                qInfo() << "     " << layout;
-            }
-        } else {
-            qInfo() << i18n("There are no available layouts, during startup Default will be used.");
-        }
-
+        Latte::CommandLine::printAvailable(Latte::Layouts::Importer::availableLayouts(),
+                                           i18n("Available layouts that can be used to start Latte:"),
+                                           i18n("There are no available layouts, during startup Default will be used."));
         qGuiApp->exit();
         return 0;
     }
 
     //! print available-layout-templates
     if (parser.isSet(QStringLiteral("available-layout-templates"))) {
-        QStringList templates = Latte::Layouts::Importer::availableLayoutTemplates();
-
-        if (templates.count() > 0) {
-            qInfo() << i18n("Available layout templates found in your system:");
-
-            for (const auto &templatename : templates) {
-                qInfo() << "     " << templatename;
-            }
-        } else {
-            qInfo() << i18n("There are no available layout templates in your system.");
-        }
-
+        Latte::CommandLine::printAvailable(Latte::Layouts::Importer::availableLayoutTemplates(),
+                                           i18n("Available layout templates found in your system:"),
+                                           i18n("There are no available layout templates in your system."));
         qGuiApp->exit();
         return 0;
     }
 
     //! print available-dock-templates
     if (parser.isSet(QStringLiteral("available-dock-templates"))) {
-        QStringList templates = Latte::Layouts::Importer::availableViewTemplates();
-
-        if (templates.count() > 0) {
-            qInfo() << i18n("Available dock templates found in your system:");
-
-            for (const auto &templatename : templates) {
-                qInfo() << "     " << templatename;
-            }
-        } else {
-            qInfo() << i18n("There are no available dock templates in your system.");
-        }
-
+        Latte::CommandLine::printAvailable(Latte::Layouts::Importer::availableViewTemplates(),
+                                           i18n("Available dock templates found in your system:"),
+                                           i18n("There are no available dock templates in your system."));
         qGuiApp->exit();
         return 0;
     }
@@ -237,22 +122,17 @@ int main(int argc, char **argv)
     //! session management handled differently (Wayland-only port).
 
     //! choose layout for startup
-    bool defaultLayoutOnStartup = false;
-    int memoryUsage = -1;
-    QString layoutNameOnStartup;
-    QString addViewTemplateNameOnStartup;
+    Latte::CommandLine::StartupChoice startup;
+    Latte::CommandLine::LayoutStore layoutStore;
+    layoutStore.layoutExists = [](const QString &name) { return Latte::Layouts::Importer::layoutExists(name); };
+    layoutStore.importLayout = [](const QString &file, const QString &suggestedName) { return Latte::Layouts::Importer::importLayoutHelper(file, suggestedName); };
+    layoutStore.viewTemplates = []() { return Latte::Layouts::Importer::availableViewTemplates(); };
+    layoutStore.emptyLayoutTemplatePath = []() { return Latte::Layouts::Importer::layoutTemplateSystemFilePath(QLatin1String(Latte::Templates::EMPTYLAYOUTTEMPLATENAME)); };
 
-    //! --default-layout option
-    if (parser.isSet(QStringLiteral("default-layout"))) {
-        defaultLayoutOnStartup = true;
-    } else if (parser.isSet(QStringLiteral("layout"))) {
-        layoutNameOnStartup = parser.value(QStringLiteral("layout"));
-
-        if (!Latte::Layouts::Importer::layoutExists(layoutNameOnStartup)) {
-            qInfo() << i18nc("layout missing", "This layout doesn't exist in the system.");
-            qGuiApp->exit();
-            return 0;
-        }
+    if (Latte::CommandLine::chooseLayout(parser, layoutStore, startup) == Latte::CommandLine::StartupFailure::LayoutMissing) {
+        qInfo() << i18nc("layout missing", "This layout doesn't exist in the system.");
+        qGuiApp->exit();
+        return 0;
     }
 
     //! --replace option
@@ -333,50 +213,11 @@ int main(int argc, char **argv)
         }
     }
 
-    //! import-layout option
-    if (parser.isSet(QStringLiteral("import-layout"))) {
-        QString suggestedname = parser.isSet(QStringLiteral("suggested-layout-name")) ? parser.value(QStringLiteral("suggested-layout-name")) : QString();
-        QString importedLayout = Latte::Layouts::Importer::importLayoutHelper(parser.value(QStringLiteral("import-layout")), suggestedname);
-
-        if (importedLayout.isEmpty()) {
-            qInfo() << i18n("The layout cannot be imported");
-            qGuiApp->exit();
-            return 0;
-        } else {
-            layoutNameOnStartup = importedLayout;
-        }
-    }
-
-    //! memory usage option
-    if (parser.isSet(QStringLiteral("multiple"))) {
-        memoryUsage = (int)(Latte::MemoryUsage::MultipleLayouts);
-    } else if (parser.isSet(QStringLiteral("single"))) {
-        memoryUsage = (int)(Latte::MemoryUsage::SingleLayout);
-    }
-
-    //! add-dock usage option
-    if (parser.isSet(QStringLiteral("add-dock"))) {
-        QString viewTemplateName = parser.value(QStringLiteral("add-dock"));
-        QStringList viewTemplates = Latte::Layouts::Importer::availableViewTemplates();
-
-        if (viewTemplates.contains(viewTemplateName)) {
-            if (layoutNameOnStartup.isEmpty()) {
-                //! Clean layout template is applied and proper name is used
-                QString emptytemplatepath = Latte::Layouts::Importer::layoutTemplateSystemFilePath(QLatin1String(Latte::Templates::EMPTYLAYOUTTEMPLATENAME));
-                QString suggestedname = parser.isSet(QStringLiteral("suggested-layout-name")) ? parser.value(QStringLiteral("suggested-layout-name")) : viewTemplateName;
-                QString importedLayout = Latte::Layouts::Importer::importLayoutHelper(emptytemplatepath, suggestedname);
-
-                if (importedLayout.isEmpty()) {
-                    qInfo() << i18n("The layout cannot be imported");
-                    qGuiApp->exit();
-                    return 0;
-                } else {
-                    layoutNameOnStartup = importedLayout;
-                }
-            }
-
-            addViewTemplateNameOnStartup = viewTemplateName;
-        }
+    //! import-layout, memory usage and add-dock options
+    if (Latte::CommandLine::resolveImports(parser, layoutStore, startup) == Latte::CommandLine::StartupFailure::ImportFailed) {
+        qInfo() << i18n("The layout cannot be imported");
+        qGuiApp->exit();
+        return 0;
     }
 
     //! text filter for debug messages
@@ -402,7 +243,7 @@ int main(int argc, char **argv)
     KCrash::setDrKonqiEnabled(true);
     KCrash::setFlags(KCrash::AutoRestart | KCrash::AlwaysDirectly);
 
-    Latte::Corona corona(defaultLayoutOnStartup, layoutNameOnStartup, addViewTemplateNameOnStartup, memoryUsage);
+    Latte::Corona corona(startup.defaultLayout, startup.layoutName, startup.addViewTemplateName, startup.memoryUsage);
     KDBusService service(KDBusService::Unique);
 
     return app.exec();
