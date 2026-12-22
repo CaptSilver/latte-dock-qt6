@@ -11,6 +11,7 @@
 #include "schemes.h"
 #include "trackedlayoutinfo.h"
 #include "trackedviewinfo.h"
+#include "viewwindowscan.h"
 #include "../abstractwindowinterface.h"
 #include "../windowgeometrypredicates.h"
 #include "../windowtrackingpredicates.h"
@@ -883,28 +884,12 @@ void Windows::updateHints(Latte::View *view)
         return;
     }
 
-    bool foundActive{false};
-    bool foundActiveInCurScreen{false};
-    bool foundActiveTouchInCurScreen{false};
-    bool foundActiveEdgeTouchInCurScreen{false};
-    bool foundTouchInCurScreen{false};
-    bool foundTouchEdgeInCurScreen{false};
-    bool foundMaximizedInCurScreen{false};
-
-    bool foundActiveGroupTouchInCurScreen{false};
-
     //! the notification window is not sending a remove signal and creates windows of geometry (0x0 0,0),
     //! maybe a garbage collector here is a good idea!!!
     bool existsFaultyWindow{false};
 
-    WindowId maxWinId;
-    WindowId activeWinId;
-    WindowId touchWinId;
-    WindowId touchEdgeWinId;
-    WindowId activeTouchWinId;
-    WindowId activeTouchEdgeWinId;
-
-    //qDebug() << " -- TRACKING REPORT (SCREEN)--";
+    QList<ViewWindowFacts> tracked;
+    tracked.reserve(m_windows.size());
 
     //! First Pass
     for (const auto &winfo : m_windows) {
@@ -922,70 +907,29 @@ void Windows::updateHints(Latte::View *view)
             continue;
         }
 
-        //qDebug() << " _ _ _ ";
-        //qDebug() << "TRACKING | WINDOW INFO :: " << winfo.wid() << " _ " << winfo.appName() << " _ " << winfo.geometry() << " _ " << winfo.display();
-
-        if (isActive(winfo)) {
-            foundActive = true;
-        }
-
-        if (isActiveInViewScreen(view, winfo)) {
-            foundActiveInCurScreen = true;
-            activeWinId = winfo.wid();
-        }
-
-        //! Maximized windows flags
-        if ((winfo.isActive() && isMaximizedInViewScreen(view, winfo)) //! active maximized windows have higher priority than the rest maximized windows
-                || (!foundMaximizedInCurScreen && isMaximizedInViewScreen(view, winfo))) {
-            foundMaximizedInCurScreen = true;
-            maxWinId = winfo.wid();
-        }
-
-        //! Touching windows flags
-
-        bool touchingViewEdge = isTouchingViewEdge(view, winfo);
-        bool touchingView =  isTouchingView(view, winfo);
-
-        if (touchingView) {
-            if (winfo.isActive()) {
-                foundActiveTouchInCurScreen = true;
-                activeTouchWinId = winfo.wid();
-            } else {
-                foundTouchInCurScreen = true;
-                touchWinId = winfo.wid();
-            }
-        }
-
-        if (touchingViewEdge) {
-            if (winfo.isActive()) {
-                foundActiveEdgeTouchInCurScreen = true;
-                activeTouchEdgeWinId = winfo.wid();
-            } else {
-                foundTouchEdgeInCurScreen = true;
-                touchEdgeWinId = winfo.wid();
-            }
-        }
-
-        //qDebug() << "TRACKING |       ACTIVE:"<< foundActive <<  " ACT_TOUCH_CUR_SCR:" << foundActiveTouchInCurScreen << " MAXIM:"<<foundMaximizedInCurScreen;
-        //qDebug() << "TRACKING |       TOUCHING VIEW EDGE:"<< touchingViewEdge << " TOUCHING VIEW:" << foundTouchInCurScreen;
+        ViewWindowFacts facts;
+        facts.wid = winfo.wid();
+        facts.active = winfo.isActive();
+        facts.activeInViewScreen = isActiveInViewScreen(view, winfo);
+        facts.maximizedInViewScreen = isMaximizedInViewScreen(view, winfo);
+        facts.touchingView = isTouchingView(view, winfo);
+        facts.touchingViewEdge = isTouchingViewEdge(view, winfo);
+        tracked.append(facts);
     }
+
+    const ViewWindowScan scan = scanWindowsForView(tracked);
 
     if (existsFaultyWindow) {
         cleanupFaultyWindows();
     }
 
     //! PASS 2
-    if (!m_wm->isShowingDesktop() && foundActiveInCurScreen && !foundActiveTouchInCurScreen) {
+    bool activeGroupTouching{false};
+
+    if (!m_wm->isShowingDesktop() && scan.activeInScreen && !scan.activeTouch) {
         //! Second Pass to track also Child windows if needed
-
-        //qDebug() << "Windows Array...";
-        //for (const auto &winfo : m_windows) {
-        //    qDebug() << " - " << winfo.wid() << " - " << winfo.isValid() << " - " << winfo.display() << " - " << winfo.geometry() << " parent : " << winfo.parentId();
-        //}
-        //qDebug() << " - - - - - ";
-
-        WindowInfoWrap activeInfo = m_windows[activeWinId];
-        WindowId mainWindowId = activeInfo.isChildWindow() ? activeInfo.parentId() : activeWinId;
+        WindowInfoWrap activeInfo = m_windows[scan.activeWinId];
+        WindowId mainWindowId = activeInfo.isChildWindow() ? activeInfo.parentId() : scan.activeWinId;
 
         for (const auto &winfo : m_windows) {
             if (!m_wm->inCurrentDesktopActivity(winfo)
@@ -1003,62 +947,32 @@ void Windows::updateHints(Latte::View *view)
             }
 
             if (isTouchingView(view, winfo)) {
-                foundActiveGroupTouchInCurScreen = true;
+                activeGroupTouching = true;
                 break;
             }
         }
     }
 
-
-    //! HACK: KWin Effects such as ShowDesktop have no way to be identified and as such
-    //! create issues with identifying properly touching and maximized windows. BUT when
-    //! they are enabled then NO ACTIVE window is found. This is a way to identify these
-    //! effects triggering and disable the touch flags.
-    //! BUG: 404483
-    //! Disabled because it has fault identifications, e.g. when a window is maximized and
-    //! Latte or Plasma are showing their View settings
-    //foundMaximizedInCurScreen = foundMaximizedInCurScreen && foundActive;
-    //foundTouchInCurScreen = foundTouchInCurScreen && foundActive;
-
     //! assign flags
-    setExistsWindowActive(view, foundActiveInCurScreen);
-    setActiveWindowTouching(view, foundActiveTouchInCurScreen || foundActiveGroupTouchInCurScreen);
-    setActiveWindowTouchingEdge(view, foundActiveEdgeTouchInCurScreen);
-    setActiveWindowMaximized(view, (!maxWinId.toString().isEmpty() && (maxWinId == activeTouchWinId || maxWinId == activeTouchEdgeWinId)));
-    setExistsWindowMaximized(view, foundMaximizedInCurScreen);
-    setExistsWindowTouching(view, (foundTouchInCurScreen || foundActiveTouchInCurScreen || foundActiveGroupTouchInCurScreen));
-    setExistsWindowTouchingEdge(view, (foundActiveEdgeTouchInCurScreen || foundTouchEdgeInCurScreen));
+    const ViewWindowHints hints = hintsFor(scan, activeGroupTouching);
+    setExistsWindowActive(view, hints.existsWindowActive);
+    setActiveWindowTouching(view, hints.activeWindowTouching);
+    setActiveWindowTouchingEdge(view, hints.activeWindowTouchingEdge);
+    setActiveWindowMaximized(view, hints.activeWindowMaximized);
+    setExistsWindowMaximized(view, hints.existsWindowMaximized);
+    setExistsWindowTouching(view, hints.existsWindowTouching);
+    setExistsWindowTouchingEdge(view, hints.existsWindowTouchingEdge);
 
     //! update color schemes for active and touching windows
-    setActiveWindowScheme(view, (foundActiveInCurScreen ? m_wm->schemesTracker()->schemeForWindow(activeWinId) : nullptr));
+    setActiveWindowScheme(view, (scan.activeInScreen ? m_wm->schemesTracker()->schemeForWindow(scan.activeWinId) : nullptr));
 
-    if (foundActiveTouchInCurScreen) {
-        setTouchingWindowScheme(view, m_wm->schemesTracker()->schemeForWindow(activeTouchWinId));
-    } else if (foundActiveEdgeTouchInCurScreen) {
-        setTouchingWindowScheme(view, m_wm->schemesTracker()->schemeForWindow(activeTouchEdgeWinId));
-    } else if (foundMaximizedInCurScreen) {
-        setTouchingWindowScheme(view, m_wm->schemesTracker()->schemeForWindow(maxWinId));
-    } else if (foundTouchInCurScreen) {
-        setTouchingWindowScheme(view, m_wm->schemesTracker()->schemeForWindow(touchWinId));
-    } else if (foundTouchEdgeInCurScreen) {
-        setTouchingWindowScheme(view, m_wm->schemesTracker()->schemeForWindow(touchEdgeWinId));
-    } else {
-        setTouchingWindowScheme(view, nullptr);
-    }
+    const auto touchingWinId = touchingSchemeWindow(scan);
+    setTouchingWindowScheme(view, touchingWinId ? m_wm->schemesTracker()->schemeForWindow(*touchingWinId) : nullptr);
 
     //! update LastActiveWindow
-    if (foundActiveInCurScreen) {
-        m_views[view]->setActiveWindow(activeWinId);
+    if (scan.activeInScreen) {
+        m_views[view]->setActiveWindow(scan.activeWinId);
     }
-
-    //! Debug
-    //qDebug() << "TRACKING |      _________ FINAL RESULTS ________";
-    //qDebug() << "TRACKING | SCREEN: " << view->positioner()->currentScreenId() << " , EDGE:" << view->location() << " , ENABLED:" << enabled(view);
-    //qDebug() << "TRACKING | activeWindowTouching: " << foundActiveTouchInCurScreen << " ,activeWindowMaximized: " << activeWindowMaximized(view);
-    //qDebug() << "TRACKING | existsWindowActive: " << foundActiveInCurScreen << " , existsWindowMaximized:" << existsWindowMaximized(view)
-    //         << " , existsWindowTouching:"<<existsWindowTouching(view);
-    //qDebug() << "TRACKING | activeEdgeWindowTouch: " <<  activeWindowTouchingEdge(view) << " , existsEdgeWindowTouch:" << existsWindowTouchingEdge(view);
-    //qDebug() << "TRACKING | existsActiveGroupTouching: " << foundActiveGroupTouchInCurScreen;
 }
 
 void Windows::updateHints(Latte::Layout::GenericLayout *layout) {

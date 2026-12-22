@@ -377,6 +377,12 @@ ecm_add_test(extraviewhintstest.cpp
 target_include_directories(extraviewhintstest PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_BINARY_DIR}/app)
 set_tests_properties(extraviewhintstest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+ecm_add_test(viewwindowscantest.cpp
+    TEST_NAME viewwindowscantest
+    LINK_LIBRARIES Qt6::Test Qt6::Gui Plasma::Plasma)
+target_include_directories(viewwindowscantest PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_BINARY_DIR}/app)
+set_tests_properties(viewwindowscantest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 ecm_add_test(visibilityrevealtest.cpp
     TEST_NAME visibilityrevealtest
     LINK_LIBRARIES Qt6::Test Qt6::Gui Plasma::Plasma Plasma::PlasmaQuick
@@ -1274,7 +1280,7 @@ if(LATTE_COVERAGE)
         shortcutstest viewmodelstest screenpooltest plasmascreenpoolnoscreenstest coretoolstest generictoolstest
         menuitemsizehinttest
         addviewdecisiontest viewcontainertransitiontest activitysetalgebratest qmlinvoketest itemhittest
-        settingsnameutilstest iconsourceclassifiertest windowtrackingpredicatestest extraviewhintstest
+        settingsnameutilstest iconsourceclassifiertest windowtrackingpredicatestest extraviewhintstest viewwindowscantest
         positionergeometrytest storagevalidatortest backgroundimageinfotest
         windowgeometrypredicatestest indicatorfactorytest indicatoruimanagertest panelshadowstest
         screengeometrycalculatortest coronahelperstest startuplayoutplannertest

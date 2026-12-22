@@ -342,6 +342,7 @@ private Q_SLOTS:
     void x11GlobalScaleScalingIsSharedNotCopied();
     void abstractWindowInterface_classifiersDelegate();
     void windowsTracker_updateExtraViewHints_delegatesToBucketing();
+    void windowsTracker_updateHintsForView_delegatesToScan();
     void windowsTracker_perEventIterationAvoidsKeysCopy();
     void storageValidationDelegatesToValidator();
     void visibilityManager_setViewOnFrontLayer_appliesConfiguredMode();
@@ -1376,6 +1377,29 @@ void SourceGuardTest::windowsTracker_updateExtraViewHints_delegatesToBucketing()
                                      QStringLiteral("void Windows::updateExtraViewHints()"));
     QVERIFY2(src.contains(QStringLiteral("ExtraViewHints::bucketHorizontalTouchingBusyVertical(")),
              "updateExtraViewHints must delegate to ExtraViewHints::bucketHorizontalTouchingBusyVertical");
+}
+
+void SourceGuardTest::windowsTracker_updateHintsForView_delegatesToScan()
+{
+    const QString body = functionBody(readRepoFile(QStringLiteral("app/wm/tracker/windowstracker.cpp")),
+                                      QStringLiteral("void Windows::updateHints(Latte::View *view)"));
+    QVERIFY2(!body.isEmpty(), "updateHints(Latte::View *) not found");
+    QVERIFY2(!body.contains(QStringLiteral("m_layouts")), "read the layout overload instead of the view one");
+    QVERIFY2(body.contains(QStringLiteral("scanWindowsForView(")), "updateHints must delegate the window scan to scanWindowsForView");
+    QVERIFY2(body.contains(QStringLiteral("hintsFor(")), "updateHints must derive the hints with hintsFor");
+    QVERIFY2(body.contains(QStringLiteral("touchingSchemeWindow(")), "updateHints must pick the touching scheme window with touchingSchemeWindow");
+    QCOMPARE(body.count(QStringLiteral("setTouchingWindowScheme(")), 1);
+    QVERIFY2(!body.contains(QStringLiteral("foundActive")), "the per-flag locals belong to the scan result now");
+
+    //! the facts carry the raw window state, the validity-checking isActive() is a different test
+    QVERIFY2(!body.contains(QStringLiteral("isActive(winfo)")), "facts.active must be winfo.isActive(), not Windows::isActive(winfo)");
+
+    //! cleanup must still run before the active-group pass reads m_windows
+    const int cleanup = body.indexOf(QStringLiteral("cleanupFaultyWindows()"));
+    const int groupPass = body.indexOf(QStringLiteral("m_windows["));
+    QVERIFY2(cleanup >= 0, "updateHints must still clean up faulty windows");
+    QVERIFY2(groupPass >= 0, "the active-group pass must still read m_windows");
+    QVERIFY2(cleanup < groupPass, "faulty windows must be cleaned up before the active-group pass");
 }
 
 void SourceGuardTest::abstractWindowInterface_classifiersDelegate()
