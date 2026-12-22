@@ -18,6 +18,7 @@
 import QtQuick
 import QtTest
 import Stage 1.0
+import "../shared/TreeWalk.js" as TreeWalk
 import org.kde.latte.core 0.2 as LatteCore
 import org.kde.kirigami 2.20 as Kirigami
 
@@ -139,40 +140,10 @@ TestCase {
         return loader;
     }
 
-    function collectAll(start) {
-        const out = [];
-        const stack = [start];
-        const seen = [];
-        while (stack.length) {
-            const o = stack.pop();
-            if (!o || seen.indexOf(o) !== -1)
-                continue;
-            seen.push(o);
-            out.push(o);
-            const kids = o.children;
-            if (kids !== undefined && kids !== null) {
-                for (var i = 0; i < kids.length; i++)
-                    stack.push(kids[i]);
-            }
-            const res = o.resources;
-            if (res !== undefined && res !== null) {
-                for (var j = 0; j < res.length; j++)
-                    stack.push(res[j]);
-            }
-            if (o.item !== undefined && o.item !== null)
-                stack.push(o.item);
-            if (o.contentItem !== undefined && o.contentItem !== null)
-                stack.push(o.contentItem);
-        }
-        return out;
-    }
-
     function findOne(all, pred) {
-        for (var i = 0; i < all.length; i++) {
-            if (all[i] && pred(all[i]))
-                return all[i];
-        }
-        return null;
+        const matches = all.filter(function (o) { return o && pred(o); });
+        compare(matches.length, 1, "objects matching the predicate");
+        return matches[0];
     }
 
     function findCombo(all) {
@@ -189,13 +160,14 @@ TestCase {
     // real distance and a direction that keeps following forwardSliding -- the five tab
     // handlers write it right before they call replace().
     //
-    // The finder must exclude EffectsConfig's indicatorsStackView. It is a child page here,
-    // it satisfies push/replace/forwardSliding just as well, and collectAll's DFS reaches it
-    // FIRST -- so the obvious predicate silently tests EffectsConfig and passes even with this
-    // dialog's transitions deleted outright. deprecatedOptionsAreHidden is EffectsConfig's own.
+    // The finder must exclude EffectsConfig's indicatorsStackView. It is a child page here and
+    // satisfies push/replace/forwardSliding just as well as this dialog's own stack, so the
+    // obvious predicate matches both (findOne rejects that); taking whichever the walk reaches
+    // first would silently test EffectsConfig and pass even with this dialog's transitions
+    // deleted outright. deprecatedOptionsAreHidden is EffectsConfig's own.
     function test_pageSlideGoesThroughTheSharedTransition() {
         const loader = make();
-        const all = collectAll(loader);
+        const all = TreeWalk.all(loader);
 
         const stack = findOne(all, function (o) {
             return typeof o.push === "function" && typeof o.replace === "function"
@@ -222,7 +194,7 @@ TestCase {
     // ---- actions combo: updateModel / emptyModel / updateDuplicateText -----
     function test_actionsModelHelpers() {
         const loader = make();
-        const all = collectAll(loader);
+        const all = TreeWalk.all(loader);
         const combo = findCombo(all);
         verify(combo, "actionsComboBtn not found in tree");
 
@@ -245,7 +217,7 @@ TestCase {
 
     function test_updateDuplicateTextSwitchesOnViewType() {
         const loader = make();
-        const all = collectAll(loader);
+        const all = TreeWalk.all(loader);
         const combo = findCombo(all);
         verify(combo);
 
@@ -267,7 +239,7 @@ TestCase {
     // emptyModel(). Re-enabling after an empty rebuilds the model.
     function test_comboEnabledRebuildsModel() {
         const loader = make();
-        const all = collectAll(loader);
+        const all = TreeWalk.all(loader);
         const combo = findCombo(all);
         verify(combo);
         const model = combo.comboBox.model;
@@ -283,7 +255,7 @@ TestCase {
     // and Connections{ target: latteView; onTypeChanged: updateDuplicateText() }.
     function test_externalSignalsDriveModel() {
         const loader = make();
-        const all = collectAll(loader);
+        const all = TreeWalk.all(loader);
         const combo = findCombo(all);
         verify(combo);
         const model = combo.comboBox.model;
@@ -305,7 +277,7 @@ TestCase {
     // updateModel() runs again.
     function test_isReadyRebuildsModel() {
         const loader = make();
-        const all = collectAll(loader);
+        const all = TreeWalk.all(loader);
         const combo = findCombo(all);
         verify(combo);
         combo.emptyModel();
@@ -338,7 +310,7 @@ TestCase {
     // opacity from the resulting brightness.
     function test_advancedLabelBrightnessComesFromTheSingleton() {
         const loader = make();
-        const all = collectAll(loader);
+        const all = TreeWalk.all(loader);
         const lbl = findOne(all, function (o) {
             return o.hasOwnProperty("textColorBrightness") && o.hasOwnProperty("basicOpacity");
         });
@@ -358,7 +330,7 @@ TestCase {
         const before = root.setStickerCalls;
 
         const loader = make();
-        const all = collectAll(loader);
+        const all = TreeWalk.all(loader);
         const pin = findOne(all, function (o) {
             return o.checkable === true && o.hasOwnProperty("inStartup");
         });
@@ -373,33 +345,26 @@ TestCase {
 
     // The advanced switch's onCheckedChanged writes universalSettings.
     // inAdvancedModeForEditSettings when viewConfig.isReady. The switch is the
-    // empty-text checkable control (not the pin button, which has inStartup) whose
-    // toggle propagates to the setting; locate it by that observable effect.
+    // empty-text checkable control that sits straight in a layout. The pin button
+    // (inStartup), the tab buttons and the switches inside the HeaderSwitch rows
+    // satisfy the rest of the predicate and must not be toggled.
+    function isAdvancedSwitchCandidate(o) {
+        return o && typeof o.checked === "boolean" && o.hasOwnProperty("checkable") && o.checkable === true
+                && o.hasOwnProperty("text") && o.text === "" && !o.hasOwnProperty("inStartup")
+                && o.parent && typeof o.parent.layoutDirection !== "undefined"
+                && typeof o.parent.pressed !== "function";
+    }
+
     function test_advancedSwitchWritesSetting() {
         const loader = make();
-        const all = collectAll(loader);
 
         viewConfig.isReady = true;
         universalSettings.inAdvancedModeForEditSettings = false;
 
-        var wrote = false;
-        for (var i = 0; i < all.length; i++) {
-            const o = all[i];
-            if (!o || typeof o.checked !== "boolean")
-                continue;
-            if (!o.hasOwnProperty("checkable") || o.checkable !== true)
-                continue;
-            if (!o.hasOwnProperty("text") || o.text !== "")
-                continue;
-            if (o.hasOwnProperty("inStartup"))   // that's the pin button
-                continue;
-            const was = universalSettings.inAdvancedModeForEditSettings;
-            o.checked = !o.checked;
-            if (universalSettings.inAdvancedModeForEditSettings !== was) {
-                wrote = true;
-                break;
-            }
-        }
+        const o = TreeWalk.only(loader, isAdvancedSwitchCandidate, "advanced switch");
+        const was = universalSettings.inAdvancedModeForEditSettings;
+        o.checked = !o.checked;
+        const wrote = universalSettings.inAdvancedModeForEditSettings !== was;
         verify(wrote, "toggling the advanced switch should write inAdvancedModeForEditSettings");
     }
 
@@ -410,7 +375,7 @@ TestCase {
     function test_pinButtonClickWritesSticker() {
         configuration.configurationSticker = false;
         const loader = make();
-        const all = collectAll(loader);
+        const all = TreeWalk.all(loader);
         const pin = findOne(all, function (o) {
             return o.checkable === true && o.hasOwnProperty("inStartup");
         });

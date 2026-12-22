@@ -15,6 +15,7 @@
 import QtQuick
 import QtTest
 import Stage 1.0
+import "../shared/TreeWalk.js" as TreeWalk
 
 TestCase {
     id: tc
@@ -126,41 +127,9 @@ TestCase {
         return item;
     }
 
-    // Depth-first hunt for an object carrying a given function name; used to
-    // reach the sliders' update* methods which live deep in the layout tree.
-    function findWithFunction(root, fnName) {
-        if (!root)
-            return null;
-        if (typeof root[fnName] === "function")
-            return root;
-        const kids = root.children ? root.children : [];
-        for (var i = 0; i < kids.length; i++) {
-            const hit = findWithFunction(kids[i], fnName);
-            if (hit)
-                return hit;
-        }
-        const res = root.resources ? root.resources : [];
-        for (var j = 0; j < res.length; j++) {
-            const hit2 = findWithFunction(res[j], fnName);
-            if (hit2)
-                return hit2;
-        }
-        return null;
-    }
-
-    // Flatten the whole instance tree (children + resources + contentChildren).
-    function collectAll(root, acc) {
-        if (!root || acc.indexOf(root) !== -1)
-            return;
-        acc.push(root);
-        const buckets = [root.children, root.resources, root.contentChildren];
-        for (var b = 0; b < buckets.length; b++) {
-            const list = buckets[b];
-            if (!list)
-                continue;
-            for (var i = 0; i < list.length; i++)
-                collectAll(list[i], acc);
-        }
+    // The slider that owns an update* method; these live deep in the layout tree.
+    function ownerOf(page, fnName) {
+        return TreeWalk.only(page, function (o) { return typeof o[fnName] === "function"; }, fnName);
     }
 
     // Construction wires each slider's valueChanged -> update* connection in
@@ -172,13 +141,13 @@ TestCase {
         const page = pageOf(w);
 
         // valueChanged -> updateIconSize connection from Component.onCompleted@96.
-        const iconOwner = findWithFunction(page, "updateIconSize");
+        const iconOwner = ownerOf(page, "updateIconSize");
         verify(iconOwner, "icon size slider not found");
         iconOwner.value = 200;
         compare(cfg.iconSize, 200, "valueChanged connection did not write iconSize");
 
         // valueChanged -> updatePanelSize connection from Component.onCompleted@921.
-        const panelOwner = findWithFunction(page, "updatePanelSize");
+        const panelOwner = ownerOf(page, "updatePanelSize");
         verify(panelOwner, "panel size slider not found");
         panelOwner.value = 73;
         compare(cfg.panelSize, 73, "valueChanged connection did not write panelSize");
@@ -193,27 +162,27 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const iconOwner = findWithFunction(page, "updateIconSize");
+        const iconOwner = ownerOf(page, "updateIconSize");
         iconOwner.value = 64;
         iconOwner.updateIconSize();
         compare(cfg.iconSize, 64);
 
-        const panelOwner = findWithFunction(page, "updatePanelSize");
+        const panelOwner = ownerOf(page, "updatePanelSize");
         panelOwner.value = 55;
         panelOwner.updatePanelSize();
         compare(cfg.panelSize, 55);
 
-        const transpOwner = findWithFunction(page, "updatePanelTransparency");
+        const transpOwner = ownerOf(page, "updatePanelTransparency");
         transpOwner.value = 42;
         transpOwner.updatePanelTransparency();
         compare(cfg.panelTransparency, 42);
 
-        const radiusOwner = findWithFunction(page, "updateBackgroundRadius");
+        const radiusOwner = ownerOf(page, "updateBackgroundRadius");
         radiusOwner.value = 12;
         radiusOwner.updateBackgroundRadius();
         compare(cfg.backgroundRadius, 12);
 
-        const shadowOwner = findWithFunction(page, "updateBackgroundShadowSize");
+        const shadowOwner = ownerOf(page, "updateBackgroundShadowSize");
         shadowOwner.value = 9;
         shadowOwner.updateBackgroundShadowSize();
         compare(cfg.backgroundShadowSize, 9);
@@ -227,7 +196,7 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const propOwner = findWithFunction(page, "updateProportionIconSize");
+        const propOwner = ownerOf(page, "updateProportionIconSize");
         verify(propOwner, "proportion slider not found");
 
         propOwner.value = 1;
@@ -247,7 +216,7 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const zoomOwner = findWithFunction(page, "updateZoomLevel");
+        const zoomOwner = ownerOf(page, "updateZoomLevel");
         verify(zoomOwner, "zoom slider not found");
 
         zoomOwner.value = 1.5;
@@ -271,7 +240,7 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const maxOwner = findWithFunction(page, "updateMaxLength");
+        const maxOwner = ownerOf(page, "updateMaxLength");
         maxOwner.value = 80;
         maxOwner.updateMaxLength();
         compare(cfg.maxLength, 80, "max(80, minLength 10, 1) === 80");
@@ -281,7 +250,7 @@ TestCase {
         maxOwner.updateMaxLength();
         compare(cfg.maxLength, 10, "max(5, minLength 10, 1) === 10");
 
-        const minOwner = findWithFunction(page, "updateMinLength");
+        const minOwner = ownerOf(page, "updateMinLength");
         minOwner.value = 22;
         minOwner.updateMinLength();
         compare(cfg.minLength, 22, "minLength written through directly");
@@ -299,7 +268,7 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const maxOwner = findWithFunction(page, "updateMaxLength");
+        const maxOwner = ownerOf(page, "updateMaxLength");
         maxOwner.value = 80;
         maxOwner.updateMaxLength();
 
@@ -325,14 +294,14 @@ TestCase {
         const w = makeWrapper(cfg, false);
         const page = pageOf(w);
 
-        const maxOwner = findWithFunction(page, "updateMaxLength");
+        const maxOwner = ownerOf(page, "updateMaxLength");
         const beforeMax = cfg.maxLength;
         maxOwner.value = 5;            // below minLength/localMinValue -> clamp value
         maxOwner.updateMaxLength();
         compare(maxOwner.value, 30, "value clamped up to minLength");
         compare(cfg.maxLength, beforeMax, "not-ready branch must not write maxLength");
 
-        const minOwner = findWithFunction(page, "updateMinLength");
+        const minOwner = ownerOf(page, "updateMinLength");
         const beforeMin = cfg.minLength;
         minOwner.value = 99;           // above maxLength -> clamp down
         minOwner.updateMinLength();
@@ -352,7 +321,7 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const offOwner = findWithFunction(page, "updateOffset");
+        const offOwner = ownerOf(page, "updateOffset");
         verify(offOwner, "offset slider not found");
         verify(offOwner.sliderIsReady, "offset slider bounds not synced -> updateOffset would no-op");
 
@@ -374,7 +343,7 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const offOwner = findWithFunction(page, "updateOffset");
+        const offOwner = ownerOf(page, "updateOffset");
         verify(offOwner.sliderIsReady);
         offOwner.userInputIsValid = false;
         offOwner.updateOffset();
@@ -390,7 +359,7 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const cb = findWithFunction(page, "colorsToIndex");
+        const cb = ownerOf(page, "colorsToIndex");
         verify(cb, "colorsToIndex owner not found");
 
         compare(cb.colorsToIndex(colPlasma), 0);
@@ -417,8 +386,7 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const all = [];
-        collectAll(page, all);
+        const all = TreeWalk.all(page);
         const wheelCtrl = Qt.createQmlObject(
             'import QtQuick; QtObject { property int modifiers: ' + Qt.ControlModifier + ' }',
             tc, "wheelCtrl");
@@ -470,20 +438,11 @@ TestCase {
 
         // HeaderSwitch exposes a custom no-arg pressed() signal; the page's
         // onPressed handler toggles useThemePanel.
-        const all = [];
-        collectAll(page, all);
-        var hs = null;
-        for (var i = 0; i < all.length; i++) {
-            // HeaderSwitch is the only object with both a 'pressed' signal and a
-            // 'checked' property in this page's tree.
-            if (all[i] && typeof all[i].pressed === "function"
-                       && all[i].checked !== undefined
-                       && all[i].text === "Background") {
-                hs = all[i];
-                break;
-            }
-        }
-        verify(hs, "Background HeaderSwitch not found");
+        // HeaderSwitch is the only object with both a 'pressed' signal and a
+        // 'checked' property in this page's tree.
+        const hs = TreeWalk.only(page, function (o) {
+            return typeof o.pressed === "function" && o.checked !== undefined && o.text === "Background";
+        }, "Background HeaderSwitch");
 
         hs.pressed();
         compare(cfg.useThemePanel, false, "pressed() should toggle useThemePanel off");
@@ -501,15 +460,8 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const all = [];
-        collectAll(page, all);
-
         function byText(t) {
-            for (var i = 0; i < all.length; i++) {
-                if (all[i] && all[i].text === t && typeof all[i].clicked === "function")
-                    return all[i];
-            }
-            return null;
+            return TreeWalk.only(page, function (o) { return o.text === t && typeof o.clicked === "function"; }, "button titled " + t);
         }
 
         // Blur button: onClicked writes blurEnabled = checked.
@@ -583,24 +535,16 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const all = [];
-        collectAll(page, all);
-
         // The three margin sliders have no named update* function -- they handle
         // onPressedChanged inline. Identify them by their distinctive from/to
         // ranges and that pressed===false (a headless slider is never pressed).
-        var lengthMargin = null, screenEdge = null;
-        for (var i = 0; i < all.length; i++) {
-            const o = all[i];
-            if (!o || typeof o.pressedChanged !== "function" || o.pressed === undefined)
-                continue;
-            if (o.from === 0 && o.to === 25 && o.value !== undefined)
-                lengthMargin = o;          // lengthExtMargin slider (to: maxMargin 25)
-            if (o.from === -1 && o.to === 256)
-                screenEdge = o;            // screenEdgeMargin slider
-        }
-        verify(lengthMargin, "lengthExtMargin slider not found");
-        verify(screenEdge, "screenEdgeMargin slider not found");
+        function isSlider(o) { return typeof o.pressedChanged === "function" && o.pressed !== undefined; }
+        const lengthMargin = TreeWalk.only(page, function (o) {
+            return isSlider(o) && o.from === 0 && o.to === 25 && o.value !== undefined;
+        }, "lengthExtMargin slider (to: maxMargin 25)");
+        const screenEdge = TreeWalk.only(page, function (o) {
+            return isSlider(o) && o.from === -1 && o.to === 256;
+        }, "screenEdgeMargin slider");
 
         lengthMargin.value = 17;
         lengthMargin.pressedChanged();     // released -> writes lengthExtMargin
@@ -620,28 +564,9 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        function findTimer(root) {
-            if (!root)
-                return null;
-            if (root.interval === 400 && typeof root.restart === "function"
-                    && typeof root.triggered !== "undefined")
-                return root;
-            const buckets = [root.resources, root.children, root.contentChildren];
-            for (var b = 0; b < buckets.length; b++) {
-                const list = buckets[b];
-                if (!list)
-                    continue;
-                for (var i = 0; i < list.length; i++) {
-                    const hit = findTimer(list[i]);
-                    if (hit)
-                        return hit;
-                }
-            }
-            return null;
-        }
-
-        const timer = findTimer(page);
-        verify(timer, "syncGeometry timer not found");
+        const timer = TreeWalk.only(page, function (o) {
+            return o.interval === 400 && typeof o.restart === "function" && typeof o.triggered !== "undefined";
+        }, "syncGeometry timer");
         compare(w.syncCalls, 0, "no sync before the timer fires");
         timer.interval = 1;
         timer.restart();
@@ -667,27 +592,27 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const icon = findWithFunction(page, "updateIconSize");
+        const icon = ownerOf(page, "updateIconSize");
         verify(icon, "icon size slider not found");
         icon.value = 52;
         emitPressedAndExpect(icon, cfg, "iconSize", 1, 52);
 
-        const prop = findWithFunction(page, "updateProportionIconSize");
+        const prop = ownerOf(page, "updateProportionIconSize");
         verify(prop, "proportion slider not found");
         prop.value = 7;
         emitPressedAndExpect(prop, cfg, "proportionIconSize", 0, 7);
 
-        const zoom = findWithFunction(page, "updateZoomLevel");
+        const zoom = ownerOf(page, "updateZoomLevel");
         verify(zoom, "zoom slider not found");
         zoom.value = 1.5;
         emitPressedAndExpect(zoom, cfg, "zoomLevel", 0, 10);
 
-        const panel = findWithFunction(page, "updatePanelSize");
+        const panel = ownerOf(page, "updatePanelSize");
         verify(panel, "panel size slider not found");
         panel.value = 73;
         emitPressedAndExpect(panel, cfg, "panelSize", 0, 73);
 
-        const transp = findWithFunction(page, "updatePanelTransparency");
+        const transp = ownerOf(page, "updatePanelTransparency");
         verify(transp, "transparency slider not found");
         transp.value = 42;
         emitPressedAndExpect(transp, cfg, "panelTransparency", 0, 42);
@@ -705,12 +630,12 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const maxOwner = findWithFunction(page, "updateMaxLength");
+        const maxOwner = ownerOf(page, "updateMaxLength");
         verify(maxOwner, "max length slider not found");
         maxOwner.value = 80;
         emitPressedAndExpect(maxOwner, cfg, "maxLength", 33, 80);
 
-        const minOwner = findWithFunction(page, "updateMinLength");
+        const minOwner = ownerOf(page, "updateMinLength");
         verify(minOwner, "min length slider not found");
         minOwner.value = 22;
         emitPressedAndExpect(minOwner, cfg, "minLength", 5, 22);
@@ -733,7 +658,7 @@ TestCase {
         const w = makeWrapper(cfg, true);
         const page = pageOf(w);
 
-        const offOwner = findWithFunction(page, "updateOffset");
+        const offOwner = ownerOf(page, "updateOffset");
         verify(offOwner, "offset slider not found");
         verify(offOwner.sliderIsReady, "offset slider bounds not synced");
         offOwner.userInputIsValid = true;
@@ -744,18 +669,9 @@ TestCase {
         compare(offOwner.userInputIsValid, false, "release must drop userInputIsValid");
 
         // Thickness slider: the only 0..60 slider in the page.
-        const all = [];
-        collectAll(page, all);
-        var thick = null;
-        for (var i = 0; i < all.length; i++) {
-            const o = all[i];
-            if (o && typeof o.pressedChanged === "function" && o.pressed !== undefined
-                    && o.from === 0 && o.to === 60) {
-                thick = o;
-                break;
-            }
-        }
-        verify(thick, "thickness slider not found");
+        const thick = TreeWalk.only(page, function (o) {
+            return typeof o.pressedChanged === "function" && o.pressed !== undefined && o.from === 0 && o.to === 60;
+        }, "thickness slider");
         thick.value = 23;
         compare(cfg.thickMargin, 8, "no writer should fire on value assignment");
         thick.pressedChanged();

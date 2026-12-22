@@ -14,6 +14,7 @@
 import QtQuick
 import QtTest
 import Stage 1.0
+import "../shared/TreeWalk.js" as TreeWalk
 
 TestCase {
     id: root
@@ -58,52 +59,12 @@ TestCase {
         return item;
     }
 
-    // Depth-first hunt for an object carrying a given property name.
-    function findWithProperty(node, propName) {
-        if (!node)
-            return null;
-        if (node[propName] !== undefined)
-            return node;
-        const buckets = [node.children, node.resources, node.contentChildren];
-        for (var b = 0; b < buckets.length; b++) {
-            const list = buckets[b];
-            if (!list)
-                continue;
-            for (var i = 0; i < list.length; i++) {
-                const hit = findWithProperty(list[i], propName);
-                if (hit)
-                    return hit;
-            }
-        }
-        return null;
-    }
-
     // The icon-size ComboBox is the only object on the page carrying `realValue`
     // plus `currentIndex` plus a `startup` flag.
     function iconComboOf(page) {
-        const all = collectAll(page, []);
-        for (var i = 0; i < all.length; i++) {
-            const o = all[i];
-            if (o && o.realValue !== undefined && o.currentIndex !== undefined
-                  && o.startup !== undefined)
-                return o;
-        }
-        return null;
-    }
-
-    function collectAll(node, acc) {
-        if (!node || acc.indexOf(node) !== -1)
-            return acc;
-        acc.push(node);
-        const buckets = [node.children, node.resources, node.contentChildren];
-        for (var b = 0; b < buckets.length; b++) {
-            const list = buckets[b];
-            if (!list)
-                continue;
-            for (var i = 0; i < list.length; i++)
-                collectAll(list[i], acc);
-        }
-        return acc;
+        return TreeWalk.only(page, function (o) {
+            return o.realValue !== undefined && o.currentIndex !== undefined && o.startup !== undefined;
+        }, "icon-size ComboBox");
     }
 
     // The page loads with the mocked plasmoid context wired; the icon ComboBox is

@@ -14,6 +14,7 @@
 import QtQuick
 import QtTest
 import Stage 1.0
+import "../shared/TreeWalk.js" as TreeWalk
 
 TestCase {
     id: root
@@ -67,24 +68,6 @@ TestCase {
         return page;
     }
 
-    function collect(node, pred, out, seen) {
-        if (!node)
-            return out;
-        for (var s = 0; s < seen.length; s++)
-            if (seen[s] === node)
-                return out;
-        seen.push(node);
-        if (pred(node))
-            out.push(node);
-        const kids = node.children ? node.children : [];
-        for (var i = 0; i < kids.length; i++)
-            collect(kids[i], pred, out, seen);
-        const res = node.resources ? node.resources : [];
-        for (var j = 0; j < res.length; j++)
-            collect(res[j], pred, out, seen);
-        return out;
-    }
-
     // A captioned row, as opposed to the bare slider the Opacity row still uses:
     // only the shared control carries a `label` alongside the range properties.
     function isSliderRow(o) {
@@ -106,14 +89,12 @@ TestCase {
         return true;
     }
 
-    function rows(page) { return collect(page, isSliderRow, [], []); }
+    function rows(page) { return TreeWalk.collect(page, isSliderRow); }
 
     function rowByLabel(page, text) {
-        const all = rows(page);
-        for (var i = 0; i < all.length; i++)
-            if (all[i].label === text)
-                return all[i];
-        return null;
+        const matching = rows(page).filter(function (r) { return r.label === text; });
+        compare(matching.length, 1, 'rows labelled "' + text + '"');
+        return matching[0];
     }
 
     // label -> [from, to], transcribed from the rows these replaced.
@@ -195,7 +176,7 @@ TestCase {
         cfg = makeConfig();
         const page = loadPage(defaultUrl);
 
-        const bare = collect(page, isBareSlider, [], []);
+        const bare = TreeWalk.collect(page, isBareSlider);
         compare(bare.length, 1, "only the Opacity row should still be a bare slider");
         compare(bare[0].stepSize, 5, "the Opacity slider keeps its five-percent step");
 

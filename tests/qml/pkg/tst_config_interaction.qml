@@ -14,6 +14,7 @@
 import QtQuick
 import QtTest
 import Stage 1.0
+import "../shared/TreeWalk.js" as TreeWalk
 
 import org.kde.plasma.core 2.0 as PlasmaCore
 import org.kde.latte.private.tasks 0.1 as LatteTasks
@@ -55,32 +56,6 @@ TestCase {
         return obj;
     }
 
-    // Depth-first walk collecting every descendant the predicate accepts.
-    function collect(node, pred) {
-        const out = [];
-        const stack = [node];
-        const seen = [];
-        while (stack.length) {
-            const o = stack.pop();
-            if (!o || seen.indexOf(o) !== -1)
-                continue;
-            seen.push(o);
-            if (pred(o))
-                out.push(o);
-            const kids = o.children;
-            if (kids !== undefined)
-                for (var i = 0; i < kids.length; i++)
-                    stack.push(kids[i]);
-            const res = o.resources;
-            if (res !== undefined)
-                for (var j = 0; j < res.length; j++)
-                    stack.push(res[j]);
-            if (o.contentItem !== undefined && o.contentItem !== null)
-                stack.push(o.contentItem);
-        }
-        return out;
-    }
-
     // The Hover combo is the ComboBox whose model is the 4-entry hover-action
     // array; the Middle-Click combo's model has 4 entries too, so disambiguate
     // by the presence of the currentIndex-mapping behavior: only the hover combo
@@ -88,7 +63,7 @@ TestCase {
     // text not being stable across translations, so find both 4-entry combos and
     // pick the one whose currentIndex tracks the hoverAction enum.
     function comboBoxes(page) {
-        return collect(page, function(o) {
+        return TreeWalk.collect(page, function(o) {
             return typeof o.currentIndex === "number"
                 && o.model !== undefined && o.model.length === 4;
         });
@@ -100,11 +75,9 @@ TestCase {
     function hoverCombo(page) {
         const combos = comboBoxes(page);
         configuration.hoverAction = LatteTasks.Types.HighlightWindows;
-        for (var i = 0; i < combos.length; i++) {
-            if (combos[i].currentIndex === 2)
-                return combos[i];
-        }
-        return null;
+        const hover = combos.filter(function (c) { return c.currentIndex === 2; });
+        compare(hover.length, 1, "4-entry combos resolving to the HighlightWindows row");
+        return hover[0];
     }
 
     // ---- Tests ----------------------------------------------------------------

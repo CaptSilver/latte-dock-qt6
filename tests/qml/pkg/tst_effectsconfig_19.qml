@@ -9,6 +9,7 @@
 import QtQuick
 import QtTest
 import Stage 1.0
+import "../shared/TreeWalk.js" as TreeWalk
 
 TestCase {
     id: root
@@ -81,36 +82,6 @@ TestCase {
         return obj;
     }
 
-    // Depth-first walk over the object tree collecting every visual/non-visual
-    // child so the sliders, tab bar, header switches and buttons can be found.
-    function collectAll(rootObj) {
-        const out = [];
-        const stack = [rootObj];
-        const seen = [];
-        while (stack.length) {
-            const o = stack.pop();
-            if (!o || seen.indexOf(o) !== -1)
-                continue;
-            seen.push(o);
-            out.push(o);
-            const kids = o.children;
-            if (kids !== undefined && kids !== null) {
-                for (var i = 0; i < kids.length; i++)
-                    stack.push(kids[i]);
-            }
-            const res = o.resources;
-            if (res !== undefined && res !== null) {
-                for (var j = 0; j < res.length; j++)
-                    stack.push(res[j]);
-            }
-            if (o.item !== undefined && o.item !== null)
-                stack.push(o.item);
-            if (o.contentItem !== undefined && o.contentItem !== null)
-                stack.push(o.contentItem);
-        }
-        return out;
-    }
-
     // Direct property probes only — never wrapped to swallow a throw. If a probe
     // throws it is a real failure of the assumption and the test should surface it.
     function ownersWith(all, fnName) {
@@ -123,9 +94,10 @@ TestCase {
         return hits;
     }
 
-    function firstWith(all, fnName) {
+    function onlyOwnerOf(all, fnName) {
         const hits = ownersWith(all, fnName);
-        return hits.length ? hits[0] : null;
+        compare(hits.length, 1, "owners of " + fnName);
+        return hits[0];
     }
 
     // Both shadow sliders own update*() that writes plasmoid.configuration when
@@ -134,7 +106,7 @@ TestCase {
     // state, so they need a delivered click rather than an emitted clicked().
     function test_durationButtonsWriteDurationTime() {
         const page = make();
-        const btns = collectAll(page).filter(function (o) {
+        const btns = TreeWalk.all(page).filter(function (o) {
             return o.hasOwnProperty("duration") && typeof o.duration === "number"
                     && typeof o.checkable === "boolean";
         });
@@ -157,7 +129,7 @@ TestCase {
         // and a disabled button takes no mouse events.
         plasmoid.configuration.appletShadowsEnabled = true;
         const page = make();
-        const btns = collectAll(page).filter(function (o) {
+        const btns = TreeWalk.all(page).filter(function (o) {
             return o.hasOwnProperty("type") && typeof o.type === "number"
                     && typeof o.checkable === "boolean";
         });
@@ -177,20 +149,16 @@ TestCase {
 
     function test_update_functions() {
         const obj = make();
-        const all = collectAll(obj);
+        const all = TreeWalk.all(obj);
 
-        const sizeOwners = ownersWith(all, "updateShadowSize");
-        verify(sizeOwners.length > 0, "updateShadowSize owner not found");
-        const sizeSlider = sizeOwners[0];
+        const sizeSlider = onlyOwnerOf(all, "updateShadowSize");
         verify(!sizeSlider.pressed, "size slider unexpectedly pressed");
         sizeSlider.value = 45;
         configuration.shadowSize = 0;
         sizeSlider.updateShadowSize();
         compare(configuration.shadowSize, 45, "updateShadowSize did not write value");
 
-        const opOwners = ownersWith(all, "updateShadowOpacity");
-        verify(opOwners.length > 0, "updateShadowOpacity owner not found");
-        const opSlider = opOwners[0];
+        const opSlider = onlyOwnerOf(all, "updateShadowOpacity");
         verify(!opSlider.pressed, "opacity slider unexpectedly pressed");
         opSlider.value = 70;
         configuration.shadowOpacity = 0;
@@ -202,9 +170,9 @@ TestCase {
     // Mutating value emits valueChanged, which (slider not pressed) writes config.
     function test_value_changed_connection() {
         const obj = make();
-        const all = collectAll(obj);
+        const all = TreeWalk.all(obj);
 
-        const sizeSlider = firstWith(all, "updateShadowSize");
+        const sizeSlider = onlyOwnerOf(all, "updateShadowSize");
         verify(sizeSlider, "size slider not found");
         verify(!sizeSlider.pressed);
         configuration.shadowSize = 0;
@@ -215,9 +183,9 @@ TestCase {
     // tabBar.selectTab(type) maps the indicator type string to a currentIndex.
     function test_selecttab_sets_index() {
         const obj = make();
-        const all = collectAll(obj);
+        const all = TreeWalk.all(obj);
 
-        const tab = firstWith(all, "selectTab");
+        const tab = onlyOwnerOf(all, "selectTab");
         verify(tab, "selectTab owner not found");
 
         tab.currentIndex = -1;
@@ -239,9 +207,9 @@ TestCase {
     // fires that handler; assert the indicator type it wrote.
     function test_tab_checked_writes_indicator_type() {
         const obj = make();
-        const all = collectAll(obj);
+        const all = TreeWalk.all(obj);
 
-        const tab = firstWith(all, "selectTab");
+        const tab = onlyOwnerOf(all, "selectTab");
         verify(tab, "selectTab owner not found");
 
         indicatorObj.type = "scratch";
@@ -255,23 +223,21 @@ TestCase {
     }
 
     function findStack(all) {
-        for (var i = 0; i < all.length; i++) {
-            const o = all[i];
-            if (o && typeof o.push === "function" && typeof o.replace === "function"
-                    && o.hasOwnProperty("currentItem")) {
-                return o;
-            }
-        }
-        return null;
+        const stacks = all.filter(function (o) {
+            return o && typeof o.push === "function" && typeof o.replace === "function"
+                    && o.hasOwnProperty("currentItem");
+        });
+        compare(stacks.length, 1, "StackViews on the page");
+        return stacks[0];
     }
 
     // The StackView Connections.onCurrentItemChanged routes the pushed item's
     // type back through tabBar.selectTab() when viewConfig.isReady.
     function test_stackview_routes_to_selecttab() {
         const obj = make();
-        const all = collectAll(obj);
+        const all = TreeWalk.all(obj);
 
-        const tab = firstWith(all, "selectTab");
+        const tab = onlyOwnerOf(all, "selectTab");
         verify(tab, "selectTab owner not found");
 
         const stack = findStack(all);
@@ -293,7 +259,7 @@ TestCase {
     // calls replace().
     function test_stackview_slides_through_the_shared_transition() {
         const obj = make();
-        const all = collectAll(obj);
+        const all = TreeWalk.all(obj);
 
         const stack = findStack(all);
         verify(stack, "indicatorsStackView not found");
@@ -313,26 +279,20 @@ TestCase {
     // assert the toggle. Each header is matched by the boolean it owns.
     function test_header_switch_toggles() {
         const obj = make();
-        const all = collectAll(obj);
+        const all = TreeWalk.all(obj);
 
-        const switches = ownersWith(all, "pressed");
         // HeaderSwitch declares `signal pressed()` so it carries pressed() as an
         // invokable; filter to the three page-level ones by their `text`.
-        var shadowSw = null, animSw = null, indSw = null;
-        for (var i = 0; i < all.length; i++) {
-            const o = all[i];
-            if (!o || typeof o.pressed !== "function")
-                continue;
-            const t = o.text;
-            if (t === undefined)
-                continue;
-            if (t.indexOf("Shadows") === 0) shadowSw = o;
-            else if (t.indexOf("Animations") === 0) animSw = o;
-            else if (t.indexOf("Indicators") === 0) indSw = o;
+        function headerSwitch(prefix) {
+            const hits = ownersWith(all, "pressed").filter(function (o) {
+                return o.text !== undefined && o.text.indexOf(prefix) === 0;
+            });
+            compare(hits.length, 1, "header switches starting with " + prefix);
+            return hits[0];
         }
-        verify(shadowSw, "Shadows header switch not found");
-        verify(animSw, "Animations header switch not found");
-        verify(indSw, "Indicators header switch not found");
+        const shadowSw = headerSwitch("Shadows");
+        const animSw = headerSwitch("Animations");
+        const indSw = headerSwitch("Indicators");
 
         const wasShadow = configuration.appletShadowsEnabled;
         shadowSw.pressed();
@@ -361,7 +321,7 @@ TestCase {
     // so click them all and assert the swatch's specific net effect.
     function test_user_color_click() {
         const obj = make();
-        const all = collectAll(obj);
+        const all = TreeWalk.all(obj);
 
         const areas = [];
         for (var i = 0; i < all.length; i++) {
@@ -385,15 +345,9 @@ TestCase {
     // Component.onCompleted seeds selectedColor and calls open(), which is
     // harmless offscreen -- the earlier swatch-click test already proved that).
     function armColorDialog(all) {
-        var ldr = null;
-        for (var i = 0; i < all.length; i++) {
-            const o = all[i];
-            if (o && o.showDialog !== undefined && o.active !== undefined) {
-                ldr = o;
-                break;
-            }
-        }
-        verify(ldr, "colorDialogLoader not found");
+        const loaders = all.filter(function (o) { return o && o.showDialog !== undefined && o.active !== undefined; });
+        compare(loaders.length, 1, "objects carrying showDialog");
+        const ldr = loaders[0];
         ldr.showDialog = true;
         verify(ldr.item, "ColorDialog did not instantiate");
         return ldr;
@@ -404,7 +358,7 @@ TestCase {
     // dialog, so emitting it drives the handler directly.
     function test_color_dialog_accepted() {
         const obj = make();
-        const all = collectAll(obj);
+        const all = TreeWalk.all(obj);
         const ldr = armColorDialog(all);
         const dlg = ldr.item;
 
@@ -423,7 +377,7 @@ TestCase {
     // stored color alone.
     function test_color_dialog_rejected() {
         const obj = make();
-        const all = collectAll(obj);
+        const all = TreeWalk.all(obj);
         const ldr = armColorDialog(all);
         const dlg = ldr.item;
 
@@ -444,11 +398,11 @@ TestCase {
     // index 2 proves the selectTab(type) call ran through the custom branch.
     function test_custom_indicator_type_routes_to_tab() {
         const obj = make();
-        const all = collectAll(obj);
+        const all = TreeWalk.all(obj);
 
-        const tab = firstWith(all, "selectTab");
+        const tab = onlyOwnerOf(all, "selectTab");
         verify(tab, "selectTab owner not found");
-        const custom = firstWith(all, "updateButtonInformation");
+        const custom = onlyOwnerOf(all, "updateButtonInformation");
         verify(custom, "custom indicator button not found");
 
         tab.currentIndex = 0;        // latteBtn checks and rewrites indicator.type...

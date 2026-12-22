@@ -15,6 +15,7 @@
 import QtQuick
 import QtTest
 import Stage 1.0
+import "../shared/TreeWalk.js" as TreeWalk
 
 import org.kde.plasma.core 2.0 as PlasmaCore
 import org.kde.latte.core 0.2 as LatteCore
@@ -134,56 +135,23 @@ TestCase {
         return obj;
     }
 
-    // Depth-first walk over children/resources/contentItem, deduped, collecting
-    // every object the predicate accepts.
-    function collect(node, pred) {
-        const out = [];
-        const stack = [node];
-        const seen = [];
-        while (stack.length) {
-            const o = stack.pop();
-            if (!o || seen.indexOf(o) !== -1)
-                continue;
-            seen.push(o);
-            if (pred(o))
-                out.push(o);
-            const kids = o.children;
-            if (kids !== undefined)
-                for (var i = 0; i < kids.length; i++)
-                    stack.push(kids[i]);
-            const res = o.resources;
-            if (res !== undefined)
-                for (var j = 0; j < res.length; j++)
-                    stack.push(res[j]);
-            if (o.contentItem !== undefined && o.contentItem !== null)
-                stack.push(o.contentItem);
-        }
-        return out;
-    }
-
     // The four location buttons each carry a readonly `edge` int and a clicked
     // signal; nothing else on the page exposes `edge`.
     function locationButtons(page) {
-        return collect(page, function(o) {
+        return TreeWalk.collect(page, function(o) {
             return typeof o.edge === "number" && typeof o.clicked === "function";
         });
     }
 
     // LatteComponents.CheckBox: clicked signal + the value/tooltip aliases.
     function checkBoxes(page) {
-        return collect(page, function(o) {
-            return typeof o.clicked === "function"
-                && typeof o.tooltip !== "undefined"
-                && typeof o.value !== "undefined"
-                && typeof o.checked !== "undefined";
-        });
+        return TreeWalk.collect(page, TreeWalk.isLatteCheckBox);
     }
 
     function findByText(items, txt) {
-        for (var i = 0; i < items.length; i++)
-            if (("" + items[i].text).indexOf(txt) !== -1)
-                return items[i];
-        return null;
+        const matching = items.filter(function (o) { return ("" + o.text).indexOf(txt) !== -1; });
+        compare(matching.length, 1, "checkboxes whose text contains " + txt);
+        return matching[0];
     }
 
     // ---- Tests ----------------------------------------------------------------
@@ -193,7 +161,7 @@ TestCase {
     // only a delivered press changes.
     function test_alignment_buttons_setNextLocation() {
         const page = make();
-        const btns = collect(page, function (o) {
+        const btns = TreeWalk.collect(page, function (o) {
             return o.hasOwnProperty("alignment") && typeof o.alignment === "number"
                     && typeof o.checkable === "boolean";
         });
@@ -219,13 +187,16 @@ TestCase {
     // is not a decision. The location row already behaves this way.
     function test_draggingOffAnAlignmentButtonCancels() {
         const page = make();
-        const btns = collect(page, function (o) {
+        const btns = TreeWalk.collect(page, function (o) {
             return o.hasOwnProperty("alignment") && typeof o.alignment === "number"
                     && typeof o.checkable === "boolean";
         });
-        verify(btns.length >= 1, "expected the alignment buttons");
+        // Any alignment button will do, as long as it is on screen: a hidden or
+        // zero-size one cannot be pressed and would pass the assertion below untested.
+        const shown = btns.filter(function (b) { return b.visible && b.width > 0; });
+        verify(shown.length >= 1, "expected a visible alignment button, got " + btns.length + " buttons");
 
-        const btn = btns[0];
+        const btn = shown[0];
         root.locationCalls = [];
         mousePress(btn, btn.width / 2, btn.height / 2);
         mouseMove(btn, btn.width + 400, btn.height + 400);
@@ -238,7 +209,7 @@ TestCase {
     // The visibility row writes straight through to visibility.mode.
     function test_visibility_buttons_setMode() {
         const page = make();
-        const btns = collect(page, function (o) {
+        const btns = TreeWalk.collect(page, function (o) {
             return o.hasOwnProperty("mode") && typeof o.mode === "number"
                     && o.modes === undefined && typeof o.checkable === "boolean";
         });
@@ -333,11 +304,10 @@ TestCase {
         // Find the screen combo: a ComboBox whose model is the screensModel
         // ListModel (has a numeric count), distinct from the action combos whose
         // model is a plain JS array.
-        const combo = collect(page, function(o) {
+        const combo = TreeWalk.only(page, function(o) {
             return typeof o.currentIndex === "number"
                 && typeof o.findScreen === "function";
-        })[0];
-        verify(combo, "screen combo not found");
+        }, "screen combo");
 
         // Model = 3 group rows + 2 real screens. The current screen ("HDMI-1") is
         // already in the screens list, so updateScreens does NOT add a duplicate
@@ -377,11 +347,10 @@ TestCase {
         universalSettings.screens = [{name: "DP-1"}, {name: "HDMI-1"}];
 
         const page = make();
-        const combo = collect(page, function(o) {
+        const combo = TreeWalk.only(page, function(o) {
             return typeof o.currentIndex === "number"
                 && typeof o.findScreen === "function";
-        })[0];
-        verify(combo, "screen combo not found");
+        }, "screen combo");
         compare(combo.count, 5);
 
         root.locationCalls = [];
@@ -417,12 +386,11 @@ TestCase {
         configuration.activeWindowFilter = LatteContainment.Types.ActiveInCurrentScreen;
         const page = make();
 
-        const combo = collect(page, function(o) {
+        const combo = TreeWalk.only(page, function(o) {
             return typeof o.currentIndex === "number"
                 && typeof o.findScreen === "undefined"
                 && o.model && o.model.length === 2;
-        })[0];
-        verify(combo, "active-window-filter combo not found");
+        }, "active-window-filter combo");
 
         combo.currentIndex = LatteContainment.Types.ActiveFromAllScreens;
         compare(configuration.activeWindowFilter,
@@ -440,12 +408,11 @@ TestCase {
         configuration.scrollAction = LatteContainment.Types.ScrollNone;
         const page = make();
 
-        const combo = collect(page, function(o) {
+        const combo = TreeWalk.only(page, function(o) {
             return typeof o.currentIndex === "number"
                 && typeof o.findScreen === "undefined"
                 && o.model && o.model.length === 5;
-        })[0];
-        verify(combo, "scroll-action combo not found");
+        }, "scroll-action combo");
 
         combo.currentIndex = LatteContainment.Types.ScrollActivities;
         compare(configuration.scrollAction, LatteContainment.Types.ScrollActivities);
@@ -467,26 +434,23 @@ TestCase {
 
         // LatteComponents.TextField: has a numeric `value`, a `maxValue`, and is a
         // TextInput-backed field (settable `text`); not a checkbox/combo.
-        const fields = collect(page, function(o) {
+        const fields = TreeWalk.collect(page, function(o) {
             return typeof o.value === "number"
                 && typeof o.maxValue !== "undefined"
                 && typeof o.text === "string"
                 && typeof o.clicked === "undefined"
                 && typeof o.currentIndex === "undefined";
         });
-        verify(fields.length >= 2, "expected the show/hide delay fields, got " + fields.length);
+        compare(fields.length, 2, "the show and hide delay fields");
 
         // hideContainer's field carries maxValue 5000; the show field keeps the
         // default 3000. Use that to tell them apart.
-        var showField = null, hideField = null;
-        for (var i = 0; i < fields.length; i++) {
-            if (fields[i].maxValue === 5000)
-                hideField = fields[i];
-            else
-                showField = fields[i];
-        }
-        verify(showField, "show delay field not found");
-        verify(hideField, "hide delay field not found");
+        const hideFields = fields.filter(function (f) { return f.maxValue === 5000; });
+        const showFields = fields.filter(function (f) { return f.maxValue !== 5000; });
+        compare(hideFields.length, 1, "delay fields with maxValue 5000");
+        compare(showFields.length, 1, "delay fields without maxValue 5000");
+        const hideField = hideFields[0];
+        const showField = showFields[0];
 
         showField.text = "750";
         compare(visibilityObj.timerShow, 750);
@@ -505,16 +469,14 @@ TestCase {
 
         // Checkable Buttons with a readonly dragActiveWindowEnabled/
         // closeActiveWindowEnabled mirror property.
-        const dragBtn = collect(page, function(o) {
+        const dragBtn = TreeWalk.only(page, function(o) {
             return typeof o.clicked === "function"
                 && typeof o.dragActiveWindowEnabled !== "undefined";
-        })[0];
-        const closeBtn = collect(page, function(o) {
+        }, "drag-active button");
+        const closeBtn = TreeWalk.only(page, function(o) {
             return typeof o.clicked === "function"
                 && typeof o.closeActiveWindowEnabled !== "undefined";
-        })[0];
-        verify(dragBtn, "drag-active button not found");
-        verify(closeBtn, "close-active button not found");
+        }, "close-active button");
 
         dragBtn.checked = true;
         dragBtn.clicked();

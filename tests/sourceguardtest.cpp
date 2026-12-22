@@ -445,6 +445,7 @@ private Q_SLOTS:
     void contextMenuPayload_positionsAreNamedOnlyInTheSharedHeader();
     void coprRecipe_chrootDenylist_sparesDistrosTheSpecBuilds();
     void effects_delegatesBorderDecisionToThePureLayer();
+    void configPageTests_walkTreesThroughTheSharedHelper();
 };
 
 void SourceGuardTest::libplasmaVersionGuard_seesEveryFormOfRead_data()
@@ -4890,6 +4891,28 @@ void SourceGuardTest::configWindows_shareTheirHideBordersAndBlurCode()
     const QString explorerBorders = stripped(functionBody(explorer, QStringLiteral("void WidgetExplorerView::updateEnabledBorders()")));
     QVERIFY2(explorerBorders.contains(QStringLiteral("if(isVisible()){m_enabledBorders=borders;}")),
              "the widget explorer must keep assigning its borders only while visible");
+}
+
+void SourceGuardTest::configPageTests_walkTreesThroughTheSharedHelper()
+{
+    // A hand-rolled walker that follows contentChildren is the tell: each file ended up with its own
+    // edge set and result order, so a control one walker could not reach was simply invisible to it.
+    const QStringList tests = sourcesUnder({QStringLiteral("tests/qml/pkg")}, QStringLiteral("tst_*.qml"));
+    QVERIFY2(tests.size() > 10, "no package tests found");
+
+    const QString helper = readRepoFile(QStringLiteral("tests/qml/shared/TreeWalk.js"));
+    QVERIFY2(helper.contains(QStringLiteral("contentChildren")), "tests/qml/shared/TreeWalk.js lost its contentChildren edge");
+
+    QStringList own;
+    for (const QString &abs : tests) {
+        if (readFile(abs).contains(QStringLiteral("contentChildren"))) {
+            own << relativeToRepo(abs);
+        }
+    }
+    own.sort();
+    QVERIFY2(own.isEmpty(),
+             qPrintable(QStringLiteral("these tests walk the object tree themselves; tree walking belongs in tests/qml/shared/TreeWalk.js:\n  %1")
+                            .arg(own.join(QStringLiteral("\n  ")))));
 }
 
 QTEST_GUILESS_MAIN(SourceGuardTest)

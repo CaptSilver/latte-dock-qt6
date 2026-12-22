@@ -42,4 +42,9 @@ don't game it.
 The QML coverage report lists files with no unit hit that `live-only.md` does not mention, so an
 untriaged file shows up there.
 
+To flatten an instantiated page and find a control in it, import `../shared/TreeWalk.js` and take
+a single control with `TreeWalk.only`, never `[0]`: it throws unless exactly one object matches,
+so a second match can't silently change which control a test drives. A pruned search such as
+`findInTree` in `tst_configoverlay_15.qml` is the exception; `TreeWalk` has no pruning.
+
 Run the lint before review: `python3 tests/coverage/lint_pkg_tests.py --dir tests/qml/pkg`.

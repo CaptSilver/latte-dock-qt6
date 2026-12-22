@@ -24,6 +24,7 @@
 import QtQuick
 import QtTest
 import Stage 1.0
+import "../shared/TreeWalk.js" as TreeWalk
 
 TestCase {
     id: root
@@ -139,41 +140,6 @@ TestCase {
         return page;
     }
 
-    // Depth-first collect of every object matching a predicate, descending
-    // children, resources and contentChildren (config sections nest several
-    // layouts deep, non-visual handlers live in resources). seen[] dedupes so an
-    // object reachable by more than one edge is visited once -- else its handler
-    // fires twice and a toggle nets to no change.
-    function collect(node, pred, out, seen) {
-        if (!node)
-            return out;
-        for (var s = 0; s < seen.length; s++)
-            if (seen[s] === node)
-                return out;
-        seen.push(node);
-        if (pred(node))
-            out.push(node);
-        const kids = node.children ? node.children : [];
-        for (var i = 0; i < kids.length; i++)
-            collect(kids[i], pred, out, seen);
-        const res = node.resources ? node.resources : [];
-        for (var j = 0; j < res.length; j++)
-            collect(res[j], pred, out, seen);
-        const cc = node.contentChildren ? node.contentChildren : [];
-        for (var k = 0; k < cc.length; k++)
-            collect(cc[k], pred, out, seen);
-        return out;
-    }
-
-    // LatteComponents.CheckBox is a PlasmaComponents.CheckBox carrying the
-    // page-specific "value"/"tooltip" aliases and a "clicked" signal.
-    function isCheckBox(o) {
-        return typeof o.clicked === "function"
-            && typeof o.tooltip !== "undefined"
-            && typeof o.value !== "undefined"
-            && typeof o.checked !== "undefined";
-    }
-
     function snapshotBools() {
         var s = {};
         for (var i = 0; i < boolKeys.length; i++)
@@ -196,11 +162,10 @@ TestCase {
     function test_launcherGroupButtonsWriteLaunchersGroup() {
         cfg = makeConfig();
         const page = loadPage();
-        const btns = [];
-        collect(page, function (o) {
+        const btns = TreeWalk.collect(page, function (o) {
             return o.hasOwnProperty("group") && typeof o.group === "number"
                     && typeof o.checkable === "boolean";
-        }, btns, []);
+        });
         verify(btns.length >= 2, "expected the launcher group buttons, got " + btns.length);
 
         var exercised = 0;
@@ -257,7 +222,7 @@ TestCase {
         cfg = makeConfig();
         const page = loadPage();
 
-        const boxes = collect(page, isCheckBox, [], []);
+        const boxes = TreeWalk.collect(page, TreeWalk.isLatteCheckBox);
         compare(boxes.length, 20, "expected the 20 badge/interaction/filter/animation checkboxes");
 
         for (var i = 0; i < boxes.length; i++) {
@@ -276,18 +241,17 @@ TestCase {
 
         // HeaderSwitch: a "checked" + "tooltip" like a checkbox but exposes a
         // "pressed" *signal* (callable) and no "value" alias / combo markers.
-        const switches = collect(page, function(o) {
+        const scrollSwitch = TreeWalk.only(page, function(o) {
             return typeof o.pressed === "function"
                 && typeof o.checked !== "undefined"
                 && typeof o.value === "undefined"
                 && typeof o.currentIndex === "undefined";
-        }, [], []);
-        verify(switches.length >= 1, "scrolling HeaderSwitch not found");
+        }, "scrolling HeaderSwitch");
 
         const before = cfg.scrollTasksEnabled;
-        switches[0].pressed();
+        scrollSwitch.pressed();
         compare(cfg.scrollTasksEnabled, !before);
-        switches[0].pressed();
+        scrollSwitch.pressed();
         compare(cfg.scrollTasksEnabled, before);
     }
 }
