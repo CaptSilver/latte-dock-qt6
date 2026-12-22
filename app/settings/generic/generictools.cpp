@@ -9,6 +9,8 @@
 #include <QAction>
 #include <QApplication>
 #include <QDebug>
+#include <QIcon>
+#include <QStyleOptionButton>
 #include <QStyle>
 #include <QTextDocument>
 #include <QWidget>
@@ -410,8 +412,11 @@ void drawIcon(QPainter *painter, const QStyleOption &option, const QString &icon
 
 int primitiveCheckBoxWidth(const QStyleOptionButton &option, const QWidget *widget)
 {
-    QStyleOption copt;
-    copt.rect = option.rect;
+    // QCommonStyle only adds the indicator for a QStyleOptionButton; text and icon
+    // are cleared because they would add label spacing to the bare indicator
+    QStyleOptionButton copt = option;
+    copt.text.clear();
+    copt.icon = QIcon();
     int w = QApplication::style()->sizeFromContents(QStyle::CT_CheckBox, &copt, QSize(0, option.rect.height()), widget).width();
     w = w > 0 ? w : option.rect.height() - 2*MARGIN;
     return w;

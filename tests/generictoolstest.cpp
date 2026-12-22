@@ -11,9 +11,12 @@
 #include <QIcon>
 #include <QImage>
 #include <QPainter>
+#include <QPixmap>
 #include <QRect>
+#include <QScopeGuard>
 #include <QStringList>
 #include <QStyle>
+#include <QStyleFactory>
 #include <QStyleOption>
 #include <QStyleOptionButton>
 #include <QStyleOptionMenuItem>
@@ -179,6 +182,7 @@ private Q_SLOTS:
     void remainedFromColorSchemeIconDelegatesWhenAligned();
     void remainedFromLayoutIconLeftDelegates();
     void primitiveCheckBoxWidthIsPositive();
+    void primitiveCheckBoxWidthIsTheIndicatorNotTheRowHeight();
     void remainedFromCheckBoxShrinksFromLeft();
     void remainedFromCheckBoxRtlKeepsX();
     void remainedFromChangesIndicatorRtlShiftsX();
@@ -608,6 +612,35 @@ void GenericToolsTest::primitiveCheckBoxWidthIsPositive()
     QStyleOptionButton opt;
     opt.rect = QRect(0, 0, 200, 30);
     QVERIFY(primitiveCheckBoxWidth(opt) > 0);
+}
+
+void GenericToolsTest::primitiveCheckBoxWidthIsTheIndicatorNotTheRowHeight()
+{
+    // Fusion measures the indicator only for a real QStyleOptionButton; Breeze
+    // hides the difference
+    const QString previous = QApplication::style()->name();
+    QVERIFY(!previous.isEmpty());
+    QStyle *fusion = QStyleFactory::create(QStringLiteral("Fusion"));
+    QVERIFY(fusion);
+    auto restore = qScopeGuard([&] { QApplication::setStyle(previous); });
+    QApplication::setStyle(fusion);
+
+    QStyleOptionButton shortRow;
+    shortRow.rect = QRect(0, 0, 200, 22);
+    QStyleOptionButton tallRow;
+    tallRow.rect = QRect(0, 0, 200, 64);
+
+    QCOMPARE(primitiveCheckBoxWidth(shortRow), primitiveCheckBoxWidth(tallRow));
+    QCOMPARE(primitiveCheckBoxWidth(shortRow), QApplication::style()->pixelMetric(QStyle::PM_IndicatorWidth, &shortRow));
+
+    const int bare = primitiveCheckBoxWidth(tallRow);
+    tallRow.text = QStringLiteral("label");
+    QCOMPARE(primitiveCheckBoxWidth(tallRow), bare);
+
+    QPixmap px(16, 16);
+    px.fill(Qt::red);
+    tallRow.icon = QIcon(px);
+    QCOMPARE(primitiveCheckBoxWidth(tallRow), bare);
 }
 
 void GenericToolsTest::remainedFromCheckBoxShrinksFromLeft()
