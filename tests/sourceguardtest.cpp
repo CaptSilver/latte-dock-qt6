@@ -406,6 +406,7 @@ private Q_SLOTS:
     void buildPortability_qtTestIsRequiredOnlyByTheTestTree();
     void buildPortability_widgetsAddonsIsFoundAndLinkedWhereItIsUsed();
     void viewSettingsFactory_isTheOnlySettingsWindowDeleter();
+    void indicatorDestructor_freesExactlyItsParentlessObjects();
     void view_readsTheSettingsWindowThroughTheFactory();
     void packageConfigReadsResolveToASchemaEntry();
     void tasksContextMenu_groupingItemFollowsTheGroupingSetting();
@@ -3757,6 +3758,46 @@ void SourceGuardTest::viewSettingsFactory_isTheOnlySettingsWindowDeleter()
     QVERIFY2(!viewDtor.isEmpty(), "View::~View() not found");
     QVERIFY2(!viewDtor.contains(QStringLiteral("m_primaryConfigView")),
              "~View must not be a second deleter for the settings window");
+}
+
+void SourceGuardTest::indicatorDestructor_freesExactlyItsParentlessObjects()
+{
+    // Every Latte::View owns an Indicator, and the Plasma-style component it creates has no
+    // QObject parent, so it leaked once per dock removed or recreated. The destructor must free
+    // the parentless objects and only those: the children go with ~QObject. Nothing here is
+    // observable from a test, since an Indicator can only be built from a live Latte::View
+    // (abstract, needs a compositor), so the ownership is pinned in the source text.
+    const QString source = withoutComments(readRepoFile(QStringLiteral("app/view/indicator/indicator.cpp")));
+    QVERIFY2(!source.isEmpty(), "indicator.cpp is unreadable");
+    const QString dtor = stripped(functionBody(source, QStringLiteral("Indicator::~Indicator()")));
+    QVERIFY2(!dtor.isEmpty(), "Indicator::~Indicator() not found");
+
+    QVERIFY2(dtor.contains(QStringLiteral("m_component->deleteLater();")),
+             "m_component is created without a parent, so ~Indicator() must deleteLater() it");
+    QVERIFY2(dtor.contains(QStringLiteral("m_plasmaComponent->deleteLater();")),
+             "the plasma component is created without a parent, so ~Indicator() must deleteLater() it");
+    QVERIFY2(dtor.contains(QStringLiteral("m_configLoader->deleteLater();")),
+             "m_configLoader is created without a parent, so ~Indicator() must deleteLater() it");
+    QVERIFY2(!dtor.contains(QStringLiteral("m_configuration->deleteLater();")),
+             "m_configuration is a child, freed by ~QObject: drop this redundant deleteLater()");
+    QVERIFY2(!dtor.contains(QStringLiteral("m_info->deleteLater();")),
+             "m_info is a child, freed by ~QObject: drop this redundant deleteLater()");
+
+    // Tie the destructor to the creation sites, so a later re-parenting is caught here and the
+    // matching destructor line gets dropped instead of left redundant.
+    const QString flat = stripped(source);
+    QVERIFY2(flat.count(QStringLiteral("newQQmlComponent(")) == 2,
+             "a new QQmlComponent appeared or went away: check it is freed in ~Indicator() if parentless");
+    QVERIFY2(flat.contains(QStringLiteral("m_component=newQQmlComponent(m_view->rootContext()->engine(),uiPath);")),
+             "m_component gained a parent: drop its deleteLater() from ~Indicator()");
+    QVERIFY2(flat.contains(QStringLiteral("m_plasmaComponent=newQQmlComponent(m_view->rootContext()->engine(),uiPath);")),
+             "the plasma component gained a parent: drop its deleteLater() from ~Indicator()");
+    QVERIFY2(flat.contains(QStringLiteral(".group(m_metadata.pluginId()),&file);")),
+             "m_configLoader gained a parent: drop its deleteLater() from ~Indicator()");
+    QVERIFY2(flat.contains(QStringLiteral("m_configuration=newKConfigPropertyMap(m_configLoader,this);")),
+             "m_configuration is no longer a child of the Indicator: it needs a deleteLater() in ~Indicator()");
+    QVERIFY2(flat.contains(QStringLiteral("m_info(newIndicatorPart::Info(this))")),
+             "m_info is no longer a child of the Indicator: it needs a deleteLater() in ~Indicator()");
 }
 
 void SourceGuardTest::view_readsTheSettingsWindowThroughTheFactory()

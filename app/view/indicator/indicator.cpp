@@ -66,20 +66,18 @@ Indicator::~Indicator()
 {
     unloadIndicators();
 
+    // These three are created without a QObject parent; everything else the Indicator makes is
+    // its child and goes with ~QObject.
     if (m_component) {
         m_component->deleteLater();
     }
 
+    if (m_plasmaComponent) {
+        m_plasmaComponent->deleteLater();
+    }
+
     if (m_configLoader) {
         m_configLoader->deleteLater();
-    }
-
-    if (m_configuration) {
-        m_configuration->deleteLater();
-    }
-
-    if (m_info) {
-        m_info->deleteLater();
     }
 }
 
