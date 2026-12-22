@@ -83,7 +83,8 @@ int Colors::columnCount(const QModelIndex &parent) const
         return 0;
     }
 
-    return TEXTCOLORROLE+1;
+    //! one column; the color's fields are roles, not columns
+    return 1;
 }
 
 int Colors::row(const QString &id)
@@ -100,7 +101,6 @@ int Colors::row(const QString &id)
 QVariant Colors::data(const QModelIndex &index, int role) const
 {
     const int row = index.row();
-    int column = index.column();
 
     if (row < 0 || row >= rowCount()) {
         return QVariant{};
@@ -109,7 +109,7 @@ QVariant Colors::data(const QModelIndex &index, int role) const
     if (role == NAMEROLE || role == Qt::DisplayRole) {
         return m_colorsTable[row].name;
     } else if (role == IDROLE) {
-            return m_colorsTable[row].id;
+        return m_colorsTable[row].id;
     } else if (role == PATHROLE) {
         return m_colorsTable[row].path;
     } else if (role == TEXTCOLORROLE) {

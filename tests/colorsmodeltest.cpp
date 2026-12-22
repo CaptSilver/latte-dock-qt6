@@ -16,6 +16,7 @@
 
 #include "settings/detailsdialog/colorsmodel.h"
 
+#include <QAbstractItemModelTester>
 #include <QComboBox>
 #include <QModelIndex>
 #include <QString>
@@ -32,6 +33,7 @@ private Q_SLOTS:
     void initTestCase();
 
     void publishesTheBuiltInColors();
+    void exposesASingleColumn();
     void rowLookupAnswersMinusOneForUnknownIds();
     void colorPathAppendsTheCanvasFileName();
     void dataReturnsTheColorRoles();
@@ -57,7 +59,20 @@ void ColorsModelTest::publishesTheBuiltInColors()
 
     QCOMPARE(colors.rowCount(), 11);
     QCOMPARE(colors.rowCount(QModelIndex()), 11);
-    QCOMPARE(colors.columnCount(QModelIndex()), int(Colors::TEXTCOLORROLE) + 1);
+    QCOMPARE(colors.columnCount(QModelIndex()), 1);
+}
+
+void ColorsModelTest::exposesASingleColumn()
+{
+    Colors colors(nullptr, m_canvasPath);
+
+    QCOMPARE(colors.columnCount(QModelIndex()), 1);
+    //! the fields are roles on column 0; there is no second column to index
+    QVERIFY(colors.index(0, 0).isValid());
+    QVERIFY(!colors.index(0, 1).isValid());
+    QVERIFY(!colors.hasIndex(0, int(Colors::TEXTCOLORROLE)));
+
+    QAbstractItemModelTester tester(&colors, QAbstractItemModelTester::FailureReportingMode::QtTest);
 }
 
 void ColorsModelTest::rowLookupAnswersMinusOneForUnknownIds()
