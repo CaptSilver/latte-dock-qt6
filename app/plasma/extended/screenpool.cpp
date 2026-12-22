@@ -110,7 +110,8 @@ int ScreenPool::id(const QString &connector) const
 {
     if (!m_idForConnector.contains(connector)) {
         //! return 0 for primary screen, -1 for not found
-        return m_primaryWatcher->primaryScreen()->name() == connector ? 0 : -1;
+        const QScreen *primary = m_primaryWatcher->primaryScreen();
+        return (primary && primary->name() == connector) ? 0 : -1;
     }
 
     return m_idForConnector.value(connector);
@@ -119,7 +120,9 @@ int ScreenPool::id(const QString &connector) const
 QString ScreenPool::connector(int id) const
 {
     if (!m_connectorForId.contains(id)) {
-        return id == 0 ? qGuiApp->primaryScreen()->name() : QString();
+        //! primaryScreen() is null while no monitor is attached
+        const QScreen *primary = (id == 0 ? qGuiApp->primaryScreen() : nullptr);
+        return primary ? primary->name() : QString();
     }
 
     return m_connectorForId.value(id);

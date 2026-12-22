@@ -437,6 +437,24 @@ target_include_directories(screenpooltest PRIVATE
     ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/app/data ${CMAKE_BINARY_DIR}/app)
 set_tests_properties(screenpooltest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The Plasma-extended pool with no monitor attached: qGuiApp->primaryScreen() is null.
+ecm_add_test(plasmascreenpoolnoscreenstest.cpp
+    ${CMAKE_SOURCE_DIR}/app/plasma/extended/screenpool.cpp
+    ${CMAKE_SOURCE_DIR}/app/primaryoutputwatcher.cpp
+    ${CMAKE_BINARY_DIR}/app/qwayland-kde-primary-output-v1.cpp
+    ${CMAKE_BINARY_DIR}/app/wayland-kde-primary-output-v1-protocol.c
+    ${CMAKE_SOURCE_DIR}/app/tools/commontools.cpp
+    TEST_NAME plasmascreenpoolnoscreenstest
+    LINK_LIBRARIES Qt6::Test Qt6::Core Qt6::Gui Qt6::WaylandClient
+        KF6::ConfigCore KF6::CoreAddons KF6::I18n KF6::WindowSystem
+        Plasma::Plasma Plasma::KWaylandClient Wayland::Client
+)
+add_dependencies(plasmascreenpoolnoscreenstest lattedock-objs)
+target_include_directories(plasmascreenpoolnoscreenstest PRIVATE
+    ${CMAKE_SOURCE_DIR}/app ${CMAKE_BINARY_DIR}/app)
+set_tests_properties(plasmascreenpoolnoscreenstest PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen:configfile=${CMAKE_CURRENT_SOURCE_DIR}/offscreen-no-screens.json;${LATTE_NO_SESSION_BUS}")
+
 qt_wrap_cpp(coretypesenumtest_MOC_SRCS ${CMAKE_BINARY_DIR}/app/coretypes.h)
 ecm_add_test(coretypesenumtest.cpp ${coretypesenumtest_MOC_SRCS}
     TEST_NAME coretypesenumtest
@@ -1209,7 +1227,7 @@ if(LATTE_COVERAGE)
         editmodehandleactiontest smartlauncheritemtest tasksbackendtest covselftest
         debugoutputtest
         datatypestest commontoolstest layoutmanagertest settingsmodelstest wmtoolstest
-        shortcutstest viewmodelstest screenpooltest coretoolstest generictoolstest
+        shortcutstest viewmodelstest screenpooltest plasmascreenpoolnoscreenstest coretoolstest generictoolstest
         menuitemsizehinttest
         addviewdecisiontest viewcontainertransitiontest activitysetalgebratest qmlinvoketest itemhittest
         settingsnameutilstest iconsourceclassifiertest windowtrackingpredicatestest extraviewhintstest

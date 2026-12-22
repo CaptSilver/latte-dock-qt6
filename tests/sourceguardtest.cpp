@@ -564,8 +564,9 @@ void SourceGuardTest::containmentInterface_updateContainmentConfigProperty_guard
 void SourceGuardTest::primaryScreen_dereferencesAreNullGuarded()
 {
     // qGuiApp->primaryScreen() can be null (all monitors off / transient unplug),
-    // so every site that dereferences it must guard first. No headless repro: the
-    // offscreen QPA always reports a screen.
+    // so every site that dereferences it must guard first. An offscreen config file with
+    // an empty "screens" list reproduces it headlessly, which is how the Plasma-extended
+    // pool is covered (plasmascreenpoolnoscreenstest); the sites below are pinned by text.
     const QString screenPool = stripped(functionBody(readRepoFile(QStringLiteral("app/screenpool.cpp")),
                                                      QStringLiteral("int ScreenPool::primaryScreenId() const")));
     QVERIFY2(screenPool.contains(QStringLiteral("if(!primary){returnNOSCREENID;}")),
