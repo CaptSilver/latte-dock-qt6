@@ -422,7 +422,8 @@ void ScriptGuardTest::testsThatBuildPlasmaObjects_runOnADeadSessionBus()
     // A Plasma::Containment or Applet creates a KActivities::Info, which starts kactivitymanagerd
     // on whatever session bus the process can reach. The variable has to be defined before the
     // first test is added: CMake expands an unset variable to nothing without a word, and the
-    // test then runs on the live bus.
+    // test then runs on the live bus. The list also holds tests whose subject talks to KWin or
+    // Unity over the bus directly, which a live bus would let it drive for real.
     const QString cmake = readRepoFile(QStringLiteral("tests/CMakeLists.txt"));
     QVERIFY2(!cmake.isEmpty(), "tests/CMakeLists.txt unreadable");
 
@@ -434,7 +435,8 @@ void ScriptGuardTest::testsThatBuildPlasmaObjects_runOnADeadSessionBus()
     QCOMPARE(cmake.count(QStringLiteral("DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent")), 1);
 
     for (const char *test : {"alternativescreateapplettest", "viewmodelstest", "appletremovaltest",
-                             "plasmascreenidtest", "universalsettingstest"}) {
+                             "plasmascreenidtest", "universalsettingstest", "smartlauncheritemtest",
+                             "tasksbackendtest"}) {
         const int at = cmake.indexOf(QStringLiteral("set_tests_properties(%1 PROPERTIES").arg(QLatin1String(test)));
         QVERIFY2(at != -1, test);
         const int end = cmake.indexOf(QLatin1Char(')'), at);

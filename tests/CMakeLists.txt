@@ -1118,13 +1118,18 @@ ecm_add_test(${tasksbackendtest_SRCS}
         KF6::KIOCore KF6::KIOGui KF6::KIOFileWidgets KF6::Notifications KF6::WindowSystem
 )
 target_include_directories(tasksbackendtest PRIVATE ${CMAKE_SOURCE_DIR}/plasmoid/plugin ${CMAKE_CURRENT_BINARY_DIR})
+# Backend's constructor watches org.kde.KWin.Effect.WindowView1 and asks the bus whether it
+# is registered, and its hover and window-view calls go straight to KWin. On a reachable
+# bus that is the developer's compositor.
+set_tests_properties(tasksbackendtest PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;${LATTE_NO_SESSION_BUS}")
 
 # These start a QGuiApplication without choosing a platform: with a display in the
 # environment they connect to the live session, without one they abort.
 foreach(_offscreen_test
         settingsmodelstest screengeometrycalculatortest layershellmappingtest
         windowinfowraptest visibilityrevealtest appletzoomsizetest panelbackgroundtest
-        configcontrolstest contextmenudefaulttest editmodehandleactiontest tasksbackendtest)
+        configcontrolstest contextmenudefaulttest editmodehandleactiontest)
     set_tests_properties(${_offscreen_test} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endforeach()
 

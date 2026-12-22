@@ -6,6 +6,7 @@
 
 #include <QtTest>
 
+#include <QDBusConnection>
 #include <QFile>
 #include <QJsonArray>
 #include <QQuickItem>
@@ -19,6 +20,7 @@ class TasksBackendTest : public QObject
 {
     Q_OBJECT
 private Q_SLOTS:
+    void initTestCase();
     void isApplicationDetectsDesktopFiles();
     void isApplicationRejectsPlainFiles();
     void applicationCategoriesReadsCategories();
@@ -45,6 +47,12 @@ QString TasksBackendTest::writeFile(const QTemporaryDir &dir, const QString &nam
     QTextStream(&f) << body;
     f.close();
     return path;
+}
+
+void TasksBackendTest::initTestCase()
+{
+    QVERIFY2(!QDBusConnection::sessionBus().isConnected(),
+             "a reachable session bus lets Backend watch and call the developer's KWin");
 }
 
 void TasksBackendTest::isApplicationDetectsDesktopFiles()
