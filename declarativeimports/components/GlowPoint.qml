@@ -30,7 +30,7 @@ Item{
     property color contrastColor: "#b0b0b0"
     property color currentColor: glowItem.showAttention ? animationColorAlpha : basicColorAlpha
 
-    property color animationColor: "red" // it is used only internally for the animation
+    property color animationColor: "red" // driven by the attention pulse, which sets it to basicColor before each ramp
     readonly property color basicColorAlpha: Qt.rgba(basicColor.r, basicColor.g, basicColor.b, glowOpacity)
     readonly property color animationColorAlpha: Qt.rgba(animationColor.r, animationColor.g, animationColor.b, glowOpacity)
     readonly property color contrastColorAlpha: Qt.rgba(contrastColor.r, contrastColor.g, contrastColor.b, Math.min(glowOpacity+0.25,1))
@@ -288,6 +288,7 @@ Item{
                     PropertyAnimation {
                         target: glowItem
                         property: "animationColor"
+                        from: glowItem.basicColor
                         to: glowItem.attentionColor
                         duration: glowItem.animation
                         easing.type: Easing.InOutQuad

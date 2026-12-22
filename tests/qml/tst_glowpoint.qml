@@ -61,8 +61,8 @@ TestCase {
 
     // The attention pulse has to drive animationColor all the way to the caller's
     // attentionColor and back down to basicColor. Green is used for the attention
-    // color on purpose: GlowPoint's animationColor default is a hard-coded "red",
-    // so a pulse that never consults attentionColor cannot pass by accident.
+    // color on purpose: it differs from basicColor (blue) and from the unused
+    // "red" default, so a pulse that never reads attentionColor cannot reach it.
     function test_attentionPulseReachesAttentionColor() {
         const glow = makeGlow({showAttention: true, showGlow: false,
                                basicColor: "#0000ff", attentionColor: "#00ff00",
@@ -81,9 +81,55 @@ TestCase {
         verify(maxBlue > 0.9, "attention pulse never returned to basicColor (peak blue " + maxBlue + ")");
     }
 
+    // Records the channels of every animationColor change as plain Numbers.
+    function recordSamples(glow) {
+        const samples = [];
+        glow.animationColorChanged.connect(function () {
+            const c = glow.animationColor;
+            samples.push({r: c.r, g: c.g, b: c.b});
+        });
+        return samples;
+    }
+
+    // The pulse has to ramp away from the idle colour, not from the hard-coded
+    // default. Neither colour here has any red, so any red comes from the default.
+    function test_firstAttentionPulseStartsFromBasicColor() {
+        const glow = makeGlow({showAttention: false, showGlow: false,
+                               basicColor: "#0000ff", attentionColor: "#00ff00",
+                               animation: 200, width: 20, height: 20});
+        const samples = recordSamples(glow);
+        glow.showAttention = true;
+        wait(300);
+        verify(samples.length > 0, "attention pulse never changed animationColor");
+        var maxRed = 0;
+        for (var i = 0; i < samples.length; i++)
+            maxRed = Math.max(maxRed, samples[i].r);
+        verify(samples[0].b > 0.99 && samples[0].g < 0.01 && samples[0].r < 0.01,
+               "first pulse did not start from basicColor (" + samples[0].r + "," + samples[0].g + "," + samples[0].b + ")");
+        verify(maxRed < 0.01, "pulse passed through a color neither basicColor nor attentionColor has (red " + maxRed + ")");
+    }
+
+    // A later episode must not resume from the colour the interrupted one left on
+    // the property, so the leftover is set explicitly to something unrelated.
+    function test_repeatAttentionEpisodeStartsFromBasicColor() {
+        const glow = makeGlow({showAttention: true, showGlow: false,
+                               basicColor: "#0000ff", attentionColor: "#00ff00",
+                               animation: 200, width: 20, height: 20});
+        wait(100);
+        glow.showAttention = false;
+        wait(50);
+        glow.animationColor = "#ffff00";
+        const samples = recordSamples(glow);
+        glow.showAttention = true;
+        wait(300);
+        verify(samples.length > 0, "repeat attention episode never changed animationColor");
+        verify(samples[0].b > 0.99 && samples[0].g < 0.01 && samples[0].r < 0.01,
+               "repeat episode did not start from basicColor (" + samples[0].r + "," + samples[0].g + "," + samples[0].b + ")");
+    }
+
     // animationColor is a plain property that outlives the Loader wrapping the
-    // pulse, so the second attention episode starts from whatever mid-transition
-    // color the first one was interrupted at. Its peak must still be attentionColor.
+    // pulse, so it still holds the first episode's interrupted mid-transition
+    // color when the second episode begins. Its peak must still be attentionColor.
     function test_attentionPeakSurvivesRepeatEpisodes() {
         const glow = makeGlow({showAttention: true, showGlow: false,
                                basicColor: "#0000ff", attentionColor: "#00ff00",
