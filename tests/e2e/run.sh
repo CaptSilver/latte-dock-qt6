@@ -6,6 +6,7 @@
 set -u
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$REPO/tests/lib/nested_kwin.sh"
+. "$REPO/tests/lib/stage_qml.sh"
 HERE="$REPO/tests/e2e"
 BUILD="${BUILD:-$REPO}"
 DOCK="$BUILD/bin/latte-dock"
@@ -25,6 +26,9 @@ trap 'rm -rf "$WORK"' EXIT
 DESTDIR="$STAGE" cmake --install "$BUILD" >"$WORK"/install.log 2>&1 \
     || { echo "stage install failed"; tail -10 "$WORK"/install.log; exit 2; }
 
+# Derived before the heredoc below: the session script is written with this expanded.
+QMLREL="$(stage_qml_rel "$STAGE")" || exit 2
+
 # Seed the sandbox with the shipped Default template. This used to copy from a stray
 # /tmp/latte-e2e-home if one happened to exist, which is a machine-specific crutch -- and it
 # did not matter anyway, because the session leaked out to the developer's real config and
@@ -42,8 +46,8 @@ export USER=lattee2e USERNAME=lattee2e
 rm -f /tmp/latte-dock.lattee2e.lock
 export QT_QPA_PLATFORM=wayland
 export XDG_DATA_DIRS="$STAGE/usr/share:\${XDG_DATA_DIRS:-/usr/share}"
-export QML_IMPORT_PATH="$STAGE/usr/lib64/qt6/qml"
-export QML2_IMPORT_PATH="$STAGE/usr/lib64/qt6/qml"
+export QML_IMPORT_PATH="$STAGE/$QMLREL"
+export QML2_IMPORT_PATH="$STAGE/$QMLREL"
 LOG="$WORK/dock.log"; : > "\$LOG"
 "$DOCK" --debug --layout Default --log-file "\$LOG" >"$WORK/dock.out" 2>&1 &
 DOCKPID=\$!

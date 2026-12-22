@@ -21,10 +21,10 @@ import re
 import sys
 from pathlib import Path
 
-# Ordered longest-first so a more-specific prefix can't be shadowed by a
-# shorter one (all current prefixes are distinct, but the ordering is cheap
-# insurance).
-PREFIX_MAP: list[tuple[str, str]] = [
+# Staged prefix -> repo-relative prefix for the package trees, whose install location does not
+# depend on the platform. The org.kde.latte QML modules install under ECM's QML dir, which
+# differs between distros, so their prefixes are built from the caller's --qml-rel.
+PACKAGE_PREFIXES: list[tuple[str, str]] = [
     (
         "usr/share/plasma/plasmoids/org.kde.latte.plasmoid/contents",
         "plasmoid/package/contents",
@@ -37,26 +37,23 @@ PREFIX_MAP: list[tuple[str, str]] = [
         "usr/share/plasma/shells/org.kde.latte.shell/contents",
         "shell/package/contents",
     ),
-    (
-        "usr/lib64/qt6/qml/org/kde/latte/components",
-        "declarativeimports/components",
-    ),
-    (
-        "usr/lib64/qt6/qml/org/kde/latte/core",
-        "declarativeimports/core",
-    ),
-    (
-        "usr/lib64/qt6/qml/org/kde/latte/abilities",
-        "declarativeimports/abilities",
-    ),
 ]
 
-# Sort by descending length so the longest match wins if prefixes ever overlap.
-PREFIX_MAP.sort(key=lambda pair: len(pair[0]), reverse=True)
+MODULES = ("components", "core", "abilities")
 
 
-def remap(s: str) -> str:
-    for staged, repo in PREFIX_MAP:
+def prefix_map(qml_rel: str) -> list[tuple[str, str]]:
+    """The staged -> repo-relative prefixes for a stage whose QML modules live in qml_rel."""
+    qml_rel = qml_rel.rstrip("/")
+    modules = [
+        (f"{qml_rel}/org/kde/latte/{name}", f"declarativeimports/{name}") for name in MODULES
+    ]
+    # Sort by descending length so the longest match wins if prefixes ever overlap.
+    return sorted(PACKAGE_PREFIXES + modules, key=lambda pair: len(pair[0]), reverse=True)
+
+
+def remap(s: str, prefixes: list[tuple[str, str]]) -> str:
+    for staged, repo in prefixes:
         if s.startswith(staged):
             return repo + s[len(staged):]
     return s
@@ -68,13 +65,17 @@ def remap(s: str) -> str:
 _TICK = re.compile(r"(__COV_TICK__:)([^\s\"]+)")
 
 
-def remap_runlog(text: str) -> str:
-    return _TICK.sub(lambda m: m.group(1) + remap(m.group(2)), text)
+def remap_runlog(text: str, prefixes: list[tuple[str, str]]) -> str:
+    return _TICK.sub(lambda m: m.group(1) + remap(m.group(2), prefixes), text)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Rewrite staged install paths in a QML coverage catalog (or runlog) to repo-relative paths."
+    )
+    parser.add_argument(
+        "--qml-rel", required=True,
+        help="Stage-relative directory holding the org.kde.latte QML modules (for example usr/lib/x86_64-linux-gnu/qt6/qml).",
     )
     parser.add_argument(
         "--catalog", action="append", default=[],
@@ -87,12 +88,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--runlog-out", help="Output path for the remapped runlog.")
     args = parser.parse_args(argv)
+    prefixes = prefix_map(args.qml_rel)
 
     if args.runlog:
         if not args.runlog_out:
             parser.error("--runlog requires --runlog-out")
         text = Path(args.runlog).read_text(encoding="utf-8", errors="replace")
-        Path(args.runlog_out).write_text(remap_runlog(text), encoding="utf-8")
+        Path(args.runlog_out).write_text(remap_runlog(text, prefixes), encoding="utf-8")
         return 0
 
     if not args.catalog or not args.out:
@@ -103,8 +105,8 @@ def main(argv: list[str] | None = None) -> int:
     for path in args.catalog:
         catalog = json.loads(Path(path).read_text(encoding="utf-8"))
         for unit in catalog.get("units", []):
-            unit["file"] = remap(unit["file"])
-            unit["key"] = remap(unit["key"])
+            unit["file"] = remap(unit["file"], prefixes)
+            unit["key"] = remap(unit["key"], prefixes)
             if unit["key"] not in seen:
                 seen[unit["key"]] = True
                 merged_units.append(unit)

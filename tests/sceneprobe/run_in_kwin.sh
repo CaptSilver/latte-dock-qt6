@@ -2,7 +2,7 @@
 # Run a command under a throwaway nested kwin_wayland session so it gets a Vulkan-capable
 # wayland QPA. Device mode is controlled by SCENEPROBE_DEVICE (default: lavapipe).
 #   lavapipe  — Mesa software Vulkan, LP_NUM_THREADS=0 for determinism
-#   dgpu      — hardware RADV on the discrete AMD RX 9070 XT (MESA_VK_DEVICE_SELECT=1002:7550)
+#   dgpu      — hardware RADV on the card named by the caller's MESA_VK_DEVICE_SELECT
 # Emits ONLY the probe's own transcript and exits with its exit code. Unlike the e2e and
 # capture harnesses, this one's caller redirects to a file and prints it only on failure, so
 # streaming buys nothing here and costs a readable verdict: the "N px differ" line ends up
@@ -19,10 +19,15 @@ case "$DEV" in
     DEV_ENV='LP_NUM_THREADS=0'
     ;;
   dgpu)
+    # A machine with an integrated and a discrete GPU exposes two Vulkan devices and the loader
+    # picks one by its own order, so the card has to be chosen explicitly. It is the caller's to
+    # name: a default here would be one machine's hardware.
+    if [ -z "${MESA_VK_DEVICE_SELECT:-}" ]; then
+        echo "dgpu mode needs MESA_VK_DEVICE_SELECT=<vendor>:<device> for the card to render on (MESA_VK_DEVICE_SELECT=list vulkaninfo prints the candidates)" >&2
+        exit 2
+    fi
     ICD="$(vulkan_icd radeon)" || exit 2
-    # pin the discrete RX 9070 XT (vendorID:deviceID 1002:7550); the box also exposes
-    # the 9950X3D integrated Radeon (1002:13c0) so explicit selection is mandatory
-    DEV_ENV='MESA_VK_DEVICE_SELECT=1002:7550'
+    DEV_ENV="MESA_VK_DEVICE_SELECT=$(printf '%q' "$MESA_VK_DEVICE_SELECT")"
     ;;
   *) echo "unknown SCENEPROBE_DEVICE: $DEV" >&2; exit 2;;
 esac

@@ -160,6 +160,16 @@ private Q_SLOTS:
     void cxxCovExport_failsWithNothingToExport();
     void cxxCovReport_passesTheRepoRoot();
     void cxxCoverageExport_isDefinedOnce();
+    void stageQmlRel_reportsWhereTheStagePutTheModules_data();
+    void stageQmlRel_reportsWhereTheStagePutTheModules();
+    void stageQmlRel_failsLoudlyWithNoModule();
+    void loadCompile_compilesTheModulesWhereverTheStagePutThem();
+    void interactionRunner_importsTheStagesOwnQmlDir();
+    void liveHarnesses_importTheStagesOwnQmlDir_data();
+    void liveHarnesses_importTheStagesOwnQmlDir();
+    void stagedQmlDir_isDerivedInOnePlace();
+    void renderGateDgpu_takesTheDeviceFromTheCaller();
+    void renderGateDgpu_refusesWithoutADevice();
 };
 
 void ScriptGuardTest::uninstall_doesNotReadTheStaleBuildManifest()
@@ -833,6 +843,8 @@ void ScriptGuardTest::loadCompile_reportsItsSkippedFilesAsUnchecked()
     QVERIFY(QDir().mkpath(shell));
     QVERIFY(!writeExecutable(shell, QStringLiteral("Skipped.qml"), QStringLiteral("import org.kde.latte.private.app 0.1 as LatteApp\n")).isEmpty());
     QVERIFY(!writeExecutable(shell, QStringLiteral("Kept.qml"), QStringLiteral("import QtQuick\n")).isEmpty());
+    // The script asks the stage where the Latte modules went, so the stage needs a module dir.
+    QVERIFY(QDir().mkpath(tmp.path() + QStringLiteral("/usr/lib64/qt6/qml/org/kde/latte")));
 
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("STAGE"), tmp.path());
@@ -1578,6 +1590,302 @@ void ScriptGuardTest::cxxCoverageExport_isDefinedOnce()
     const QString live = readRepoFile(QStringLiteral("tests/coverage/live_capture.sh"));
     QVERIFY2(live.contains(QStringLiteral("OUT=\"${OUT:-")), "live_capture.sh should honour an inherited OUT like cxx_coverage.sh");
     QVERIFY2(live.contains(QStringLiteral("no headless profraw")), "live_capture.sh should refuse to label a live-only number headless+live");
+}
+
+static const QString s_multiarchQmlRel = QStringLiteral("usr/lib/x86_64-linux-gnu/qt6/qml");
+
+//! stage_qml_rel's answer for `stage`, through the same bash -c source-and-call pattern as
+//! runVulkanIcd, with the stage passed as an argument so no path is spliced into a command line.
+static std::tuple<int, QString, QString> runStageQmlRel(const QString &stage)
+{
+    QProcess p;
+    p.start(QStringLiteral("bash"),
+            {QStringLiteral("-c"), QStringLiteral(". \"$1\"; stage_qml_rel \"$2\""), QStringLiteral("_"),
+             repoPath(QStringLiteral("tests/lib/stage_qml.sh")), stage});
+    if (!p.waitForFinished(30000)) {
+        return {-1, QString(), QStringLiteral("stage_qml_rel did not terminate")};
+    }
+    return {p.exitCode(),
+            QString::fromUtf8(p.readAllStandardOutput()).trimmed(),
+            QString::fromUtf8(p.readAllStandardError()).trimmed()};
+}
+
+void ScriptGuardTest::stageQmlRel_reportsWhereTheStagePutTheModules_data()
+{
+    QTest::addColumn<QString>("rel");
+
+    QTest::newRow("lib64 layout") << QStringLiteral("usr/lib64/qt6/qml");
+    QTest::newRow("multiarch layout") << s_multiarchQmlRel;
+}
+
+void ScriptGuardTest::stageQmlRel_reportsWhereTheStagePutTheModules()
+{
+    QFETCH(QString, rel);
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QVERIFY(QDir().mkpath(tmp.path() + QLatin1Char('/') + rel + QStringLiteral("/org/kde/latte/core")));
+
+    const auto [code, out, err] = runStageQmlRel(tmp.path());
+    QVERIFY2(code == 0, qPrintable(err));
+    QCOMPARE(out, rel);
+}
+
+void ScriptGuardTest::stageQmlRel_failsLoudlyWithNoModule()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+
+    const auto [code, out, err] = runStageQmlRel(tmp.path());
+    QVERIFY2(code != 0, "an empty stage has no module dir to report");
+    QVERIFY2(out.isEmpty(), qPrintable(out));
+    QVERIFY2(err.contains(tmp.path()), qPrintable(err));
+}
+
+//! A staged install holding one Latte module file under the multiarch layout and one shell file.
+static bool seedMultiarchStage(const QString &stage)
+{
+    const QString shell = stage + QStringLiteral("/usr/share/plasma/shells/org.kde.latte.shell");
+    const QString module = stage + QLatin1Char('/') + s_multiarchQmlRel + QStringLiteral("/org/kde/latte/components");
+    return QDir().mkpath(shell) && QDir().mkpath(module)
+        && !writeExecutable(shell, QStringLiteral("Kept.qml"), QStringLiteral("import QtQuick\n")).isEmpty()
+        && !writeExecutable(module, QStringLiteral("Probe.qml"), QStringLiteral("import QtQuick\n")).isEmpty();
+}
+
+//! Runs `script` with STAGE and a recording QMLTESTRUNNER. `recorder` is the runner's body; it
+//! gets $FAKE_OUT as the directory to leave its evidence in.
+static std::tuple<int, QString> runStagedRunner(const QString &tmp, const QString &script, const QString &recorder)
+{
+    const QString runner = writeExecutable(tmp, QStringLiteral("qmltestrunner"), QStringLiteral("#!/bin/bash\n") + recorder);
+    if (runner.isEmpty()) {
+        return {-1, QStringLiteral("could not write the fake runner")};
+    }
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("STAGE"), tmp);
+    env.insert(QStringLiteral("QMLTESTRUNNER"), runner);
+    env.insert(QStringLiteral("FAKE_OUT"), tmp);
+    env.insert(QStringLiteral("TMPDIR"), tmp);
+
+    QProcess p;
+    p.setProcessEnvironment(env);
+    p.setProcessChannelMode(QProcess::MergedChannels);
+    p.start(QStringLiteral("bash"), {repoPath(script)});
+    if (!p.waitForFinished(60000)) {
+        p.kill();
+        p.waitForFinished();
+        return {-1, script + QStringLiteral(" did not terminate")};
+    }
+    return {p.exitCode(), QString::fromUtf8(p.readAll())};
+}
+
+void ScriptGuardTest::loadCompile_compilesTheModulesWhereverTheStagePutThem()
+{
+    // KDE_INSTALL_QMLDIR is lib64 on Fedora and lib/<triplet> on Debian. A script that spells
+    // lib64 compiles no module file on the second kind of machine and still says it passed.
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QVERIFY(seedMultiarchStage(tmp.path()));
+
+    const auto [code, out] = runStagedRunner(tmp.path(), QStringLiteral("tests/manual/qml_load_compile.sh"),
+                                             QStringLiteral("printf '%s\\n' \"$@\" > \"$FAKE_OUT/args\"\n"
+                                                            "while [ $# -gt 0 ]; do [ \"$1\" = -input ] && cp \"$2\" \"$FAKE_OUT/input.qml\"; shift; done\n"));
+    QVERIFY2(code == 0, qPrintable(out));
+
+    const QString args = slurpFile(tmp.filePath(QStringLiteral("args")));
+    QVERIFY2(args.split(QLatin1Char('\n')).contains(QStringLiteral("%1/%2").arg(tmp.path(), s_multiarchQmlRel)),
+             qPrintable(QStringLiteral("no -import of the stage's own module dir in: %1").arg(args)));
+    QVERIFY2(slurpFile(tmp.filePath(QStringLiteral("input.qml"))).contains(QStringLiteral("Probe.qml")),
+             qPrintable(QStringLiteral("the staged module file was not compiled: %1").arg(out)));
+}
+
+void ScriptGuardTest::interactionRunner_importsTheStagesOwnQmlDir()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QVERIFY(seedMultiarchStage(tmp.path()));
+
+    const auto [code, out] = runStagedRunner(tmp.path(), QStringLiteral("tests/manual/qml_interaction_test.sh"),
+                                             QStringLiteral("printf '%s\\n' \"$*\" >> \"$FAKE_OUT/calls\"\n"));
+    QVERIFY2(code == 0, qPrintable(out));
+
+    const QStringList calls = slurpFile(tmp.filePath(QStringLiteral("calls"))).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    QVERIFY2(!calls.isEmpty(), qPrintable(out));
+    const QString needle = QStringLiteral("-import %1/%2").arg(tmp.path(), s_multiarchQmlRel);
+    for (const QString &call : calls) {
+        QVERIFY2(call.contains(needle), qPrintable(call));
+    }
+}
+
+//! What a live harness did before it reached its compositor.
+struct HarnessRun
+{
+    QString out;
+    bool busRan = false;
+    bool kwinRan = false;
+    QString session;
+};
+
+//! Drives a script that ends in launch_nested_kwin as far as the launcher, with fakes first on PATH:
+//! `cmake` stages an empty Latte module dir in the multiarch layout, `dbus-run-session` copies the
+//! session script it was handed and returns WITHOUT running it, and `kwin_wayland` only records that
+//! it ran. The session script of a live harness starts the dock, so letting the fake bus run it
+//! would be a real run; the kwin marker is the second line of defence if the fake ever falls off PATH.
+static HarnessRun runHarnessToTheLauncher(const QString &tmp, const QString &script, const QStringList &args,
+                                          const QHash<QString, QString> &extraEnv)
+{
+    HarnessRun run;
+    const QString bin = tmp + QStringLiteral("/bin");
+    const QString fakeOut = tmp + QStringLiteral("/fake-out");
+    if (!QDir().mkpath(bin) || !QDir().mkpath(fakeOut)) {
+        run.out = QStringLiteral("could not create the fake tool directories");
+        return run;
+    }
+    const bool wrote = !writeExecutable(bin, QStringLiteral("cmake"),
+                                        QStringLiteral("#!/bin/bash\nmkdir -p \"$DESTDIR/%1/org/kde/latte\"\nexit 0\n").arg(s_multiarchQmlRel)).isEmpty()
+        && !writeExecutable(bin, QStringLiteral("dbus-run-session"),
+                            QStringLiteral("#!/bin/bash\ncp \"${@: -1}\" \"$FAKE_OUT/session.sh\"\ntouch \"$FAKE_OUT/bus-ran\"\nexit 0\n")).isEmpty()
+        && !writeExecutable(bin, QStringLiteral("kwin_wayland"), QStringLiteral("#!/bin/bash\ntouch \"$FAKE_OUT/kwin-ran\"\nexit 1\n")).isEmpty();
+    if (!wrote) {
+        run.out = QStringLiteral("could not write the fake tools");
+        return run;
+    }
+    seedIcd(tmp, QStringLiteral("lvp_icd.json"));
+    seedIcd(tmp, QStringLiteral("radeon_icd.json"));
+
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("PATH"), bin + QLatin1Char(':') + env.value(QStringLiteral("PATH")));
+    env.insert(QStringLiteral("FAKE_OUT"), fakeOut);
+    env.insert(QStringLiteral("VULKAN_ICD_DIR"), tmp);
+    env.insert(QStringLiteral("TMPDIR"), tmp);
+    env.insert(QStringLiteral("HOME"), tmp);
+    env.insert(QStringLiteral("XDG_DATA_HOME"), tmp + QStringLiteral("/xdg/data"));
+    env.insert(QStringLiteral("XDG_CONFIG_HOME"), tmp + QStringLiteral("/xdg/config"));
+    env.insert(QStringLiteral("XDG_STATE_HOME"), tmp + QStringLiteral("/xdg/state"));
+    env.insert(QStringLiteral("XDG_CACHE_HOME"), tmp + QStringLiteral("/xdg/cache"));
+    env.insert(QStringLiteral("DBUS_SESSION_BUS_ADDRESS"), QStringLiteral("unix:path=/nonexistent"));
+    env.remove(QStringLiteral("DISPLAY"));
+    env.remove(QStringLiteral("WAYLAND_DISPLAY"));
+    env.remove(QStringLiteral("LATTE_NESTED_SESSION"));
+    env.remove(QStringLiteral("MESA_VK_DEVICE_SELECT"));
+    for (auto it = extraEnv.cbegin(); it != extraEnv.cend(); ++it) {
+        if (it.value().isNull()) {
+            env.remove(it.key());
+        } else {
+            env.insert(it.key(), it.value());
+        }
+    }
+
+    QProcess p;
+    p.setProcessEnvironment(env);
+    p.setWorkingDirectory(tmp);
+    p.setProcessChannelMode(QProcess::MergedChannels);
+    p.start(QStringLiteral("bash"), QStringList{repoPath(script)} + args);
+    if (!p.waitForFinished(120000)) {
+        p.kill();
+        p.waitForFinished();
+        run.out = script + QStringLiteral(" did not terminate");
+        return run;
+    }
+    run.out = QString::fromUtf8(p.readAll());
+    run.busRan = QFileInfo::exists(fakeOut + QStringLiteral("/bus-ran"));
+    run.kwinRan = QFileInfo::exists(fakeOut + QStringLiteral("/kwin-ran"));
+    run.session = slurpFile(fakeOut + QStringLiteral("/session.sh"));
+    return run;
+}
+
+void ScriptGuardTest::liveHarnesses_importTheStagesOwnQmlDir_data()
+{
+    QTest::addColumn<QString>("script");
+
+    QTest::newRow("e2e") << QStringLiteral("tests/e2e/run.sh");
+    QTest::newRow("live coverage capture") << QStringLiteral("tests/coverage/live_capture.sh");
+    QTest::newRow("render gate") << QStringLiteral("tests/sceneprobe/run.sh");
+}
+
+void ScriptGuardTest::liveHarnesses_importTheStagesOwnQmlDir()
+{
+    // Only the session script each harness hands the compositor is judged; every one of them goes
+    // on to fail for lack of a real session, so their exit codes say nothing.
+    QFETCH(QString, script);
+
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString build = tmp.path() + QStringLiteral("/build");
+    QVERIFY(QDir().mkpath(build + QStringLiteral("/bin")));
+    QVERIFY(!writeExecutable(build + QStringLiteral("/bin"), QStringLiteral("latte-dock"), QStringLiteral("#!/bin/bash\nexit 0\n")).isEmpty());
+
+    QStringList args;
+    QHash<QString, QString> env;
+    if (script == QLatin1String("tests/e2e/run.sh")) {
+        QVERIFY(!writeExecutable(build + QStringLiteral("/bin"), QStringLiteral("latte-imgdiff"), QStringLiteral("#!/bin/bash\nexit 0\n")).isEmpty());
+        env.insert(QStringLiteral("BUILD"), build);
+    } else if (script == QLatin1String("tests/coverage/live_capture.sh")) {
+        QVERIFY(QDir().mkpath(build + QStringLiteral("/coverage")));
+        QVERIFY(!writeExecutable(build + QStringLiteral("/coverage"), QStringLiteral("x.profraw"), QString()).isEmpty());
+        env.insert(QStringLiteral("COV_DIR"), build);
+        env.insert(QStringLiteral("OUT"), tmp.path() + QStringLiteral("/out"));
+    } else {
+        QVERIFY(!writeExecutable(build + QStringLiteral("/bin"), QStringLiteral("latte-sceneprobe"), QStringLiteral("#!/bin/bash\nexit 0\n")).isEmpty());
+        env.insert(QStringLiteral("STAGE_BUILD"), build);
+        env.insert(QStringLiteral("SCENEPROBE_ARTIFACTS"), tmp.path() + QStringLiteral("/artifacts"));
+        args << build;
+    }
+
+    const HarnessRun run = runHarnessToTheLauncher(tmp.path(), script, args, env);
+    QVERIFY2(!run.kwinRan, "a real compositor binary was reached");
+    QVERIFY2(run.busRan, qPrintable(QStringLiteral("the harness never reached the launcher: %1").arg(run.out)));
+    QVERIFY2(run.session.contains(QLatin1Char('/') + s_multiarchQmlRel), qPrintable(run.session));
+    QVERIFY2(!run.session.contains(QStringLiteral("/usr/lib64/qt6/qml")), qPrintable(run.session));
+}
+
+void ScriptGuardTest::stagedQmlDir_isDerivedInOnePlace()
+{
+    const QStringList literal = shellScriptsContaining(QStringLiteral("$STAGE/usr/lib"));
+    QVERIFY2(literal.isEmpty(),
+             qPrintable(QStringLiteral("these spell the staged QML dir instead of asking the stage: %1").arg(literal.join(QStringLiteral(", ")))));
+    verifyOnlyOwnerHas(QStringLiteral("-path '*/org/kde/latte'"), QStringLiteral("tests/lib/stage_qml.sh"));
+
+    const QString coverage = codeOnly(readRepoFile(QStringLiteral("tests/coverage/qml_coverage.sh")));
+    QCOMPARE(coverage.count(QStringLiteral("--qml-rel \"$QMLREL\"")), 2);
+    QVERIFY2(!readRepoFile(QStringLiteral("tests/coverage/remap_catalog.py")).contains(QStringLiteral("lib64")),
+             "remap_catalog.py hardcodes the staged module dir");
+}
+
+//! Runs run_in_kwin.sh in dgpu mode with the device variable set to `device`, or removed when null.
+static HarnessRun runDgpuGate(const QString &tmp, const QString &device)
+{
+    QHash<QString, QString> env;
+    env.insert(QStringLiteral("SCENEPROBE_DEVICE"), QStringLiteral("dgpu"));
+    env.insert(QStringLiteral("MESA_VK_DEVICE_SELECT"), device);
+    return runHarnessToTheLauncher(tmp, QStringLiteral("tests/sceneprobe/run_in_kwin.sh"), {QStringLiteral("/bin/true")}, env);
+}
+
+void ScriptGuardTest::renderGateDgpu_takesTheDeviceFromTheCaller()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+
+    const HarnessRun run = runDgpuGate(tmp.path(), QStringLiteral("10de:beef"));
+    QVERIFY2(!run.kwinRan, "a real compositor binary was reached");
+    QVERIFY2(run.busRan, qPrintable(run.out));
+    QVERIFY2(run.session.contains(QStringLiteral("MESA_VK_DEVICE_SELECT=10de:beef")), qPrintable(run.session));
+    QVERIFY2(!run.session.contains(QStringLiteral("1002:7550")), qPrintable(run.session));
+
+    // Comments count: the script must not name one machine's cards anywhere.
+    const QString src = readRepoFile(QStringLiteral("tests/sceneprobe/run_in_kwin.sh"));
+    QVERIFY2(!src.contains(QStringLiteral("1002:")) && !src.contains(QStringLiteral("9070")),
+             "run_in_kwin.sh names a specific GPU");
+}
+
+void ScriptGuardTest::renderGateDgpu_refusesWithoutADevice()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+
+    const HarnessRun run = runDgpuGate(tmp.path(), QString());
+    QVERIFY2(!run.kwinRan, "a real compositor binary was reached");
+    QVERIFY2(!run.busRan, "the launcher ran with no device chosen");
+    QVERIFY2(run.out.contains(QStringLiteral("MESA_VK_DEVICE_SELECT")), qPrintable(run.out));
 }
 
 QTEST_MAIN(ScriptGuardTest)

@@ -28,6 +28,9 @@
 #   STAGE=<staged install> tests/manual/qml_load_compile.sh
 set -u
 
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+. "$REPO/tests/lib/stage_qml.sh"
+
 # Latte's own QML modules (org.kde.latte.*) resolve out of a staged install, through the
 # import path the dock actually uses. The shellpackage ctest fixture builds that stage and
 # removes it again, so each run installs into an empty directory -- which is the property
@@ -43,6 +46,7 @@ LATTE_QT_QML_DIR="${LATTE_QT_QML_DIR:-/usr/lib64/qt6/qml}"
 if [ ! -d "$STAGE/usr/share/plasma" ]; then
     echo "no staged install at $STAGE (expected the shellpackage fixture to provide it)"; exit 2
 fi
+QMLREL="$(stage_qml_rel "$STAGE")" || exit 2
 
 PKG="$STAGE/usr/share/plasma"
 # Indicators live outside the plasma package tree (share/latte/indicators) and
@@ -55,7 +59,7 @@ IND="$STAGE/usr/share/latte/indicators"
 # else compiles them: a broken one only errors inside whatever imports it, and
 # for a module this is also third-party import surface, so it can break an
 # indicator nobody here ships.
-MOD="$STAGE/usr/lib64/qt6/qml/org/kde/latte"
+MOD="$STAGE/$QMLREL/org/kde/latte"
 mapfile -t ALL < <(find \
     "$PKG/shells/org.kde.latte.shell" \
     "$PKG/plasmoids/org.kde.latte.containment" \
@@ -114,5 +118,5 @@ echo "compiling ${#FILES[@]} QML files (offscreen)..."
 # (e.g. a new component) is invisible to the gate.
 QT_QPA_PLATFORM=offscreen "$QMLTESTRUNNER" \
     -import "$LATTE_QT_QML_DIR" \
-    -import "$STAGE/usr/lib64/qt6/qml" \
+    -import "$STAGE/$QMLREL" \
     -input "$GEN"

@@ -6,6 +6,9 @@
 #
 # Usage:
 #   tests/sceneprobe/run.sh [build-dir]   (default: build-asan if built, else build)
+#
+# --device dgpu runs on a real GPU and needs MESA_VK_DEVICE_SELECT=<vendor>:<device> set to the
+# card to render on; MESA_VK_DEVICE_SELECT=list vulkaninfo prints the candidates.
 set -u
 SCENEPROBE_DEVICE=lavapipe
 BLESS=0
@@ -19,6 +22,7 @@ done
 export SCENEPROBE_DEVICE
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+. "$REPO/tests/lib/stage_qml.sh"
 HERE="$REPO/tests/sceneprobe"
 WRAP="$HERE/run_in_kwin.sh"
 BUILD="${1:-${BUILD:-$REPO/build-asan}}"
@@ -45,8 +49,10 @@ if ! DESTDIR="$STAGE" cmake --install "$STAGE_BUILD" >/tmp/sceneprobe-stage.log 
     echo "QML staging failed (cmake --install):"; tail -8 /tmp/sceneprobe-stage.log; exit 2
 fi
 
+QMLREL="$(stage_qml_rel "$STAGE")" || exit 2
+
 export LATTE_VK_SUPPRESSIONS="$HERE/vk-suppressions.txt"
-export LATTE_QML_IMPORT_PATH="$STAGE/usr/lib64/qt6/qml"
+export LATTE_QML_IMPORT_PATH="$STAGE/$QMLREL"
 export ASAN_OPTIONS="detect_leaks=0:halt_on_error=1:exitcode=99"
 export SCENEPROBE_ARTIFACTS="${SCENEPROBE_ARTIFACTS:-/tmp/latte-sceneprobe-artifacts}"
 mkdir -p "$SCENEPROBE_ARTIFACTS"

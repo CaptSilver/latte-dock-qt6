@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 TOOL = Path(__file__).resolve().parents[1] / "remap_catalog.py"
+QML_REL = "usr/lib64/qt6/qml"
 
 
 def test_remaps_staged_keys_to_repo_relative(tmp_path):
@@ -23,7 +24,8 @@ def test_remaps_staged_keys_to_repo_relative(tmp_path):
     src = tmp_path / "catalog.json"
     src.write_text(json.dumps(cat), encoding="utf-8")
     out = tmp_path / "remapped.json"
-    r = subprocess.run([sys.executable, str(TOOL), "--catalog", str(src), "--out", str(out)],
+    r = subprocess.run([sys.executable, str(TOOL), "--qml-rel", QML_REL,
+                        "--catalog", str(src), "--out", str(out)],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     data = json.loads(out.read_text())
@@ -58,8 +60,8 @@ def test_merges_multiple_catalogs_dedup_by_key(tmp_path):
     c1 = tmp_path / "staged.json"; c1.write_text(json.dumps(staged), encoding="utf-8")
     c2 = tmp_path / "covself.json"; c2.write_text(json.dumps(covself), encoding="utf-8")
     out = tmp_path / "merged.json"
-    r = subprocess.run([sys.executable, str(TOOL), "--catalog", str(c1),
-                        "--catalog", str(c2), "--out", str(out)],
+    r = subprocess.run([sys.executable, str(TOOL), "--qml-rel", QML_REL,
+                        "--catalog", str(c1), "--catalog", str(c2), "--out", str(out)],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     data = json.loads(out.read_text())
@@ -87,8 +89,8 @@ def test_remaps_runlog_tick_keys_to_repo_relative(tmp_path):
     src = tmp_path / "run.txt"
     src.write_text(runlog, encoding="utf-8")
     out = tmp_path / "run-remapped.txt"
-    r = subprocess.run([sys.executable, str(TOOL), "--runlog", str(src),
-                        "--runlog-out", str(out)],
+    r = subprocess.run([sys.executable, str(TOOL), "--qml-rel", QML_REL,
+                        "--runlog", str(src), "--runlog-out", str(out)],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     text = out.read_text()
@@ -106,7 +108,47 @@ def test_remaps_runlog_tick_keys_to_repo_relative(tmp_path):
 def test_runlog_requires_runlog_out(tmp_path):
     src = tmp_path / "run.txt"
     src.write_text("nothing\n", encoding="utf-8")
-    r = subprocess.run([sys.executable, str(TOOL), "--runlog", str(src)],
+    r = subprocess.run([sys.executable, str(TOOL), "--qml-rel", QML_REL, "--runlog", str(src)],
                        capture_output=True, text=True)
     assert r.returncode != 0
     assert "runlog-out" in r.stderr
+
+
+def test_remaps_module_keys_under_the_given_qml_dir(tmp_path):
+    # The module dir is whatever the stage's install put there, not always lib64.
+    rel = "usr/lib/x86_64-linux-gnu/qt6/qml"
+    key = rel + "/org/kde/latte/components/CheckBox.qml::onClicked@3"
+    cat = {"units": [{"file": rel + "/org/kde/latte/components/CheckBox.qml",
+                      "name": "onClicked", "start_line": 3, "end_line": 5, "loc": 3,
+                      "key": key}]}
+    src = tmp_path / "catalog.json"
+    src.write_text(json.dumps(cat), encoding="utf-8")
+    out = tmp_path / "remapped.json"
+    # A trailing slash on the argument must not break the match.
+    r = subprocess.run([sys.executable, str(TOOL), "--qml-rel", rel + "/",
+                        "--catalog", str(src), "--out", str(out)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    unit = json.loads(out.read_text())["units"][0]
+    assert unit["file"] == "declarativeimports/components/CheckBox.qml"
+    assert unit["key"] == "declarativeimports/components/CheckBox.qml::onClicked@3"
+
+    run = tmp_path / "run.txt"
+    run.write_text("QWARN  : qml: __COV_TICK__:" + key + "\n", encoding="utf-8")
+    run_out = tmp_path / "run-remapped.txt"
+    r = subprocess.run([sys.executable, str(TOOL), "--qml-rel", rel,
+                        "--runlog", str(run), "--runlog-out", str(run_out)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert ("__COV_TICK__:declarativeimports/components/CheckBox.qml::onClicked@3"
+            in run_out.read_text())
+
+
+def test_qml_rel_is_required(tmp_path):
+    src = tmp_path / "catalog.json"
+    src.write_text(json.dumps({"units": []}), encoding="utf-8")
+    r = subprocess.run([sys.executable, str(TOOL), "--catalog", str(src),
+                        "--out", str(tmp_path / "out.json")],
+                       capture_output=True, text=True)
+    assert r.returncode != 0
+    assert "qml-rel" in r.stderr

@@ -16,6 +16,7 @@
 set -u
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+. "$REPO/tests/lib/stage_qml.sh"
 # Cases that instantiate real indicator QML pull in org.kde.latte.core and
 # org.kde.latte.components, and those resolve only from an installed module tree -- without
 # one the tests fail on "module is not installed" anywhere the dock is not already installed
@@ -32,6 +33,7 @@ export QT_QPA_PLATFORM=offscreen
 if [ ! -d "$STAGE/usr/share/plasma" ]; then
     echo "no staged install at $STAGE (expected the shellpackage fixture to provide it)"; exit 2
 fi
+QMLREL="$(stage_qml_rel "$STAGE")" || exit 2
 
 # Run each top-level leaf/interaction test as its own qmltestrunner process.
 # A single -input on the tests/qml directory would recurse into pkg/ (coverage)
@@ -47,7 +49,7 @@ for t in "$REPO"/tests/qml/tst_*.qml; do
     echo "== ${t##*/} =="
     "$QMLTESTRUNNER" -input "$t" \
         -import "$LATTE_QT_QML_DIR" \
-        -import "$STAGE/usr/lib64/qt6/qml" \
+        -import "$STAGE/$QMLREL" \
         -import "$REPO/tests/qml" || status=1
 done
 exit "$status"

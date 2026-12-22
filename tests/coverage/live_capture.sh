@@ -15,6 +15,7 @@ set -u
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$REPO/tests/lib/nested_kwin.sh"
 . "$REPO/tests/lib/cxx_cov.sh"
+. "$REPO/tests/lib/stage_qml.sh"
 COV="${COV_DIR:-$REPO/build-coverage}"
 OUT="${OUT:-$REPO/build/_coverage}"
 DOCK="$COV/bin/latte-dock"
@@ -35,6 +36,8 @@ trap 'rm -rf "$WORK"' EXIT
 echo "== stage the instrumented install tree =="
 DESTDIR="$STAGE" cmake --install "$COV" >"$WORK/install.log" 2>&1 \
     || { echo "stage install failed"; tail -10 "$WORK/install.log"; exit 2; }
+# Derived before the heredoc below: the session script is written with this expanded.
+QMLREL="$(stage_qml_rel "$STAGE")" || exit 2
 
 SESS="$WORK/session.sh"
 cat > "$SESS" <<EOF
@@ -43,7 +46,7 @@ set -u
 export USER=lattelive USERNAME=lattelive
 export QT_QPA_PLATFORM=wayland
 export XDG_DATA_DIRS="$STAGE/usr/share:\${XDG_DATA_DIRS:-/usr/share}"
-export QML_IMPORT_PATH="$STAGE/usr/lib64/qt6/qml" QML2_IMPORT_PATH="$STAGE/usr/lib64/qt6/qml"
+export QML_IMPORT_PATH="$STAGE/$QMLREL" QML2_IMPORT_PATH="$STAGE/$QMLREL"
 # one profraw per process; %p keeps forks distinct.
 export LLVM_PROFILE_FILE="$LIVEDIR/dock-%p.profraw"
 "$DOCK" --debug --layout Default --log-file "$WORK/dock.log" >"$WORK/dock.out" 2>&1 &

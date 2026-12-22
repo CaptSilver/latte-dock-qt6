@@ -138,13 +138,13 @@ RUNLOG="$OUT/qml-runlog.txt"
 echo "== merge catalogs (remap staged prefixes -> repo-relative, dedup) =="
 python3 "$REPO/tests/coverage/remap_catalog.py" \
     --catalog "$CAT_MIRROR" --catalog "$CAT_STAGED" \
-    --out "$CAT_MERGED"
+    --qml-rel "$QMLREL" --out "$CAT_MERGED"
 
 # The staged ticks carry staged-prefix keys; remap them so they match the
 # now-repo-relative merged catalog before report.py unions everything.
 RUN_STAGED_REMAPPED="$OUT/run-staged-remapped.txt"
 python3 "$REPO/tests/coverage/remap_catalog.py" \
-    --runlog "$RUN_STAGED" --runlog-out "$RUN_STAGED_REMAPPED"
+    --qml-rel "$QMLREL" --runlog "$RUN_STAGED" --runlog-out "$RUN_STAGED_REMAPPED"
 
 cat "$RUN_MIRROR" "$RUN_STAGED_REMAPPED" > "$RUNLOG"
 cp "$RUNLOG" "$OUT/qml-stdout.txt"
