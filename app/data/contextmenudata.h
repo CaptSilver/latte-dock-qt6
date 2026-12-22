@@ -16,19 +16,19 @@ namespace Latte {
 namespace Data {
 namespace ContextMenu {
 
-static const char ADDVIEWACTION[]= "_add_view";
-static const char ADDWIDGETSACTION[] = "_add_latte_widgets";
-static const char DUPLICATEVIEWACTION[] = "_duplicate_view"; /*used inside add view submenu*/
-static const char EDITVIEWACTION[] = "_edit_view";
-static const char EXPORTVIEWTEMPLATEACTION[] = "_export_view";
-static const char LAYOUTSACTION[] = "_layouts";
-static const char MOVEVIEWACTION[] = "_move_view";
-static const char PRINTACTION[] = "_print";
-static const char PREFERENCESACTION[] = "_preferences";
-static const char REMOVEVIEWACTION[] = "_remove_view";
-static const char QUITLATTEACTION[] = "_quit_latte";
-static const char SECTIONACTION[]= "_latte_section";
-static const char SEPARATOR1ACTION[] = "_separator1";
+inline constexpr char ADDVIEWACTION[] = "_add_view";
+inline constexpr char ADDWIDGETSACTION[] = "_add_latte_widgets";
+inline constexpr char DUPLICATEVIEWACTION[] = "_duplicate_view"; /*used inside add view submenu*/
+inline constexpr char EDITVIEWACTION[] = "_edit_view";
+inline constexpr char EXPORTVIEWTEMPLATEACTION[] = "_export_view";
+inline constexpr char LAYOUTSACTION[] = "_layouts";
+inline constexpr char MOVEVIEWACTION[] = "_move_view";
+inline constexpr char PRINTACTION[] = "_print";
+inline constexpr char PREFERENCESACTION[] = "_preferences";
+inline constexpr char REMOVEVIEWACTION[] = "_remove_view";
+inline constexpr char QUITLATTEACTION[] = "_quit_latte";
+inline constexpr char SECTIONACTION[] = "_latte_section";
+inline constexpr char SEPARATOR1ACTION[] = "_separator1";
 
 //! The context-menu payload crosses D-Bus as a positional QStringList whose fields
 //! are ";;"-joined lists, and whose layouts field holds "name**isBackgroundFile**icon"
@@ -87,31 +87,30 @@ inline QList<ContextMenuLayoutEntry> parseLayoutsMenuField(const QString &field)
     return entries;
 }
 
-static QStringList ACTIONSEDITORDER = {QLatin1String(LAYOUTSACTION),
-                                       QLatin1String(PREFERENCESACTION),
-                                       QLatin1String(QUITLATTEACTION),
-                                       QLatin1String(SEPARATOR1ACTION),
-                                       QLatin1String(ADDWIDGETSACTION),
-                                       QLatin1String(ADDVIEWACTION),
-                                       QLatin1String(MOVEVIEWACTION),
-                                       QLatin1String(EXPORTVIEWTEMPLATEACTION),
-                                       QLatin1String(REMOVEVIEWACTION)};
+// Defaults nobody may edit. The header is compiled into every app translation unit that needs it
+// and, as a generated copy, into the context-menu plugin, so these are inline const: one object
+// per binary instead of one per translation unit.
+inline const QStringList ACTIONSEDITORDER = {QLatin1String(LAYOUTSACTION),
+                                             QLatin1String(PREFERENCESACTION),
+                                             QLatin1String(QUITLATTEACTION),
+                                             QLatin1String(SEPARATOR1ACTION),
+                                             QLatin1String(ADDWIDGETSACTION),
+                                             QLatin1String(ADDVIEWACTION),
+                                             QLatin1String(MOVEVIEWACTION),
+                                             QLatin1String(EXPORTVIEWTEMPLATEACTION),
+                                             QLatin1String(REMOVEVIEWACTION)};
 
-static QStringList ACTIONSALWAYSVISIBLE = {QLatin1String(LAYOUTSACTION),
-                                           QLatin1String(PREFERENCESACTION),
-                                           QLatin1String(QUITLATTEACTION),
-                                           QLatin1String(SEPARATOR1ACTION),
-                                           QLatin1String(ADDWIDGETSACTION),
-                                           QLatin1String(ADDVIEWACTION)};
+inline const QStringList ACTIONSALWAYSVISIBLE = {QLatin1String(LAYOUTSACTION),
+                                                 QLatin1String(PREFERENCESACTION),
+                                                 QLatin1String(QUITLATTEACTION),
+                                                 QLatin1String(SEPARATOR1ACTION),
+                                                 QLatin1String(ADDWIDGETSACTION),
+                                                 QLatin1String(ADDVIEWACTION)};
 
-static QStringList ACTIONSALWAYSHIDDEN = {QLatin1String(PRINTACTION)};
+inline const QStringList ACTIONSALWAYSHIDDEN = {QLatin1String(PRINTACTION)};
 
-static QStringList ACTIONSVISIBLEONLYINEDIT = {QLatin1String(MOVEVIEWACTION),
-                                               QLatin1String(EXPORTVIEWTEMPLATEACTION),
-                                               QLatin1String(REMOVEVIEWACTION)};
-
-static QStringList ACTIONSSPECIAL = {QLatin1String(SECTIONACTION),
-                                     QLatin1String(EDITVIEWACTION)};
+inline const QStringList ACTIONSSPECIAL = {QLatin1String(SECTIONACTION),
+                                           QLatin1String(EDITVIEWACTION)};
 
 }
 }

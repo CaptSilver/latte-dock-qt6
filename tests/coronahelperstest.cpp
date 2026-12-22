@@ -12,10 +12,19 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <type_traits>
+
 #include <KConfig>
 #include <KConfigGroup>
 
 using namespace Latte;
+
+// The default action tables are shared by the app and the context-menu plugin; a writable one
+// would let a single translation unit drift from the rest.
+static_assert(std::is_const_v<decltype(Latte::Data::ContextMenu::ACTIONSEDITORDER)>);
+static_assert(std::is_const_v<decltype(Latte::Data::ContextMenu::ACTIONSALWAYSVISIBLE)>);
+static_assert(std::is_const_v<decltype(Latte::Data::ContextMenu::ACTIONSALWAYSHIDDEN)>);
+static_assert(std::is_const_v<decltype(Latte::Data::ContextMenu::ACTIONSSPECIAL)>);
 
 class CoronaHelpersTest : public QObject
 {
@@ -37,6 +46,7 @@ private Q_SLOTS:
     void contextMenu_parsesLayoutsFieldBackFromTheWire();
     void contextMenu_dropsLayoutEntriesTruncatedByASeparatorInTheName();
     void contextMenu_parsesAnEmptyLayoutsFieldAsNoEntries();
+    void contextMenu_defaultActionTablesHoldTheExpectedIds();
     void parseWindowIdAndScheme_splitsOnFirstDash();
     void parseWindowIdAndScheme_handlesEdges();
     void validPageOrFirst_keepsInRangeElseFirst();
@@ -173,6 +183,19 @@ void CoronaHelpersTest::prune_noChangeWhenEverythingLive()
     QCOMPARE(containments.groupList(), QStringList({QStringLiteral("5")}));
     QCOMPARE(containments.group(QStringLiteral("5")).group(QStringLiteral("Applets")).groupList(),
              QStringList({QStringLiteral("50")}));
+}
+
+void CoronaHelpersTest::contextMenu_defaultActionTablesHoldTheExpectedIds()
+{
+    // The editor order is the row order of the actions dialog and the order the menu emits.
+    const QStringList editOrder{QStringLiteral("_layouts"), QStringLiteral("_preferences"), QStringLiteral("_quit_latte"),
+                                QStringLiteral("_separator1"), QStringLiteral("_add_latte_widgets"), QStringLiteral("_add_view"),
+                                QStringLiteral("_move_view"), QStringLiteral("_export_view"), QStringLiteral("_remove_view")};
+
+    QCOMPARE(Latte::Data::ContextMenu::ACTIONSEDITORDER, editOrder);
+    QCOMPARE(Latte::Data::ContextMenu::ACTIONSALWAYSVISIBLE, editOrder.mid(0, 6));
+    QCOMPARE(Latte::Data::ContextMenu::ACTIONSALWAYSHIDDEN, QStringList({QStringLiteral("_print")}));
+    QCOMPARE(Latte::Data::ContextMenu::ACTIONSSPECIAL, QStringList({QStringLiteral("_latte_section"), QStringLiteral("_edit_view")}));
 }
 
 void CoronaHelpersTest::contextMenu_parsesAnEmptyLayoutsFieldAsNoEntries()

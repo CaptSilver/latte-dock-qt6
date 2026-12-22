@@ -288,6 +288,7 @@ private Q_SLOTS:
     void libplasmaVersionGuard_seesEveryFormOfRead_data();
     void libplasmaVersionGuard_seesEveryFormOfRead();
     void libplasmaVersionIsComparedInOneHeader();
+    void contextMenuData_definesNothingPerTranslationUnit();
     void libplasmaVersionIsNotReadFromQml();
     void deprecatedLocalizedContextIsNotIncluded();
     void layoutsController_modeIsChanged_delegatesToModel();
@@ -498,6 +499,20 @@ void SourceGuardTest::deprecatedLocalizedContextIsNotIncluded()
     QVERIFY2(offenders.isEmpty(),
              qPrintable(QStringLiteral("KLocalizedContext is deprecated, the app localizes QML through KLocalizedQmlContext:\n  %1")
                             .arg(offenders.join(QStringLiteral("\n  ")))));
+}
+
+void SourceGuardTest::contextMenuData_definesNothingPerTranslationUnit()
+{
+    // A static definition in this header is duplicated in every includer, and for the string
+    // lists that means one startup-initialised copy each. Shared definitions are inline.
+    const QString rel = QStringLiteral("app/data/contextmenudata.h");
+    const QString header = readRepoFile(rel);
+    QVERIFY2(!header.isEmpty(), qPrintable(QStringLiteral("%1 unreadable").arg(rel)));
+
+    const QString commentFree = withoutComments(header);
+    const QStringList statics = linesMatching(commentFree, QRegularExpression(QStringLiteral("^\\s*static\\b")));
+    QVERIFY2(statics.isEmpty(), qPrintable(QStringLiteral("static definitions in %1:\n%2").arg(rel, statics.join(QLatin1Char('\n')))));
+    QVERIFY2(!commentFree.contains(QStringLiteral("ACTIONSVISIBLEONLYINEDIT")), "the unread list is back");
 }
 
 void SourceGuardTest::libplasmaVersionIsComparedInOneHeader()
