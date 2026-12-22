@@ -11,6 +11,7 @@
 #include <config-latte.h>
 #include "wm/abstractwindowinterface.h"
 #include "view/panelshadows_p.h"
+#include "lattecorona.h"
 
 // Qt
 #include <QQuickItem>

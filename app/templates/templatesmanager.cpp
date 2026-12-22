@@ -13,6 +13,7 @@
 #include "../layouts/manager.h"
 #include "../layouts/storage.h"
 #include "../view/view.h"
+#include "../lattecorona.h"
 
 // Qt
 #include <QDir>

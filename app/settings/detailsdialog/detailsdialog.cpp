@@ -10,6 +10,9 @@
 #include "detailshandler.h"
 #include "../settingsdialog/layoutscontroller.h"
 
+// KDE
+#include <KSharedConfig>
+
 namespace Latte {
 namespace Settings {
 namespace Dialog {

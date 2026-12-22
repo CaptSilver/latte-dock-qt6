@@ -7,7 +7,6 @@
 #define VIEWSUBWINDOW_H
 
 // local
-#include "../../lattecorona.h"
 #include "../../wm/windowinfowrap.h"
 
 // Qt

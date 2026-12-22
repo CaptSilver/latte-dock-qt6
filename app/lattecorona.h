@@ -10,19 +10,24 @@
 
 // local
 #include <coretypes.h>
-#include "layouts/storage.h"
 #include "plasmascreenid.h"
-#include "view/panelshadows_p.h"
 
 // Qt
 #include <QObject>
+#include <QRect>
+#include <QRegion>
+#include <QScreen>
+#include <QStringList>
 #include <QTimer>
 
 // Plasma
+#include <Plasma/Applet>
 #include <Plasma/Corona>
 
 // moc needs the full type to register a metatype for the pointer used below.
 Q_MOC_INCLUDE("view/view.h")
+
+class PanelShadows;
 
 namespace Plasma {
 class Corona;
@@ -56,6 +61,7 @@ class GenericLayout;
 }
 namespace Layouts{
 class Manager;
+class Storage;
 }
 namespace PlasmaExtended{
 class ScreenGeometries;

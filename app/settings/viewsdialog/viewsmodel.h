@@ -12,7 +12,6 @@
 #define VIEWSMODEL_H
 
 // local
-#include "../../lattecorona.h"
 #include "../../data/genericbasictable.h"
 #include "../../data/screendata.h"
 #include "../../data/viewdata.h"
@@ -24,6 +23,8 @@
 #include <QModelIndex>
 
 namespace Latte {
+class Corona;
+
 namespace Settings {
 namespace Model {
 

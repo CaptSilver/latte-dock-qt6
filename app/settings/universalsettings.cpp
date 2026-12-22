@@ -14,6 +14,7 @@
 #include "../layouts/importer.h"
 #include "../layouts/manager.h"
 #include "../tools/commontools.h"
+#include "../lattecorona.h"
 
 // Qt
 #include <QDebug>

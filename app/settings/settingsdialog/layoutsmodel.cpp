@@ -13,6 +13,7 @@
 #include "../../layouts/manager.h"
 #include "../../layouts/synchronizer.h"
 #include "../../settings/universalsettings.h"
+#include "../../lattecorona.h"
 
 // Qt
 #include <QDebug>

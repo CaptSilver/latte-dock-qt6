@@ -13,6 +13,7 @@
 #include "../../layouts/synchronizer.h"
 #include "../../settings/universalsettings.h"
 #include "../../view/view.h"
+#include "../../lattecorona.h"
 
 namespace Latte {
 namespace Settings {

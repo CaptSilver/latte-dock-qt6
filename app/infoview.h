@@ -9,7 +9,6 @@
 #define INFOVIEW_H
 
 // local
-#include "lattecorona.h"
 #include "wm/windowinfowrap.h"
 
 // Qt
@@ -21,6 +20,7 @@
 #include <KSvg/FrameSvg>
 
 namespace Latte {
+class Corona;
 
 class InfoView : public QQuickView
 {

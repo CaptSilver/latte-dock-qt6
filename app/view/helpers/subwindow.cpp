@@ -9,6 +9,7 @@
 #include "../view.h"
 #include "../visibilitymanager.h"
 #include "../../wm/waylandlayershell.h"
+#include "../../lattecorona.h"
 
 // Qt
 #include <QDebug>

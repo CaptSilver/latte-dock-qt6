@@ -11,6 +11,7 @@
 #include "../../screenpool.h"
 #include "../../data/genericdata.h"
 #include "../../data/screendata.h"
+#include "../../lattecorona.h"
 
 // Qt
 #include <QFont>

@@ -8,7 +8,6 @@
 
 // local
 #include "subwindow.h"
-#include "../../lattecorona.h"
 #include "../../wm/windowinfowrap.h"
 
 // Qt

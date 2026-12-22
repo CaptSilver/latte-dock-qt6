@@ -22,8 +22,10 @@
 #include "../../layout/genericlayout.h"
 #include "../../layout/centrallayout.h"
 #include "../../layouts/manager.h"
+#include "../../layouts/storage.h"
 #include "../../layouts/synchronizer.h"
 #include "../../view/view.h"
+#include "../../lattecorona.h"
 
 // Qt
 #include <QHeaderView>

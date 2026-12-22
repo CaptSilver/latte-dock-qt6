@@ -7,7 +7,6 @@
 #define COLORSMODEL_H
 
 // local
-#include "../../lattecorona.h"
 #include "../../data/layoutcolordata.h"
 
 // Qt
@@ -16,6 +15,8 @@
 
 
 namespace Latte {
+class Corona;
+
 namespace Settings {
 namespace Model {
 

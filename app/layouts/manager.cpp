@@ -21,6 +21,7 @@
 #include "../settings/universalsettings.h"
 #include "../templates/templatesmanager.h"
 #include "../tools/commontools.h"
+#include "../lattecorona.h"
 
 // Qt
 #include <QDir>

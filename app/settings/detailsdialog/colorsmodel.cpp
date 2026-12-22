@@ -8,6 +8,7 @@
 // local
 #include "../../layout/abstractlayout.h"
 #include "../../package/lattepackage.h"
+#include "../../lattecorona.h"
 
 // KDE
 #include <KLocalizedString>

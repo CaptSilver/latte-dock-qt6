@@ -25,6 +25,7 @@
 #include "../../layouts/manager.h"
 #include "../../layouts/synchronizer.h"
 #include "../../templates/templatesmanager.h"
+#include "../../lattecorona.h"
 
 // Qt
 #include <QDir>

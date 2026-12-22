@@ -8,6 +8,7 @@
 //local
 #include <config-latte.h>
 #include "../positionergeometry.h"
+#include "../panelshadows_p.h"
 #include "../view.h"
 #include "../../lattecorona.h"
 #include "../../layouts/manager.h"

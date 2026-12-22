@@ -10,6 +10,7 @@
 #include "activitysetalgebra.h"
 #include "importer.h"
 #include "manager.h"
+#include "storage.h"
 #include "../apptypes.h"
 #include "../coronahelpers.h"
 #include "../screenpool.h"

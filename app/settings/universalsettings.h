@@ -11,7 +11,6 @@
 // local
 #include <coretypes.h>
 #include "../apptypes.h"
-#include "../lattecorona.h"
 #include "../data/preferencesdata.h"
 
 // Qt
@@ -22,12 +21,15 @@
 #include <QPointer>
 #include <QQmlListProperty>
 #include <QScreen>
+#include <QTimer>
 
 // KDE
 #include <KConfigGroup>
 #include <KSharedConfig>
 
 namespace Latte {
+class Corona;
+
 namespace Layouts {
 class Manager;
 }
