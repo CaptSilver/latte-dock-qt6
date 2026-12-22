@@ -114,19 +114,24 @@ copr-cli add-package-scm latte-dock-qt6 \
     --spec rpm/latte-dock-qt6.spec \
     --type git \
     --method make_srpm \
-    --webhook-rebuild on \
-    --chroot-denylist 'opensuse-*,mageia-*,epel-*,centos-*,rhel-*,alma*,amazon*,oracle*'
+    --webhook-rebuild on
 ```
 
 Match the casing GitHub uses in the clone URL (`CaptSilver`, not `captsilver`). COPR compares the
 URL from the webhook payload against this one as a plain string, and a case mismatch means every
 push quietly rebuilds nothing.
 
-`--chroot` enables exactly what you name — there is no default set to inherit. The denylist is
-insurance for later: chroots can land on a project after the fact, and a Fedora KF6 spec cannot
-build on openSUSE or EPEL, so you would just collect red builds and failure mail. Watch out for
-`copr-cli modify --chroot`, which **replaces** the chroot list rather than adding to it; pass the
-full set every time.
+`--chroot` enables exactly what you name — there is no default set to inherit. The spec also builds
+on EPEL, openSUSE and Mageia, so add a `--chroot` line for each one you want; `copr-cli list-chroots`
+prints the names that exist.
+
+Don't give the package a chroot denylist (`--chroot-denylist`). COPR drops denylisted chroots from
+every build that doesn't name its chroots, which includes every webhook build, and the API never
+reports the denylist, so the missing builds look like nothing happened. It only shows on the
+package's Edit page in the web UI.
+
+Watch out for `copr-cli modify --chroot`, which **replaces** the chroot list rather than adding to
+it; pass the full set every time.
 
 Then wire up the push notification. Take the URL from the project's Settings → Integrations page —
 `https://copr.fedorainfracloud.org/webhooks/github/<project-id>/<secret>/latte-dock-qt6/` — and add

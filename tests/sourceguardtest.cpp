@@ -425,6 +425,7 @@ private Q_SLOTS:
     void dialogs_ownTheirUiStructThroughUniquePtr();
     void settingsDialog_fileMenuBuildsActionsThroughTheSharedBuilder();
     void contextMenuPayload_positionsAreNamedOnlyInTheSharedHeader();
+    void coprRecipe_chrootDenylist_sparesDistrosTheSpecBuilds();
 };
 
 void SourceGuardTest::libplasmaVersionGuard_seesEveryFormOfRead_data()
@@ -4365,6 +4366,42 @@ void SourceGuardTest::contextMenuPayload_positionsAreNamedOnlyInTheSharedHeader(
     for (const QString &field : fields) {
         QVERIFY2(writer.contains(QStringLiteral("[%1]=").arg(field)) || writer.contains(QStringLiteral("::%1]=").arg(field)),
                  qPrintable(QStringLiteral("buildContextMenuData never assigns %1").arg(field)));
+    }
+}
+
+// The spec carries dependency arms for openSUSE, Mageia and EPEL. A package-level chroot denylist
+// removes those chroots from every build that names none (every webhook build) and the COPR API
+// never reports it, so the missing builds look like nothing happened.
+void SourceGuardTest::coprRecipe_chrootDenylist_sparesDistrosTheSpecBuilds()
+{
+    const QString spec = readRepoFile(QStringLiteral("rpm/latte-dock-qt6.spec"));
+    const QString readme = readRepoFile(QStringLiteral("rpm/README.md"));
+    QVERIFY2(!spec.isEmpty(), "rpm/latte-dock-qt6.spec unreadable");
+    QVERIFY2(!readme.isEmpty(), "rpm/README.md unreadable");
+    QVERIFY2(readme.contains(QStringLiteral("copr-cli add-package-scm")),
+             "the package-creation recipe is no longer in rpm/README.md; this guard must follow it to wherever it went");
+
+    struct Row {
+        QString macro;
+        QString prefix;
+    };
+    const QList<Row> rows = {{QStringLiteral("%{?suse_version}"), QStringLiteral("opensuse-")},
+                             {QStringLiteral("%{?mgaversion}"), QStringLiteral("mageia-")},
+                             {QStringLiteral("%{?rhel}"), QStringLiteral("epel-")}};
+    for (const Row &row : rows) {
+        QVERIFY2(spec.contains(row.macro),
+                 qPrintable(QStringLiteral("the spec no longer tests %1; remove the %2 row from this guard").arg(row.macro, row.prefix)));
+    }
+
+    static const QRegularExpression denylistArg(QStringLiteral("--chroot-denylist[\\s=\\\\]+(\\S+)"));
+    QRegularExpressionMatchIterator it = denylistArg.globalMatch(readme);
+    while (it.hasNext()) {
+        const QString arg = it.next().captured(1);
+        for (const Row &row : rows) {
+            QVERIFY2(!arg.contains(row.prefix),
+                     qPrintable(QStringLiteral("rpm/README.md gives the package a chroot denylist naming %1 (%2); a denylist removes that distro from every webhook build")
+                                    .arg(row.prefix, arg)));
+        }
     }
 }
 
