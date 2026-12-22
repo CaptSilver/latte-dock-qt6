@@ -71,6 +71,8 @@ private Q_SLOTS:
     void flagsCheckableAndEditableColumns();
     void setDataName();
     void setDataNameRejectsDuplicate();
+    void setDataNameRejectsUnusableName();
+    void setDataNameKeepsAnExistingOddName();
     void setDataBooleanCells();
     void setDataLockedRole();
     void setDataActivities();
@@ -336,6 +338,50 @@ void LayoutsModelTest::setDataName()
     QVERIFY(model.hasChangedData());
     QVERIFY(model.layoutsAreChanged());
     QCOMPARE(model.data(name0, LModel::LAYOUTHASCHANGESROLE).toBool(), true);
+}
+
+void LayoutsModelTest::setDataNameRejectsUnusableName()
+{
+    LModel model(nullptr, m_corona);
+
+    Data::LayoutsTable table;
+    table << makeLayout(QStringLiteral("/a.latte"), QStringLiteral("Alpha"));
+    table << makeLayout(QStringLiteral("/b.latte"), QStringLiteral("Beta"));
+    model.setOriginalData(table);
+
+    QSignalSpy invalid(&model, &LModel::nameInvalid);
+    QSignalSpy changed(&model, &LModel::dataChanged);
+
+    const QModelIndex name1 = model.index(1, LModel::NAMECOLUMN);
+    const QStringList bad{QStringLiteral("Work/Home"), QString(), QStringLiteral(".hidden"), QStringLiteral("a;;b")};
+    const QString betaId = table[1].id;
+
+    for (const QString &name : bad) {
+        QVERIFY2(!model.setData(name1, name, Qt::UserRole), qPrintable(name));
+    }
+
+    QCOMPARE(model.data(name1, Qt::DisplayRole).toString(), QStringLiteral("Beta"));
+    QCOMPARE(changed.count(), 0);
+    QCOMPARE(invalid.count(), bad.count());
+    QCOMPARE(invalid.last().at(0).toString(), betaId);
+    QCOMPARE(invalid.last().at(1).toString(), bad.last());
+
+    QVERIFY(model.setData(name1, QStringLiteral("Work *2"), Qt::UserRole));
+}
+
+void LayoutsModelTest::setDataNameKeepsAnExistingOddName()
+{
+    LModel model(nullptr, m_corona);
+
+    Data::LayoutsTable table;
+    table << makeLayout(QStringLiteral("/a.latte"), QStringLiteral("odd;"));
+    model.setOriginalData(table);
+
+    QSignalSpy invalid(&model, &LModel::nameInvalid);
+
+    const QModelIndex name0 = model.index(0, LModel::NAMECOLUMN);
+    QVERIFY(model.setData(name0, QStringLiteral("odd;"), Qt::UserRole));
+    QCOMPARE(invalid.count(), 0);
 }
 
 void LayoutsModelTest::setDataNameRejectsDuplicate()

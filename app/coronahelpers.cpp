@@ -23,6 +23,23 @@ QString strippedLatteName(const QString &path, const QStringList &extensions)
     return name;
 }
 
+bool isValidLayoutName(const QString &name)
+{
+    if (name.isEmpty() || name.contains(QLatin1Char('/')) || name.startsWith(QLatin1Char('.'))) {
+        return false;
+    }
+
+    //! QString::split matches leftmost, so a name that merely ends in the last
+    //! character of a separator also merges with what the encoder appends next
+    for (const QString &separator : {Data::ContextMenu::FIELDSEPARATOR, Data::ContextMenu::ENTRYSEPARATOR}) {
+        if (name.contains(separator) || name.endsWith(separator.back())) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 bool isLayoutFilePath(const QString &path)
 {
     return (path.startsWith(QLatin1String("file:/")) || path.startsWith(QLatin1String("/"))) && path.endsWith(LAYOUTEXTENSION);

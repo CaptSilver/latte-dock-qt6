@@ -130,13 +130,7 @@ int Synchronizer::centralLayoutPos(QString id) const
 
 QString Synchronizer::layoutPath(QString layoutName)
 {
-    QString path = Layouts::Importer::layoutUserFilePath(layoutName);
-
-    if (!QFile(path).exists()) {
-        path = QString();
-    }
-
-    return path;
+    return Layouts::Importer::existingLayoutFilePath(layoutName);
 }
 
 QStringList Synchronizer::activities()

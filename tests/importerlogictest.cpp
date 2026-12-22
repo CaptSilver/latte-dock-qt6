@@ -11,7 +11,8 @@
 // This test calls the REAL compiled statics rather than re-implementing the
 // suffix/extension string logic in the test itself:
 //   fileVersion() (incl. the .latterc KTar archive branch a mirror can't reach),
-//   nameOfConfigFile(), layoutUserDir()/layoutUserFilePath(), layoutExists(),
+//   nameOfConfigFile(), layoutUserDir()/layoutUserFilePath(), layoutExists() and
+//   existingLayoutFilePath() (both refuse a name that escapes the layouts dir),
 //   uniqueLayoutName(), availableLayouts(), systemShellDataPath(),
 //   layoutTemplateSystemFilePath(), standardPaths()/standardPathsFor() ordering,
 //   and the multipleLayoutsStatus() KConfig round-trip.
@@ -159,6 +160,10 @@ private Q_SLOTS:
     void importLayoutHelperRejectsNonV2();
     void importLayoutHelperCopiesVersionless();
     void importLayoutHelperDedupsName();
+    void importLayoutHelperRejectsNameThatEscapesTheLayoutsDir();
+    void importLayoutHelperRejectsUnusableFileStem();
+    void importLayoutInstanceRejectsUnusableName();
+    void existingLayoutFilePathStaysInsideTheLayoutsDir();
     void availableTemplatesScanAndDedup();
     void autostartEnableDisableRoundTrip();
     void enableAutostartCopiesTheSystemDesktopFileOverTheUsers();
@@ -434,6 +439,71 @@ void ImporterLogicTest::importLayoutHelperDedupsName()
     QCOMPARE(Importer::importLayoutHelper(src), QStringLiteral("Dup - 2"));
     QVERIFY(Importer::layoutExists(QStringLiteral("Dup")));
     QVERIFY(Importer::layoutExists(QStringLiteral("Dup - 2")));
+}
+
+void ImporterLogicTest::importLayoutHelperRejectsNameThatEscapesTheLayoutsDir()
+{
+    const QString src = writeLayoutFile(configPath() + QStringLiteral("/escape-source.layout.latte"), 2);
+    QFile::remove(configPath() + QStringLiteral("/evil.layout.latte"));
+
+    const QStringList bad{QStringLiteral("../evil"), QStringLiteral("a/b"), QStringLiteral(".hidden"), QStringLiteral("a;;b"), QStringLiteral("a*")};
+
+    for (const QString &name : bad) {
+        QVERIFY2(Importer::importLayoutHelper(src, name).isEmpty(), qPrintable(name));
+    }
+
+    QVERIFY(!QFile::exists(configPath() + QStringLiteral("/evil.layout.latte")));
+    QVERIFY(!QFile::exists(Importer::layoutUserFilePath(QStringLiteral(".hidden"))));
+    QVERIFY(!QFile::exists(Importer::layoutUserFilePath(QStringLiteral("a;;b"))));
+    QVERIFY(!QFile::exists(Importer::layoutUserFilePath(QStringLiteral("a*"))));
+}
+
+void ImporterLogicTest::importLayoutHelperRejectsUnusableFileStem()
+{
+    // With no suggested name the stem of the source file is the layout name.
+    const QString src = writeLayoutFile(configPath() + QStringLiteral("/.dotted.layout.latte"), 2);
+    QVERIFY(Importer::importLayoutHelper(src).isEmpty());
+    QVERIFY(!QFile::exists(Importer::layoutUserFilePath(QStringLiteral(".dotted"))));
+    QVERIFY(!QFile::exists(Importer::layoutUserFilePath(QStringLiteral(".dotted - 2"))));
+}
+
+void ImporterLogicTest::importLayoutInstanceRejectsUnusableName()
+{
+    Importer imp(nullptr);
+    const QString src = writeLayoutFile(configPath() + QStringLiteral("/InstanceEscapeSrc.layout.latte"), 2);
+    QSignalSpy spy(&imp, &Importer::newLayoutAdded);
+
+    QVERIFY(imp.importLayout(src, QStringLiteral("../evil2")).isEmpty());
+    QCOMPARE(spy.count(), 0);
+    QVERIFY(!QFile::exists(configPath() + QStringLiteral("/evil2.layout.latte")));
+}
+
+void ImporterLogicTest::existingLayoutFilePathStaysInsideTheLayoutsDir()
+{
+    const QString outside = configPath() + QStringLiteral("/outside.layout.latte");
+    writeLayoutFile(outside, 2);
+    writeLayoutFile(Importer::layoutUserFilePath(QStringLiteral("Inside")), 2);
+
+    QCOMPARE(Importer::existingLayoutFilePath(QStringLiteral("Inside")), Importer::layoutUserFilePath(QStringLiteral("Inside")));
+    QVERIFY(Importer::existingLayoutFilePath(QStringLiteral("Missing")).isEmpty());
+
+    // the file exists, so this is the escape check and not the exists check
+    QVERIFY(QFile::exists(outside));
+    QVERIFY(Importer::existingLayoutFilePath(QStringLiteral("../outside")).isEmpty());
+    QVERIFY(!Importer::layoutExists(QStringLiteral("../outside")));
+
+    // names the creation rule refuses still resolve when the file is already on disk
+    const QString hiddenName = QString::fromLatin1(Latte::Layout::MULTIPLELAYOUTSHIDDENNAME);
+    const QString hidden = Importer::layoutUserFilePath(hiddenName);
+    if (!QFile::exists(hidden)) {
+        writeLayoutFile(hidden, 2);
+    }
+
+    writeLayoutFile(Importer::layoutUserFilePath(QStringLiteral("odd;")), 2);
+
+    QCOMPARE(Importer::existingLayoutFilePath(hiddenName), hidden);
+    QCOMPARE(Importer::existingLayoutFilePath(QStringLiteral("odd;")), Importer::layoutUserFilePath(QStringLiteral("odd;")));
+    QVERIFY(Importer::layoutExists(QStringLiteral("odd;")));
 }
 
 void ImporterLogicTest::availableTemplatesScanAndDedup()

@@ -49,6 +49,10 @@ private Q_SLOTS:
     void contextMenu_dropsLayoutEntriesTruncatedByASeparatorInTheName();
     void contextMenu_parsesAnEmptyLayoutsFieldAsNoEntries();
     void contextMenu_defaultActionTablesHoldTheExpectedIds();
+    void isValidLayoutName_acceptsOrdinaryNames();
+    void isValidLayoutName_rejectsNamesThatLeaveOrHideInTheLayoutsDir();
+    void isValidLayoutName_rejectsNamesTheMenuPayloadCannotCarry();
+    void isValidLayoutName_validNamesSurviveTheMenuPayload();
     void parseWindowIdAndScheme_splitsOnFirstDash();
     void parseWindowIdAndScheme_handlesEdges();
     void validPageOrFirst_keepsInRangeElseFirst();
@@ -370,6 +374,62 @@ void CoronaHelpersTest::parseWindowIdAndScheme_handlesEdges()
     auto b = CoronaHelpers::parseWindowIdAndScheme(QStringLiteral("noscheme"));
     QCOMPARE(b.windowId, QStringLiteral("noscheme"));
     QCOMPARE(b.scheme, QStringLiteral("noscheme"));
+}
+
+static const QStringList s_ordinaryLayoutNames{
+    QStringLiteral("My Layout"), QStringLiteral("Plasma 5.27"), QStringLiteral("a;b"), QStringLiteral("Work *2"),
+    QStringLiteral(";start"), QStringLiteral("*start"), QStringLiteral("back\\slash"), QStringLiteral("ends.")
+};
+
+void CoronaHelpersTest::isValidLayoutName_acceptsOrdinaryNames()
+{
+    for (const QString &name : s_ordinaryLayoutNames) {
+        QVERIFY2(CoronaHelpers::isValidLayoutName(name), qPrintable(name));
+    }
+}
+
+void CoronaHelpersTest::isValidLayoutName_rejectsNamesThatLeaveOrHideInTheLayoutsDir()
+{
+    const QStringList bad{QString(), QStringLiteral("a/b"), QStringLiteral("../evil"), QStringLiteral("/abs"), QStringLiteral("."),
+                          QStringLiteral(".."), QStringLiteral(".hidden"), QStringLiteral(".multiple-layouts_hidden")};
+
+    for (const QString &name : bad) {
+        QVERIFY2(!CoronaHelpers::isValidLayoutName(name), qPrintable(name));
+    }
+}
+
+void CoronaHelpersTest::isValidLayoutName_rejectsNamesTheMenuPayloadCannotCarry()
+{
+    const QStringList bad{QStringLiteral("a;;b"), QStringLiteral("a**b"), QStringLiteral("a;"), QStringLiteral("a*")};
+
+    for (const QString &name : bad) {
+        QVERIFY2(!CoronaHelpers::isValidLayoutName(name), qPrintable(name));
+
+        // the real encoding does not give the name back, with neighbours on both sides
+        const QStringList names = QStringList{QStringLiteral("prev"), name, QStringLiteral("next")}.join(Data::ContextMenu::FIELDSEPARATOR).split(Data::ContextMenu::FIELDSEPARATOR);
+        const auto entries = Data::ContextMenu::parseLayoutsMenuField(Data::ContextMenu::joinLayoutsMenuField({{QStringLiteral("prev"), true, QStringLiteral("i0")},
+                                                                                                                {name, false, QStringLiteral("icon")},
+                                                                                                                {QStringLiteral("next"), true, QStringLiteral("i2")}}));
+        const bool namesIntact = names.count() == 3 && names[1] == name;
+        const bool entriesIntact = entries.count() == 3 && entries[1].name == name && !entries[1].isBackgroundFile && entries[1].iconName == QStringLiteral("icon");
+        QVERIFY2(!namesIntact || !entriesIntact, qPrintable(name));
+    }
+}
+
+void CoronaHelpersTest::isValidLayoutName_validNamesSurviveTheMenuPayload()
+{
+    for (const QString &name : s_ordinaryLayoutNames) {
+        const QStringList names = QStringList{QStringLiteral("prev"), name, QStringLiteral("next")}.join(Data::ContextMenu::FIELDSEPARATOR).split(Data::ContextMenu::FIELDSEPARATOR);
+        QCOMPARE(names, (QStringList{QStringLiteral("prev"), name, QStringLiteral("next")}));
+
+        const auto entries = Data::ContextMenu::parseLayoutsMenuField(Data::ContextMenu::joinLayoutsMenuField({{QStringLiteral("prev"), true, QStringLiteral("i0")},
+                                                                                                                {name, false, QStringLiteral("icon")},
+                                                                                                                {QStringLiteral("next"), true, QStringLiteral("i2")}}));
+        QCOMPARE(entries.count(), 3);
+        QCOMPARE(entries[1].name, name);
+        QCOMPARE(entries[1].isBackgroundFile, false);
+        QCOMPARE(entries[1].iconName, QStringLiteral("icon"));
+    }
 }
 
 void CoronaHelpersTest::validPageOrFirst_keepsInRangeElseFirst()

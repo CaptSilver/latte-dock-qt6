@@ -599,6 +599,12 @@ QString Importer::importLayoutHelper(const QString &fileName, const QString &sug
     }
 
     QString newLayoutName = !suggestedLayoutName.isEmpty() ? suggestedLayoutName : Layout::AbstractLayout::layoutName(fileName);
+
+    if (!CoronaHelpers::isValidLayoutName(newLayoutName)) {
+        qWarning() << "refusing to import" << fileName << "as a layout named" << newLayoutName;
+        return QString();
+    }
+
     newLayoutName = uniqueLayoutName(newLayoutName);
 
     QString newPath = layoutUserFilePath(newLayoutName);
@@ -705,7 +711,18 @@ QString Importer::nameOfConfigFile(const QString &fileName)
 
 bool Importer::layoutExists(QString layoutName)
 {
-    return QFile::exists(layoutUserFilePath(layoutName));
+    return !existingLayoutFilePath(layoutName).isEmpty();
+}
+
+QString Importer::existingLayoutFilePath(const QString &layoutName)
+{
+    if (layoutName.contains(QLatin1Char('/'))) {
+        return QString();
+    }
+
+    const QString path = layoutUserFilePath(layoutName);
+
+    return QFile::exists(path) ? path : QString();
 }
 
 

@@ -4,6 +4,7 @@
 */
 
 #include "layoutsmodel.h"
+#include "../../coronahelpers.h"
 #include "../../tools/commontools.h"
 
 // local
@@ -647,14 +648,23 @@ bool Layouts::setData(const QModelIndex &index, const QVariant &value, int role)
         break;
     case NAMECOLUMN:
         if (role == Qt::UserRole) {
-            QString provenId = m_layoutsTable.idForName(value.toString());
+            const QString name = value.toString();
+
+            //! an unchanged name is let through so a layout that already carries an odd
+            //! name can still be edited without being forced to rename
+            if (name != m_layoutsTable[row].name && !CoronaHelpers::isValidLayoutName(name)) {
+                Q_EMIT nameInvalid(m_layoutsTable[row].id, name);
+                return false;
+            }
+
+            QString provenId = m_layoutsTable.idForName(name);
 
             if (!provenId.isEmpty() && provenId != m_layoutsTable[row].id /*not the same row*/ ){
                 //! duplicate name should be rejected
                 Q_EMIT nameDuplicated(provenId, m_layoutsTable[row].id);
                 return false;
             } else {
-                m_layoutsTable[row].name = value.toString();
+                m_layoutsTable[row].name = name;
                 Q_EMIT dataChanged(index, index, roles);
                 return true;
             }

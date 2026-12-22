@@ -66,6 +66,12 @@ inline const QString VIEWEXTENSION = QStringLiteral(".view.latte");
 //! for QString::remove(), which deletes the extension wherever it appears in the name.
 QString strippedLatteName(const QString &path, const QStringList &extensions);
 
+//! Whether name can be given to a new or renamed layout. It becomes the stem of a
+//! file in the layouts directory and travels in the context-menu payload, so it has
+//! to stay inside that directory, stay visible to the directory listing, and survive
+//! the payload's separators. Files already on disk are not held to this.
+bool isValidLayoutName(const QString &name);
+
 //! True when path points to a Latte .layout.latte file, given either as an
 //! absolute filesystem path or a file: URL.
 bool isLayoutFilePath(const QString &path);

@@ -81,6 +81,11 @@ public:
 
     //! check if this layout exists already in the latte directory
     static bool layoutExists(QString layoutName);
+
+    //! The file of the layout called layoutName, or an empty string when there is none.
+    //! A name with a path separator never names a layout: it would resolve outside
+    //! the layouts directory.
+    static QString existingLayoutFilePath(const QString &layoutName);
     //! imports the specific layout and return the new layout name.
     //! if the function didn't succeed returns an empty string
     static QString importLayoutHelper(const QString &fileName, const QString &suggestedName = QString());

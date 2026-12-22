@@ -139,6 +139,7 @@ Q_SIGNALS:
     void activitiesStatesChanged();
     void inMultipleModeChanged();
     void nameDuplicated(const QString &provenId, const QString &trialId);
+    void nameInvalid(const QString &trialId, const QString &rejectedName);
     void originalDataChanged();
 
 private Q_SLOTS:

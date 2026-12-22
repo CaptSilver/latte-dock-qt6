@@ -69,6 +69,7 @@ Layouts::Layouts(Settings::Handler::TabLayouts *parent)
     connect(m_model, &Model::Layouts::originalDataChanged, this, &Layouts::dataChanged);
 
     connect(m_model, &Model::Layouts::nameDuplicated, this, &Layouts::onNameDuplicatedFrom);
+    connect(m_model, &Model::Layouts::nameInvalid, this, &Layouts::onNameInvalidFrom);
 
     connect(m_headerView, &QObject::destroyed, this, [&]() {
         m_viewSortColumn = m_headerView->sortIndicatorSection();
@@ -1040,7 +1041,6 @@ void Layouts::onNameDuplicatedFrom(const QString &provenId, const QString &trial
 {
     //! duplicated layout name
     int pRow = rowForId(provenId);
-    int tRow = rowForId(trialId);
 
     int originalRow = m_model->rowForId(provenId);
     Latte::Data::Layout provenLayout = m_model->at(originalRow);
@@ -1048,7 +1048,20 @@ void Layouts::onNameDuplicatedFrom(const QString &provenId, const QString &trial
     m_handler->showInlineMessage(i18nc("settings: layout name used","Layout <b>%1</b> is already used, please provide a different name...", provenLayout.name),
                                  KMessageWidget::Error);
 
-    QModelIndex tIndex = m_proxyModel->index(tRow, Model::Layouts::NAMECOLUMN);
+    editNameOf(trialId);
+}
+
+void Layouts::onNameInvalidFrom(const QString &trialId, const QString &rejectedName)
+{
+    m_handler->showInlineMessage(i18nc("settings: layout name rejected", "<b>%1</b> cannot be used as a layout name: a name must not be empty, start with a dot, contain <b>/</b>, <b>;;</b> or <b>**</b>, or end with <b>;</b> or <b>*</b>", rejectedName.toHtmlEscaped()),
+                                 KMessageWidget::Error);
+
+    editNameOf(trialId);
+}
+
+void Layouts::editNameOf(const QString &id)
+{
+    QModelIndex tIndex = m_proxyModel->index(rowForId(id), Model::Layouts::NAMECOLUMN);
 
     //! avoid losing focus
     QTimer::singleShot(0, [this, tIndex]() {

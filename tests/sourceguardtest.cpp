@@ -330,6 +330,7 @@ private Q_SLOTS:
     void iconItem_setLastValidSourceName_usesFilter();
     void iconItem_isValid_delegatesToClassifier();
     void layoutsController_uniqueLayoutName_delegatesToHelper();
+    void synchronizer_layoutPath_resolvesThroughTheImporter();
     void layoutsController_rowForId_delegatesToHelper();
     void layoutsController_rowForName_delegatesToHelper();
     void viewsController_uniqueViewName_delegatesToHelper();
@@ -1189,6 +1190,20 @@ void SourceGuardTest::layoutsController_uniqueLayoutName_delegatesToHelper()
     QVERIFY2(!s.isEmpty(), "uniqueLayoutName() not found");
     QVERIFY2(s.contains(QStringLiteral("Settings::uniqueName(")),
              "uniqueLayoutName must delegate to Settings::uniqueName()");
+}
+
+void SourceGuardTest::synchronizer_layoutPath_resolvesThroughTheImporter()
+{
+    // layoutPath is private and only reachable by loading a layout in a full Corona, so the
+    // escape check is pinned by what the body calls: the importer's checked lookup, not the
+    // raw path builder.
+    const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/layouts/synchronizer.cpp")),
+                                            QStringLiteral("QString Synchronizer::layoutPath(")));
+    QVERIFY2(!s.isEmpty(), "Synchronizer::layoutPath() not found");
+    QVERIFY2(s.contains(QStringLiteral("Importer::existingLayoutFilePath(")),
+             "layoutPath must resolve through Importer::existingLayoutFilePath()");
+    QVERIFY2(!s.contains(QStringLiteral("layoutUserFilePath(")),
+             "layoutPath must not build the path itself: a name with a separator would leave the layouts dir");
 }
 
 void SourceGuardTest::layoutsController_rowForId_delegatesToHelper()

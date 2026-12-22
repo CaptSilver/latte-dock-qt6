@@ -115,6 +115,7 @@ private Q_SLOTS:
 
     void onCurrentRowChanged();
     void onNameDuplicatedFrom(const QString &provenId,  const QString &trialId);
+    void onNameInvalidFrom(const QString &trialId, const QString &rejectedName);
     void onLayoutAddedExternally(const Data::Layout &layout);
     void onLayoutActivitiesChangedExternally(const Data::Layout &layout);  
 
@@ -128,6 +129,9 @@ private:
     QString uniqueLayoutName(QString name);
 
     QList<int> join(const QList<int> &currentRecords, const QList<int> &newRecords);
+
+    //! re-open the name editor of the layout so a rejected name can be corrected
+    void editNameOf(const QString &id);
 
     void initialMessageForErroredLayouts(const int &count);
     void initialMessageForWarningLayouts(const int &count);
