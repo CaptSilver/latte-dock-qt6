@@ -95,7 +95,6 @@ private Q_SLOTS:
     void reset();
     void restoreDefaults();
     void updateApplyButtonsState();
-    void updateWindowActivities();    
 
     void loadConfig();
     void saveConfig();
@@ -140,9 +139,6 @@ private:
     //! storage
     KConfigGroup m_deprecatedStorage;
     KConfigGroup m_storage;
-
-    //! workaround to assign ALLACTIVITIES during startup
-    QTimer m_activitiesTimer;
 };
 
 }

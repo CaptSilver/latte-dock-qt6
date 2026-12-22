@@ -4,7 +4,7 @@ Latte is a dock based on plasma frameworks that provides an elegant and intuitiv
 
 **"Art in Coffee"**
 
-> This is the **Plasma 6 port** of Latte Dock, rebuilt on **Qt 6 and KDE Frameworks 6**. The original Latte stopped at Plasma 5 / Qt 5 and never made the jump to Plasma 6, so this fork picks it up from there. It's developed and tested on Wayland.
+> This is the **Plasma 6 port** of Latte Dock, rebuilt on **Qt 6 and KDE Frameworks 6**. The original Latte stopped at Plasma 5 / Qt 5 and never made the jump to Plasma 6, so this fork picks it up from there. It is Wayland-only and will not start in an X11 session.
 
 Screenshots
 ===========

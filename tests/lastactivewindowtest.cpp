@@ -71,7 +71,6 @@ public:
     void switchToNextVirtualDesktop() override {}
     void switchToPreviousVirtualDesktop() override {}
     void setFrameExtents(QWindow *, const QMargins &) override {}
-    void setInputMask(QWindow *, const QRect &) override {}
 
     //! what activeWindow() reports
     WindowId active;

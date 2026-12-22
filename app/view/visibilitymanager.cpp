@@ -212,9 +212,6 @@ void VisibilityManager::setViewOnFrontLayer()
     //! maps to LayerBottom and drops the dock underneath every window even when set to always show.
     m_wm->setViewExtraFlags(m_latteView, true, m_mode);
     setIsBelowLayer(false);
-    if (KWindowSystem::isPlatformX11()) {
-        m_latteView->raise();
-    }
 }
 
 void VisibilityManager::setMode(Latte::Types::Visibility mode)
@@ -283,7 +280,7 @@ void VisibilityManager::setMode(Latte::Types::Visibility mode)
             }
         });
 
-        //! respect canSetStrut that must be disabled under x11 when an alwaysvisible screen edge is common between two or more screens
+        //! struts follow the screen geometry, so republish them when it changes
         m_connections[base+3] = connect(m_corona->screenPool(), &Latte::ScreenPool::screenGeometryChanged, this, &VisibilityManager::updateStrutsAfterTimer);
 
         m_connections[base+4] = connect(m_latteView, &Latte::View::activitiesChanged, this, [&]() {
@@ -437,54 +434,7 @@ bool VisibilityManager::canSetStrut() const
         return false;
     }
 
-    if (!KWindowSystem::isPlatformX11() || m_wm->isKWinRunning()) {
-        // we always trust wayland and kwin to provide proper struts
-        return true;
-    }
-
-    if (qGuiApp->screens().count() < 2) {
-        return true;
-    }
-
-    /*Alternative DEs*/
-
-    const QRect thisScreen = m_latteView->screen()->geometry();
-
-    // Extended struts against a screen edge near to another screen are really harmful, so windows maximized under the panel is a lesser pain
-    // TODO: force "windows can cover" in those cases?
-    for (QScreen *screen : qGuiApp->screens()) {
-        if (!screen || m_latteView->screen() == screen) {
-            continue;
-        }
-
-        const QRect otherScreen = screen->geometry();
-
-        switch (m_latteView->location()) {
-        case Plasma::Types::TopEdge:
-            if (otherScreen.bottom() <= thisScreen.top()) {
-                return false;
-            }
-            break;
-        case Plasma::Types::BottomEdge:
-            if (otherScreen.top() >= thisScreen.bottom()) {
-                return false;
-            }
-            break;
-        case Plasma::Types::RightEdge:
-            if (otherScreen.left() >= thisScreen.right()) {
-                return false;
-            }
-            break;
-        case Plasma::Types::LeftEdge:
-            if (otherScreen.right() <= thisScreen.left()) {
-                return false;
-            }
-            break;
-        default:
-            return false;
-        }
-    }
-
+    // we always trust wayland and kwin to provide proper struts
     return true;
 }
 
@@ -672,11 +622,6 @@ void VisibilityManager::publishFrameExtents(bool forceUpdate)
         m_frameExtentsLocation = m_latteView->location();
         m_frameExtentsHeadThicknessGap = m_latteView->headThicknessGap();
 
-        if (KWindowSystem::isPlatformX11() && m_latteView->devicePixelRatio()!=1.0) {
-            //!Fix for X11 Global Scale
-            m_frameExtentsHeadThicknessGap = qRound(m_frameExtentsHeadThicknessGap * m_latteView->devicePixelRatio());
-        }
-
         QMargins frameExtents(0, 0, 0, 0);
 
         if (m_latteView->location() == Plasma::Types::LeftEdge) {
@@ -689,16 +634,14 @@ void VisibilityManager::publishFrameExtents(bool forceUpdate)
             frameExtents.setTop(m_frameExtentsHeadThicknessGap);
         }
 
-        bool bypasswm{m_latteView->byPassWM() && KWindowSystem::isPlatformX11()};
+        qDebug() << " -> Frame Extents :: " << m_frameExtentsLocation << " __ " << " extents :: " << frameExtents;
 
-        qDebug() << " -> Frame Extents :: " << m_frameExtentsLocation << " __ " << " extents :: " << frameExtents << " bypasswm :: " << bypasswm;
-
-        if (!frameExtents.isNull() && !m_latteView->behaveAsPlasmaPanel() && !bypasswm) {
+        if (!frameExtents.isNull() && !m_latteView->behaveAsPlasmaPanel()) {
             //! When a view returns its frame extents to zero then that triggers a compositor
             //! strange behavior that moves/hides the view totally and freezes entire Latte
             //! this is why we have blocked that setting
             m_wm->setFrameExtents(m_latteView, frameExtents);
-        } else if (m_latteView->behaveAsPlasmaPanel() || bypasswm) {
+        } else if (m_latteView->behaveAsPlasmaPanel()) {
             QMargins panelExtents(0, 0, 0, 0);
             m_wm->setFrameExtents(m_latteView, panelExtents);
             Q_EMIT frameExtentsCleared();

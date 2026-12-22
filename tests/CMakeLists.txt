@@ -183,6 +183,15 @@ ecm_add_test(startuplayoutplannertest.cpp ${CMAKE_SOURCE_DIR}/app/startuplayoutp
 target_include_directories(startuplayoutplannertest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 set_tests_properties(startuplayoutplannertest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# startupplatform.cpp decides, before QApplication exists, whether the session can run the dock
+# at all. It reads only the values it is handed, so the real source links with QtCore alone.
+ecm_add_test(startupplatformtest.cpp ${CMAKE_SOURCE_DIR}/app/startupplatform.cpp
+    TEST_NAME startupplatformtest
+    LINK_LIBRARIES Qt6::Test Qt6::Core
+)
+target_include_directories(startupplatformtest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+set_tests_properties(startupplatformtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # commandline.cpp holds main()'s option table, the --available-* printer and the startup
 # layout choice. It reaches only Qt Core, KF6::I18n and apptypes.h, and takes the layouts
 # on disk through an injected LayoutStore, so the real source links with no Importer.
@@ -1333,7 +1342,7 @@ if(LATTE_COVERAGE)
         settingsnameutilstest iconsourceclassifiertest windowtrackingpredicatestest extraviewhintstest viewwindowscantest
         positionergeometrytest enabledbordersdecisiontest storagevalidatortest backgroundimageinfotest
         windowgeometrypredicatestest indicatorfactorytest indicatoruimanagertest panelshadowstest
-        screengeometrycalculatortest coronahelperstest startuplayoutplannertest commandlinetest
+        screengeometrycalculatortest coronahelperstest startuplayoutplannertest startupplatformtest commandlinetest
         validviewsmapbuildertest viewsyncplantest viewedgestest
         # Tests that link lattedock-objs (the instrumented app objects) belong in this list
         # too: listing them gives their binaries the profile link flag and the export object

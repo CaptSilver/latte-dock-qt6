@@ -12,10 +12,12 @@
 #include "debugoutput.h"
 #include "lattecorona.h"
 #include "layouts/importer.h"
+#include "startupplatform.h"
 #include "templates/templatesmanager.h"
 #include "tools/commontools.h"
 
 // C++
+#include <cstdio>
 #include <memory>
 #include <csignal>
 
@@ -42,7 +44,6 @@
 // KQuickAddons/QtQuickSettings removed: gone in KF6 (render backend now auto-configured)
 
 inline void configureAboutData();
-inline void detectPlatform(int argc, char **argv);
 
 int main(int argc, char **argv)
 {
@@ -57,7 +58,19 @@ int main(int argc, char **argv)
 
     qputenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS", {});
     const bool qpaVariable = qEnvironmentVariableIsSet("QT_QPA_PLATFORM");
-    detectPlatform(argc, argv);
+
+    switch (Latte::StartupPlatform::decide(qpaVariable, Latte::StartupPlatform::hasPlatformArgument(argc, argv), qgetenv("XDG_SESSION_TYPE"))) {
+    case Latte::StartupPlatform::Decision::UseWayland:
+        qputenv("QT_QPA_PLATFORM", "wayland");
+        break;
+    case Latte::StartupPlatform::Decision::RefuseX11:
+        // plain text on purpose: there is no QApplication yet and no translation catalogue
+        fputs("latte-dock: X11 sessions are not supported. This build is Wayland-only; start it from a Wayland session.\n", stderr);
+        return 1;
+    case Latte::StartupPlatform::Decision::LeaveAlone:
+        break;
+    }
+
     QApplication app(argc, argv);
     qunsetenv("QT_WAYLAND_DISABLE_FIXED_POSITIONS");
 
@@ -271,33 +284,4 @@ inline void configureAboutData()
     about.addAuthor(QStringLiteral("Smith AR"), QString(), QStringLiteral("audoban@openmailbox.org"));
 
     KAboutData::setApplicationData(about);
-}
-
-//! used the version provided by PW:KWorkspace
-inline void detectPlatform(int argc, char **argv)
-{
-    if (qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
-        return;
-    }
-
-    for (int i = 0; i < argc; i++) {
-        if (qstrcmp(argv[i], "-platform") == 0 ||
-                qstrcmp(argv[i], "--platform") == 0 ||
-                QByteArray(argv[i]).startsWith("-platform=") ||
-                QByteArray(argv[i]).startsWith("--platform=")) {
-            return;
-        }
-    }
-
-    const QByteArray sessionType = qgetenv("XDG_SESSION_TYPE");
-
-    if (sessionType.isEmpty()) {
-        return;
-    }
-
-    if (sessionType == "wayland") {
-        qputenv("QT_QPA_PLATFORM", "wayland");
-    } else if (sessionType == "x11") {
-        qputenv("QT_QPA_PLATFORM", "xcb");
-    }
 }

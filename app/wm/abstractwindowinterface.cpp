@@ -136,20 +136,13 @@ bool AbstractWindowInterface::isIgnored(const WindowId &wid) const
     return WindowTrackingPredicates::isIgnored(m_ignoredWindows, wid);
 }
 
-//! The screen geometries as the panel predicates want them: one QRect per screen,
-//! adjusted for the X11 global-scale devicePixelRatio quirk.
+//! The screen geometries as the panel predicates want them: one QRect per screen.
 QList<QRect> AbstractWindowInterface::currentScreenGeometries() const
 {
     QList<QRect> geometries;
 
     for (const auto scr : qGuiApp->screens()) {
-        auto screenGeometry = scr->geometry();
-
-        if (KWindowSystem::isPlatformX11() && scr->devicePixelRatio() != 1.0) {
-            screenGeometry = WindowGeometryPredicates::scaledForGlobalScale(screenGeometry, scr->devicePixelRatio());
-        }
-
-        geometries << screenGeometry;
+        geometries << scr->geometry();
     }
 
     return geometries;
@@ -192,11 +185,6 @@ bool AbstractWindowInterface::isShownInCurrentDesktopActivity(const WindowInfoWr
 }
 
 //! KWin Interface
-bool AbstractWindowInterface::isKWinRunning() const
-{
-    return m_isKWinInterfaceAvailable;
-}
-
 void AbstractWindowInterface::initKWinInterface()
 {
     QDBusInterface kwinIface(KWINSERVICE, QStringLiteral("/VirtualDesktopManager"), KWINVIRTUALDESKTOPMANAGERNAMESPACE, QDBusConnection::sessionBus());

@@ -13,7 +13,6 @@
 #include "view.h"
 #include "../lattecorona.h"
 #include "../wm/abstractwindowinterface.h"
-#include "../wm/windowgeometrypredicates.h"
 
 // Qt
 #include <QRegion>
@@ -21,7 +20,6 @@
 // KDE
 #include <KWindowEffects>
 #include <KWindowSystem>
-#include <KX11Extras>
 #include <Plasma/Theme>
 
 
@@ -57,11 +55,6 @@ void Effects::init()
     connect(m_view, &QQuickWindow::widthChanged, this, &Effects::updateMask);
     connect(m_view, &QQuickWindow::heightChanged, this, &Effects::updateMask);
     connect(m_view, &Latte::View::behaveAsPlasmaPanelChanged, this, &Effects::updateMask);
-    if (KWindowSystem::isPlatformX11()) {
-        connect(KX11Extras::self(), &KX11Extras::compositingChanged, this, [&]() {
-            updateMask();
-        });
-    }
 
     connect(this, &Effects::backgroundRadiusChanged, this, &Effects::updateBackgroundCorners);
 
@@ -286,16 +279,8 @@ void Effects::setInputMask(QRect area)
 
     m_inputMask = area;
 
-    if (KWindowSystem::isPlatformX11()) {
-        if (m_view->devicePixelRatio() != 1.0) {
-            area = WindowSystem::WindowGeometryPredicates::scaledForGlobalScale(area, m_view->devicePixelRatio());
-        }
-
-        m_corona->wm()->setInputMask(m_view, area);
-    } else {
-        //under wayland mask() is providing the Input Area
-        m_view->setMask(area);
-    }
+    //under wayland mask() is providing the Input Area
+    m_view->setMask(area);
 
     Q_EMIT inputMaskChanged();
 }
@@ -428,17 +413,6 @@ void Effects::updateEffects()
 
                 //! adjust mask coordinates based on local coordinates
                 int fX = m_rect.x(); int fY = m_rect.y();
-
-                //! Latte is now using GtkFrameExtents so Effects geometries must be adjusted
-                //! windows that use GtkFrameExtents and apply Effects on them they take GtkFrameExtents
-                //! as granted
-                if (KWindowSystem::isPlatformX11() && !m_view->byPassWM()) {
-                    if (m_view->location() == Plasma::Types::BottomEdge) {
-                        fY = qMax(0, fY - m_view->headThicknessGap());
-                    } else if (m_view->location() == Plasma::Types::RightEdge) {
-                        fX = qMax(0, fX - m_view->headThicknessGap());
-                    }
-                }
 
                 //! There are cases that mask is NULL even though it should not
                 //! Example: SidebarOnDemand from v0.10 that BEHAVEASPLASMAPANEL in EditMode

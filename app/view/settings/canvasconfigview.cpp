@@ -58,10 +58,6 @@ void CanvasConfigView::init()
     }
     connect(this, &QQuickView::widthChanged, this, &CanvasConfigView::updateInputRegion);
     connect(this, &QQuickView::heightChanged, this, &CanvasConfigView::updateInputRegion);
-
-    if (m_parent && KWindowSystem::isPlatformX11()) {
-        m_parent->requestActivate();
-    }
 }
 
 QRect CanvasConfigView::geometryWhenVisible() const
@@ -111,12 +107,6 @@ void CanvasConfigView::syncGeometry()
     resize(geometry.size());
 
     updateInputRegion();
-
-    //! after placement request to activate the main config window in order to avoid
-    //! rare cases of closing settings window from secondaryConfigView->focusOutEvent
-    if (m_parent && KWindowSystem::isPlatformX11()) {
-        m_parent->requestActivate();
-    }
 }
 
 void CanvasConfigView::updateInputRegion()

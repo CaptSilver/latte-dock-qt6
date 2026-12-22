@@ -35,8 +35,6 @@
 // KDE
 #include <KLocalizedString>
 #include <KMessageBox>
-#include <KWindowSystem>
-#include <KX11Extras>
 #include <KIO/OpenFileManagerWindowJob>
 
 
@@ -87,12 +85,6 @@ SettingsDialog::SettingsDialog(QWidget *parent, Latte::Corona *corona)
     connect(m_tabLayoutsHandler, &Settings::Handler::TabLayouts::dataChanged, this, &SettingsDialog::updateApplyButtonsState);
 
     connect(m_tabPreferencesHandler, &Settings::Handler::TabPreferences::dataChanged, this, &SettingsDialog::updateApplyButtonsState);
-
-    //! timers
-    m_activitiesTimer.setSingleShot(true);
-    m_activitiesTimer.setInterval(750);
-    connect(&m_activitiesTimer, &QTimer::timeout, this, &SettingsDialog::updateWindowActivities);
-    m_activitiesTimer.start();
 
     updateApplyButtonsState();
 }
@@ -550,13 +542,6 @@ void SettingsDialog::dropEvent(QDropEvent *event)
 }
 
 
-
-void SettingsDialog::updateWindowActivities()
-{
-    if (KWindowSystem::isPlatformX11()) {
-        KX11Extras::setOnActivities(winId(), QStringList());
-    }
-}
 
 void SettingsDialog::save()
 {

@@ -33,7 +33,6 @@
 #include "../settings/exporttemplatedialog/exporttemplatedialog.h"
 #include "../shortcuts/globalshortcuts.h"
 #include "../shortcuts/shortcutstracker.h"
-#include "../wm/windowgeometrypredicates.h"
 
 // Qt
 #include <QAction>
@@ -55,7 +54,6 @@
 #include <KWayland/Client/plasmashell.h>
 #include <KWayland/Client/surface.h>
 #include <KWindowSystem>
-#include <KX11Extras>
 
 // local wm
 #include "../wm/waylandlayershell.h"
@@ -109,15 +107,6 @@ View::View(Plasma::Corona *corona, QScreen *targetScreen, bool byPassX11WM)
         m_byPassWM = byPassX11WM;
     } else {
         setFlags(flags);
-    }
-
-    if (KWindowSystem::isPlatformX11()) {
-        //! Enable OnAllDesktops during creation in order to protect corner cases that is ignored
-        //! during startup. Such corner case is bug #447689.
-        //! Best guess is that this is needed because OnAllDesktops is set through visibilitymanager
-        //! after containment has been assigned. That delay might lead wm ignoring the flag
-        //! until it is reapplied.
-        KX11Extras::setOnAllDesktops(winId(), true);
     }
 
     if (targetScreen) {
@@ -617,10 +606,6 @@ void View::showConfigurationInterface(Plasma::Applet *applet)
     } else if (m_appletConfigView) {
         if (m_appletConfigView->applet() == applet) {
             m_appletConfigView->show();
-
-            if (KWindowSystem::isPlatformX11()) {
-                m_appletConfigView->requestActivate();
-            }
             return;
         } else {
             m_appletConfigView->hide();
@@ -723,10 +708,6 @@ void View::updateAbsoluteGeometry(bool bypassChecks)
         }
     }
 
-    if (KWindowSystem::isPlatformX11() && devicePixelRatio() != 1.0) {
-        absGeometry = WindowSystem::WindowGeometryPredicates::scaledForGlobalScale(absGeometry, devicePixelRatio());
-    }
-
     if (m_absoluteGeometry == absGeometry && !bypassChecks) {
         return;
     }
@@ -764,9 +745,6 @@ void View::statusChanged(Plasma::Types::ItemStatus status)
         m_visibility->removeBlockHidingEvent(BLOCKHIDINGNEEDSATTENTIONTYPE);
         setFlags(flags() & ~Qt::WindowDoesNotAcceptFocus);
         m_visibility->initViewFlags();
-        if (KWindowSystem::isPlatformX11()) {
-            KX11Extras::forceActiveWindow(winId());
-        }
         if (m_shellSurface) {
             m_shellSurface->setPanelTakesFocus(true);
         }
@@ -1223,13 +1201,7 @@ void View::applyActivitiesToWindows()
         }
 
         if (m_appletConfigView) {
-            Latte::WindowSystem::WindowId appletconfigviewid;
-
-            if (KWindowSystem::isPlatformX11()) {
-                appletconfigviewid = m_appletConfigView->winId();
-            } else {
-                appletconfigviewid = m_corona->wm()->winIdFor(QStringLiteral("latte-dock"), m_appletConfigView->title());
-            }
+            Latte::WindowSystem::WindowId appletconfigviewid = m_corona->wm()->winIdFor(QStringLiteral("latte-dock"), m_appletConfigView->title());
 
             m_positioner->setWindowOnActivities(appletconfigviewid, runningActivities);
         }

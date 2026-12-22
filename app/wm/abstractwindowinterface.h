@@ -94,8 +94,6 @@ public:
     virtual WindowId winIdFor(QString appId, QString title) = 0;
     virtual AppData appDataFor(WindowId wid) = 0;
 
-    bool isKWinRunning() const;
-
     bool inCurrentDesktopActivity(const WindowInfoWrap &winfo);
     bool isShownInCurrentDesktopActivity(const WindowInfoWrap &winfo);
     bool isShowingDesktop() const;
@@ -121,7 +119,6 @@ public:
     virtual void switchToPreviousVirtualDesktop() = 0;
 
     virtual void setFrameExtents(QWindow *view, const QMargins &margins) = 0;
-    virtual void setInputMask(QWindow *window, const QRect &rect) = 0;
 
     Latte::Corona *corona();
     Tracker::Schemes *schemesTracker();

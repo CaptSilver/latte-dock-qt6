@@ -13,7 +13,6 @@
 #include "trackedviewinfo.h"
 #include "viewwindowscan.h"
 #include "../abstractwindowinterface.h"
-#include "../windowgeometrypredicates.h"
 #include "../windowtrackingpredicates.h"
 #include "../schemecolors.h"
 #include "../../apptypes.h"
@@ -22,9 +21,6 @@
 #include "../../layouts/manager.h"
 #include "../../view/view.h"
 #include "../../view/positioner.h"
-
-// Qt
-#include <KWindowSystem>
 
 namespace Latte {
 namespace WindowSystem {
@@ -701,20 +697,12 @@ bool Windows::isActiveInViewScreen(Latte::View *view, const WindowInfoWrap &winf
 {
     auto screenGeometry = m_views[view]->screenGeometry();
 
-    if (KWindowSystem::isPlatformX11() && view->devicePixelRatio() != 1.0) {
-        screenGeometry = WindowGeometryPredicates::scaledForGlobalScale(screenGeometry, view->devicePixelRatio());
-    }
-
     return WindowTrackingPredicates::isActiveInViewScreen(winfo, screenGeometry);
 }
 
 bool Windows::isMaximizedInViewScreen(Latte::View *view, const WindowInfoWrap &winfo)
 {
     auto screenGeometry = m_views[view]->screenGeometry();
-
-    if (KWindowSystem::isPlatformX11() && view->devicePixelRatio() != 1.0) {
-        screenGeometry = WindowGeometryPredicates::scaledForGlobalScale(screenGeometry, view->devicePixelRatio());
-    }
 
     //! updated implementation to identify the screen that the maximized window is present
     //! in order to avoid: https://bugs.kde.org/show_bug.cgi?id=397700
@@ -736,10 +724,6 @@ bool Windows::isTouchingViewEdge(Latte::View *view, const QRect &windowgeometry)
     bool inViewLengthBoundaries{false};
 
     QRect screenGeometry = view->screenGeometry();
-
-    if (KWindowSystem::isPlatformX11() && view->devicePixelRatio() != 1.0) {
-        screenGeometry = WindowGeometryPredicates::scaledForGlobalScale(screenGeometry, view->devicePixelRatio());
-    }
 
     bool inCurrentScreen{screenGeometry.contains(windowgeometry.topLeft()) || screenGeometry.contains(windowgeometry.bottomRight())};
 

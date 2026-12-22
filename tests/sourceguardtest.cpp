@@ -345,7 +345,7 @@ private Q_SLOTS:
     void viewsController_pasteSelectedViews_delegatesToHelper();
     void storage_newUniqueIdsFile_delegatesToRemapper();
     void windowstracker_predicatesDelegate();
-    void x11GlobalScaleScalingIsSharedNotCopied();
+    void x11BranchesAreGone();
     void abstractWindowInterface_classifiersDelegate();
     void windowsTracker_updateExtraViewHints_delegatesToBucketing();
     void windowsTracker_updateHintsForView_delegatesToScan();
@@ -387,6 +387,7 @@ private Q_SLOTS:
     void alignmentStateSelfReadsResolve();
     void commonTools_standardPath_dropsTheDeadReverseSearch();
     void main_clearCacheUsesTheQmlDiskCacheHelpers();
+    void main_refusesAnX11SessionThroughTheStartupPlatformDecision();
     void main_registersOptionsThroughTheSharedTable();
     void orphanHeaderDeclarationsAreGone();
     void mouseSensitivityChainIsGone();
@@ -1391,56 +1392,61 @@ void SourceGuardTest::windowstracker_predicatesDelegate()
     const QString isActiveScreenBody = functionBody(src, QStringLiteral("Windows::isActiveInViewScreen"));
     QVERIFY2(isActiveScreenBody.contains(QStringLiteral("WindowTrackingPredicates::")),
              "isActiveInViewScreen must delegate to WindowTrackingPredicates");
-    QVERIFY2(isActiveScreenBody.contains(QStringLiteral("devicePixelRatio")),
-             "isActiveInViewScreen must keep X11 DPR scaling");
 
     const QString isMaxScreenBody = functionBody(src, QStringLiteral("Windows::isMaximizedInViewScreen"));
     QVERIFY2(isMaxScreenBody.contains(QStringLiteral("WindowTrackingPredicates::")),
              "isMaximizedInViewScreen must delegate to WindowTrackingPredicates");
-    QVERIFY2(isMaxScreenBody.contains(QStringLiteral("devicePixelRatio")),
-             "isMaximizedInViewScreen must keep X11 DPR scaling");
 }
 
-// The X11 global-scale fixup used to be the same eight-line QRect(qRound(...)) block copy-pasted
-// into six functions across three directories. One shared rule keeps them rounding alike; the
-// QRect(qRound absence is what catches the next copy being pasted back in.
-void SourceGuardTest::x11GlobalScaleScalingIsSharedNotCopied()
+// The fork is Wayland-only, so a KWindowSystem::isPlatformX11() branch can never run. Three
+// bodies keep theirs on purpose: VisibilityManager::hide()/show() and Effects::updateMask() are
+// invoked from QML, and InfoView::setOnActivities stands in for a Wayland implementation nobody
+// has written. Whoever removes one of them tightens this list.
+void SourceGuardTest::x11BranchesAreGone()
 {
-    struct Site
-    {
-        QString file;
-        QString signature;
-    };
+    const QString x11 = QStringLiteral("isPlatformX11");
+    const QStringList sources = sourcesUnder({QStringLiteral("app")}, QStringLiteral("*.cpp")) + sourcesUnder({QStringLiteral("app")}, QStringLiteral("*.h"));
+    QVERIFY2(sources.size() > 100, "no app sources found");
 
-    const QList<Site> sites = {
-        {QStringLiteral("app/wm/tracker/windowstracker.cpp"), QStringLiteral("Windows::isActiveInViewScreen")},
-        {QStringLiteral("app/wm/tracker/windowstracker.cpp"), QStringLiteral("Windows::isMaximizedInViewScreen")},
-        {QStringLiteral("app/wm/tracker/windowstracker.cpp"), QStringLiteral("bool Windows::isTouchingViewEdge(Latte::View *view, const QRect &windowgeometry)")},
-        {QStringLiteral("app/wm/abstractwindowinterface.cpp"), QStringLiteral("QList<QRect> AbstractWindowInterface::currentScreenGeometries() const")},
-        {QStringLiteral("app/view/view.cpp"), QStringLiteral("void View::updateAbsoluteGeometry(bool bypassChecks)")},
-        {QStringLiteral("app/view/effects.cpp"), QStringLiteral("void Effects::setInputMask(QRect area)")},
-    };
+    const QString visibilityPath = QStringLiteral("app/view/visibilitymanager.cpp");
+    const QString effectsPath = QStringLiteral("app/view/effects.cpp");
+    const QString infoPath = QStringLiteral("app/infoview.cpp");
 
-    for (const auto &site : sites) {
-        const QString body = functionBody(readRepoFile(site.file), site.signature);
-        const QString where = QStringLiteral("%1 %2").arg(site.file, site.signature);
-        const QByteArray missing = where.toUtf8();
-        const QByteArray notShared = QStringLiteral("%1 must scale through WindowGeometryPredicates::scaledForGlobalScale()").arg(where).toUtf8();
-        const QByteArray stillInline = QStringLiteral("%1 must not rebuild the scaled QRect inline").arg(where).toUtf8();
+    for (const QString &abs : sources) {
+        const QString rel = relativeToRepo(abs);
+        const QString src = withoutComments(readFile(abs));
 
-        QVERIFY2(!body.isEmpty(), missing.constData());
-        QVERIFY2(body.contains(QStringLiteral("scaledForGlobalScale(")), notShared.constData());
-        QVERIFY2(!body.contains(QStringLiteral("QRect(qRound(")), stillInline.constData());
+        if (rel == visibilityPath || rel == effectsPath) {
+            QStringList bodies;
+            if (rel == visibilityPath) {
+                bodies << functionBody(src, QStringLiteral("void VisibilityManager::hide()"))
+                       << functionBody(src, QStringLiteral("void VisibilityManager::show()"));
+            } else {
+                bodies << functionBody(src, QStringLiteral("void Effects::updateMask()"));
+            }
+
+            int inBodies = 0;
+            for (const QString &body : bodies) {
+                QVERIFY2(!body.isEmpty(), qPrintable(QStringLiteral("%1: an exempt body moved, update the list").arg(rel)));
+                inBodies += body.count(x11);
+            }
+            QVERIFY2(src.count(x11) == inBodies,
+                     qPrintable(QStringLiteral("%1 reads isPlatformX11 outside hide()/show()/updateMask()").arg(rel)));
+        } else {
+            QVERIFY2(!src.contains(x11), qPrintable(QStringLiteral("%1 reads isPlatformX11").arg(rel)));
+        }
+
+        if (rel != infoPath) {
+            QVERIFY2(!src.contains(QStringLiteral("KX11Extras")), qPrintable(QStringLiteral("%1 uses KX11Extras").arg(rel)));
+        }
+        QVERIFY2(!src.contains(QStringLiteral("scaledForGlobalScale")),
+                 qPrintable(QStringLiteral("%1 uses scaledForGlobalScale").arg(rel)));
     }
 
-    // The scalar sibling in publishFrameExtents() is deliberately left out: it writes the scaled
-    // value back into the same field it uses as its early-out cache key, so folding it in as-is
-    // would dress that bug up as reviewed code.
-    const QString publish = functionBody(readRepoFile(QStringLiteral("app/view/visibilitymanager.cpp")),
-                                         QStringLiteral("void VisibilityManager::publishFrameExtents(bool forceUpdate)"));
-    QVERIFY2(!publish.isEmpty(), "publishFrameExtents() not found");
-    QVERIFY2(!publish.contains(QStringLiteral("scaledForGlobalScale(")),
-             "publishFrameExtents must not adopt the rect helper before its cache-key bug is fixed");
+    const QString wmHeader = withoutComments(readRepoFile(QStringLiteral("app/wm/abstractwindowinterface.h")));
+    QVERIFY2(!wmHeader.isEmpty(), "abstractwindowinterface.h is unreadable");
+    QVERIFY2(!wmHeader.contains(QStringLiteral("setInputMask")), "nothing calls AbstractWindowInterface::setInputMask any more");
+    QVERIFY2(!wmHeader.contains(QStringLiteral("isKWinRunning")), "nothing calls AbstractWindowInterface::isKWinRunning any more");
 }
 
 void SourceGuardTest::windowsTracker_updateExtraViewHints_delegatesToBucketing()
@@ -2519,6 +2525,26 @@ void SourceGuardTest::main_clearCacheUsesTheQmlDiskCacheHelpers()
              "main.cpp must not hard-code the cache directory");
     QVERIFY2(!src.contains(QStringLiteral("removeRecursively")),
              "main.cpp must not delete a cache directory recursively");
+}
+
+void SourceGuardTest::main_refusesAnX11SessionThroughTheStartupPlatformDecision()
+{
+    // main() cannot be linked into a test, and no test may start the dock, so the decision is
+    // tested in startupplatformtest and this pins that main() acts on it: an xcb plugin choice
+    // would send an X11 session to a dock with no window-management backend.
+    const QString raw = readRepoFile(QStringLiteral("app/main.cpp"));
+    QVERIFY2(!raw.isEmpty(), "main.cpp is unreadable");
+    const QString src = stripped(withoutComments(raw));
+
+    QVERIFY2(!src.contains(QStringLiteral("\"xcb\"")), "main.cpp must not select the xcb platform plugin");
+    QVERIFY2(!src.contains(QStringLiteral("detectPlatform")), "main.cpp must take the platform decision from StartupPlatform");
+    QVERIFY2(src.contains(QStringLiteral("StartupPlatform::decide(")), "main() must ask StartupPlatform::decide()");
+
+    const int refuse = src.indexOf(QStringLiteral("StartupPlatform::Decision::RefuseX11"));
+    const int app = src.indexOf(QStringLiteral("QApplicationapp("));
+    QVERIFY2(refuse != -1 && app != -1 && refuse < app, "main() must handle RefuseX11 before QApplication exists");
+    QVERIFY2(src.mid(refuse, app - refuse).contains(QStringLiteral("return1;")),
+             "main() must return a failure status for an X11 session");
 }
 
 void SourceGuardTest::main_registersOptionsThroughTheSharedTable()

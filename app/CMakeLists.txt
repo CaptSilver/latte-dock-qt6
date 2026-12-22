@@ -9,6 +9,7 @@ set(lattedock-app_SRCS
     realscreeninfo.cpp
     screengeometrycalculator.cpp
     startuplayoutplanner.cpp
+    startupplatform.cpp
     screenpool.cpp
     primaryoutputwatcher.cpp
     commandline.cpp
