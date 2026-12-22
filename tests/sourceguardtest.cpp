@@ -2151,9 +2151,9 @@ void SourceGuardTest::notifyrcEventsMatchTheirEmitters()
 
 void SourceGuardTest::factory_removeIndicator_reportsAFailedRemoval()
 {
-    // removeIndicator() sits behind a modal confirmation and would run the real kpackagetool6, so
-    // there is no headless repro; its wiring is checked here. What commandSucceeded() returns is
-    // tested for real in indicatorfactorytest.
+    // indicatorfactorytest drives confirming and declining the removal against a stand-in
+    // kpackagetool6, and tests what commandSucceeded() returns. Which notification follows the
+    // result cannot be seen there, so the succeed/fail branch is pinned by text here.
     const QString s = stripped(functionBody(readRepoFile(QStringLiteral("app/indicator/factory.cpp")),
                                             QStringLiteral("void Factory::removeIndicator(QString id)")));
     QVERIFY2(!s.isEmpty(), "Factory::removeIndicator() not found");

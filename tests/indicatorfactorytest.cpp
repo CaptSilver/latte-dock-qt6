@@ -7,7 +7,8 @@
 // the layouts/importer -> Corona chain through its includes, so it is driven via
 // the prebuilt latte-dock application objects (the lattedock-objs object library). A real Factory is
 // built over a throwaway XDG data tree holding a few indicator packages, exercising
-// the discover -> reload -> alphabetical-register path plus the static helpers.
+// the discover -> reload -> alphabetical-register path plus the static helpers, and
+// the removal confirmation against a stand-in kpackagetool6.
 
 #include "indicator/factory.h"
 
@@ -16,9 +17,15 @@
 #include <KTar>
 #include <KZip>
 
+#include <QApplication>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QLabel>
+#include <QPointer>
+#include <QPushButton>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -45,6 +52,41 @@ private:
     QTemporaryDir m_dataDir; // XDG_DATA_HOME / XDG_DATA_DIRS
 
     QTemporaryDir m_scratch; // archives and loose metadata files, kept out of the data tree
+
+    //! Writes a kpackagetool6 stand-in that records its arguments and exits with exitCode.
+    //! Returns the file the arguments land in, or an empty string when the stand-in could not
+    //! be made executable; without it the "tool was not run" checks would hold trivially.
+    static QString installFakeKPackageTool(const QString &dir, int exitCode)
+    {
+        const QString argsFile = dir + QStringLiteral("/args");
+        QFile tool(dir + QStringLiteral("/kpackagetool6"));
+        if (!tool.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            return QString();
+        }
+        const QByteArray script = QStringLiteral("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"%1\"\nexit %2\n").arg(argsFile).arg(exitCode).toUtf8();
+        if (tool.write(script) != script.size()) {
+            return QString();
+        }
+        tool.close();
+        if (!tool.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner)
+            || !QFileInfo(tool.fileName()).isExecutable()) {
+            return QString();
+        }
+        return argsFile;
+    }
+
+    //! The removal question removeIndicator() leaves on screen, if any.
+    static QDialog *removalConfirmation()
+    {
+        const auto widgets = QApplication::topLevelWidgets();
+        for (QWidget *widget : widgets) {
+            auto dialog = qobject_cast<QDialog *>(widget);
+            if (dialog && dialog->isVisible() && dialog->objectName() == QLatin1String("warning")) {
+                return dialog;
+            }
+        }
+        return nullptr;
+    }
 
     QString indicatorsRoot() const { return m_dataDir.path() + QStringLiteral("/latte/indicators"); }
 
@@ -166,6 +208,10 @@ private Q_SLOTS:
     void desktopFormatMetadataIsNotLoadable();
     void commandSucceeded_reportsOnlyACleanExit_data();
     void commandSucceeded_reportsOnlyACleanExit();
+    void removeIndicatorIgnoresAnUnknownId();
+    void removeIndicatorDeclinedRunsNothing();
+    void removeIndicatorConfirmedRunsThePackageTool_data();
+    void removeIndicatorConfirmedRunsThePackageTool();
 
     //! Declared last: a successful import adds an indicator to the data tree, which
     //! would throw off discoversAndSortsCustomIndicators()'s exact count.
@@ -416,6 +462,107 @@ void IndicatorFactoryTest::commandSucceeded_reportsOnlyACleanExit()
     QCOMPARE(Factory::commandSucceeded(program, arguments, timeoutMsecs), expected);
     // The timed-out row must return near its timeout, not when the child ends.
     QVERIFY2(timer.elapsed() < 10000, qPrintable(QStringLiteral("took %1 ms").arg(timer.elapsed())));
+}
+
+void IndicatorFactoryTest::removeIndicatorIgnoresAnUnknownId()
+{
+    if (QGuiApplication::platformName() != QLatin1String("offscreen")) {
+        QSKIP("needs QT_QPA_PLATFORM=offscreen");
+    }
+    QVERIFY(removalConfirmation() == nullptr);
+
+    QTemporaryDir bin(m_scratch.path() + QStringLiteral("/bin-XXXXXX"));
+    QVERIFY(bin.isValid());
+    const QString argsFile = installFakeKPackageTool(bin.path(), 0);
+    QVERIFY(!argsFile.isEmpty());
+    // the stand-in alone on PATH, so the real kpackagetool6 cannot run
+    const QByteArray oldPath = qgetenv("PATH");
+    qputenv("PATH", bin.path().toLocal8Bit());
+    auto restorePath = qScopeGuard([&]() { qputenv("PATH", oldPath); });
+
+    Factory factory(nullptr);
+    factory.removeIndicator(QStringLiteral("org.kde.latte.custom.nosuch"));
+    QCoreApplication::processEvents();
+
+    QVERIFY(removalConfirmation() == nullptr);
+    QVERIFY(!QFile::exists(argsFile));
+}
+
+void IndicatorFactoryTest::removeIndicatorDeclinedRunsNothing()
+{
+    if (QGuiApplication::platformName() != QLatin1String("offscreen")) {
+        QSKIP("needs QT_QPA_PLATFORM=offscreen");
+    }
+    QVERIFY(removalConfirmation() == nullptr);
+
+    QTemporaryDir bin(m_scratch.path() + QStringLiteral("/bin-XXXXXX"));
+    QVERIFY(bin.isValid());
+    const QString argsFile = installFakeKPackageTool(bin.path(), 0);
+    QVERIFY(!argsFile.isEmpty());
+    const QByteArray oldPath = qgetenv("PATH");
+    qputenv("PATH", bin.path().toLocal8Bit());
+    auto restorePath = qScopeGuard([&]() { qputenv("PATH", oldPath); });
+
+    Factory factory(nullptr);
+    factory.removeIndicator(QStringLiteral("org.kde.latte.custom.alpha"));
+
+    QPointer<QDialog> dialog = removalConfirmation();
+    QVERIFY(dialog);
+    bool namesTheIndicator = false;
+    const auto labels = dialog->findChildren<QLabel *>();
+    for (const QLabel *label : labels) {
+        namesTheIndicator = namesTheIndicator || label->text().contains(QStringLiteral("Alpha Indicator"));
+    }
+    QVERIFY(namesTheIndicator);
+
+    auto buttons = dialog->findChild<QDialogButtonBox *>();
+    QVERIFY(buttons);
+    buttons->button(QDialogButtonBox::No)->click();
+
+    QTRY_VERIFY(!dialog);
+    QVERIFY(!QFile::exists(argsFile));
+    QVERIFY(QFile::exists(indicatorsRoot() + QStringLiteral("/alpha/metadata.json")));
+}
+
+void IndicatorFactoryTest::removeIndicatorConfirmedRunsThePackageTool_data()
+{
+    QTest::addColumn<int>("exitCode");
+
+    QTest::newRow("tool succeeds") << 0;
+    QTest::newRow("tool fails") << 1;
+}
+
+void IndicatorFactoryTest::removeIndicatorConfirmedRunsThePackageTool()
+{
+    if (QGuiApplication::platformName() != QLatin1String("offscreen")) {
+        QSKIP("needs QT_QPA_PLATFORM=offscreen");
+    }
+    QFETCH(int, exitCode);
+    QVERIFY(removalConfirmation() == nullptr);
+
+    QTemporaryDir bin(m_scratch.path() + QStringLiteral("/bin-XXXXXX"));
+    QVERIFY(bin.isValid());
+    const QString argsFile = installFakeKPackageTool(bin.path(), exitCode);
+    QVERIFY(!argsFile.isEmpty());
+    const QByteArray oldPath = qgetenv("PATH");
+    qputenv("PATH", bin.path().toLocal8Bit());
+    auto restorePath = qScopeGuard([&]() { qputenv("PATH", oldPath); });
+
+    Factory factory(nullptr);
+    factory.removeIndicator(QStringLiteral("org.kde.latte.custom.alpha"));
+
+    QPointer<QDialog> dialog = removalConfirmation();
+    QVERIFY(dialog);
+    auto buttons = dialog->findChild<QDialogButtonBox *>();
+    QVERIFY(buttons);
+    buttons->button(QDialogButtonBox::Yes)->click();
+
+    // the stand-in runs synchronously inside the click. Whether the success or the failure
+    // notification follows is not observable on a dead bus; the source guard pins that branch.
+    QFile args(argsFile);
+    QVERIFY2(args.open(QIODevice::ReadOnly), "the package tool was not run");
+    QCOMPARE(QString::fromUtf8(args.readAll()), QStringLiteral("-r\norg.kde.latte.custom.alpha\n-t\nLatte/Indicator\n"));
+    QTRY_VERIFY(!dialog);
 }
 
 void IndicatorFactoryTest::metadataAreValidRejectsUnsafeIds()

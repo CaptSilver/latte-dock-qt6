@@ -14,11 +14,13 @@
 // background-file / empty branches, the package canvas images that
 // iconForLayout(), GenericLayout::background() and the colours model point at,
 // moveView()'s argument guards, and the
-// empty-state delegations to the Synchronizer. The private startup/cleanup
+// empty-state delegations to the Synchronizer, and the pre-v2 configuration
+// upgrade (updateOldConfiguration) against a sandboxed old appletsrc. The private startup/cleanup
 // helpers and the settings/about dialogs only run against a live dock and are
 // left to the live capture.
 
 #include "coronafixture.h"
+#include "oldconfigfixture.h"
 #include "../app/layouts/manager.h"
 #include "../app/layouts/importer.h"
 #include "../app/layouts/synchronizer.h"
@@ -30,6 +32,10 @@
 #include "../app/settings/detailsdialog/colorsmodel.h"
 #include "../app/settings/universalsettings.h"
 
+#include <KConfig>
+#include <KConfigGroup>
+
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QStandardPaths>
@@ -70,6 +76,11 @@ private Q_SLOTS:
     void moveViewIgnoresInvalidArguments();
     void delegationsAreEmptyWithoutLoadedLayouts();
     void viewTemplateNamesAndIdsAlign();
+
+    //! Declared last: these write layouts into the sandbox and change the universal
+    //! settings every earlier slot shares.
+    void updateOldConfigurationWithoutAnOldFileChangesNothing();
+    void updateOldConfigurationImportsBothSessionsAndListedArchives();
 
 private:
     XdgSandbox m_sandbox;
@@ -285,6 +296,107 @@ void LayoutsManagerTest::viewTemplateNamesAndIdsAlign()
     const QStringList names = m_manager->viewTemplateNames();
     const QStringList ids = m_manager->viewTemplateIds();
     QCOMPARE(names.size(), ids.size());
+}
+
+static QStringList userLayoutFiles()
+{
+    return QDir(Layouts::Importer::layoutUserDir()).entryList({QStringLiteral("*.layout.latte")}, QDir::Files);
+}
+
+void LayoutsManagerTest::updateOldConfigurationWithoutAnOldFileChangesNothing()
+{
+    QVERIFY(!QFile::exists(m_sandbox.configHome() + QStringLiteral("/lattedock-appletsrc")));
+
+    m_corona->universalSettings()->setVersion(1);
+    m_corona->universalSettings()->setSingleModeLayoutName(QStringLiteral("Untouched"));
+    const QStringList before = userLayoutFiles();
+
+    QVERIFY(!m_manager->importer()->updateOldConfiguration());
+
+    QCOMPARE(m_corona->universalSettings()->version(), 1);
+    QCOMPARE(m_corona->universalSettings()->singleModeLayoutName(), QStringLiteral("Untouched"));
+    QCOMPARE(userLayoutFiles(), before);
+}
+
+void LayoutsManagerTest::updateOldConfigurationImportsBothSessionsAndListedArchives()
+{
+    const QString oldAppletsrc = m_sandbox.configHome() + QStringLiteral("/lattedock-appletsrc");
+    writeOldAppletsrc(oldAppletsrc, /*DefaultSession*/ 0, -1, {QStringLiteral("a.desktop")}, {QStringLiteral("x.desktop")});
+    {
+        // without a second containment the alternative import finds nothing and creates no file
+        KConfig config(oldAppletsrc);
+        KConfigGroup alternative = config.group(QStringLiteral("Containments")).group(QStringLiteral("2"));
+        alternative.writeEntry(QStringLiteral("plugin"), QStringLiteral("org.kde.latte.containment"));
+        alternative.writeEntry(QStringLiteral("session"), 1);
+        config.sync();
+    }
+
+    const QString workApplets = m_sandbox.path() + QStringLiteral("/work-appletsrc");
+    writeOldAppletsrc(workApplets, 0, -1, {QStringLiteral("w.desktop")}, {});
+    const QString workArchive = buildOldLatterc(m_sandbox.path() + QStringLiteral("/Work.latterc"), workApplets);
+    QVERIFY(!workArchive.isEmpty());
+
+    {
+        KConfig ext(m_sandbox.configHome() + QStringLiteral("/lattedockextrc"));
+        ext.group(QStringLiteral("External")).writeEntry("userLayouts", QStringList{workArchive});
+        ext.sync();
+    }
+
+    m_corona->universalSettings()->setVersion(1);
+    m_corona->universalSettings()->setSingleModeLayoutName(QStringLiteral("Untouched"));
+
+    // layoutCanBeImported deduplicates by name prefix, so a leftover file would send an import to a "-N" name
+    const QStringList before = userLayoutFiles();
+    for (const QString &file : before) {
+        QVERIFY2(!file.startsWith(i18n("My Layout")) && !file.startsWith(i18n("Alternative")) && !file.startsWith(QStringLiteral("Work")), qPrintable(file));
+    }
+
+    QVERIFY(m_manager->importer()->updateOldConfiguration());
+
+    QCOMPARE(m_corona->universalSettings()->version(), 2);
+    const QString single = m_corona->universalSettings()->singleModeLayoutName();
+    QVERIFY(!single.isEmpty());
+    QVERIFY(single != QStringLiteral("Untouched"));
+    QVERIFY(QFile::exists(Layouts::Importer::layoutUserFilePath(single)));
+
+    QStringList added = userLayoutFiles();
+    for (const QString &file : before) {
+        added.removeAll(file);
+    }
+    QCOMPARE(added.size(), 3);
+
+    const QString singlePath = Layouts::Importer::layoutUserFilePath(single);
+    {
+        Latte::Layout::AbstractLayout layout(nullptr, singlePath, single);
+        QCOMPARE(layout.version(), 2);
+        QCOMPARE(layout.color(), QStringLiteral("blue"));
+        QCOMPARE(layout.launchers(), QStringList{QStringLiteral("a.desktop")});
+        const QStringList containments = KConfig(singlePath).group(QStringLiteral("Containments")).groupList();
+        QVERIFY(containments.contains(QStringLiteral("1")));
+        QVERIFY(!containments.contains(QStringLiteral("2")));
+    }
+
+    // the alternative session is found by its colour, its name goes through i18n
+    int purple = 0;
+    for (const QString &file : added) {
+        const QString path = Layouts::Importer::layoutUserDir() + QLatin1Char('/') + file;
+        Latte::Layout::AbstractLayout layout(nullptr, path, QFileInfo(file).completeBaseName());
+        if (layout.color() != QStringLiteral("purple")) {
+            continue;
+        }
+        ++purple;
+        QCOMPARE(layout.launchers(), QStringList{QStringLiteral("x.desktop")});
+        const QStringList containments = KConfig(path).group(QStringLiteral("Containments")).groupList();
+        QVERIFY(containments.contains(QStringLiteral("2")));
+        QVERIFY(!containments.contains(QStringLiteral("1")));
+    }
+    QCOMPARE(purple, 1);
+
+    const QString workPath = Layouts::Importer::layoutUserFilePath(QStringLiteral("Work"));
+    QVERIFY(QFile::exists(workPath));
+    Latte::Layout::AbstractLayout work(nullptr, workPath, QStringLiteral("Work"));
+    QCOMPARE(work.version(), 2);
+    QCOMPARE(work.launchers(), QStringList{QStringLiteral("w.desktop")});
 }
 
 QTEST_MAIN(LayoutsManagerTest)
