@@ -34,6 +34,7 @@ class DataTypesTest : public QObject
 private Q_SLOTS:
     void dataTypes_movesAreRealMoves();
     void dataTypes_moveLeavesTheSourceEmpty();
+    void screenIdSentinels();
     void generic_equality();
     void activity_isRunning_truthTable();
     void applet_visibleNameAndInstalled();
@@ -686,6 +687,15 @@ void DataTypesTest::layoutsTable_subtractedAndFreeActivities()
     // unmatched id is a no-op (no crash, others untouched)
     lhs.setLayoutForFreeActivities(QStringLiteral("missing"));
     QVERIFY(lhs[QStringLiteral("a")].activities.isEmpty());
+}
+
+void DataTypesTest::screenIdSentinels()
+{
+    QCOMPARE(Data::Screen::FIRSTSCREENID, 10);
+    QCOMPARE(Data::Screen::NOSCREENID, -1);
+    QCOMPARE(Data::View().screen, Data::Screen::FIRSTSCREENID);
+    // QVERIFY: QCOMPARE would format the enum through the namespace meta-object, which this target does not compile
+    QVERIFY(Data::Layout().backgroundStyle == Layout::ColorBackgroundStyle);
 }
 
 QTEST_GUILESS_MAIN(DataTypesTest)

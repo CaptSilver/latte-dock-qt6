@@ -9,7 +9,7 @@
 // local
 #include <coretypes.h>
 #include "genericdata.h"
-#include "../screenpool.h"
+#include "screendata.h"
 
 // Qt
 #include <QMetaType>
@@ -43,7 +43,7 @@ public:
     bool isActive{false};
     bool onPrimary{true};
     int isClonedFrom{ISCLONEDNULL};
-    int screen{Latte::ScreenPool::FIRSTSCREENID};
+    int screen{Latte::Data::Screen::FIRSTSCREENID};
     int screenEdgeMargin{0};
     float maxLength{1.0};
     Plasma::Types::Location edge{Plasma::Types::BottomEdge};

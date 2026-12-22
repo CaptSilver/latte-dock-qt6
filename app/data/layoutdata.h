@@ -9,7 +9,7 @@
 // local
 #include "genericdata.h"
 #include "viewstable.h"
-#include "../layout/abstractlayout.h"
+#include "../layout/layouttypes.h"
 
 //Qt
 #include <QLatin1String>

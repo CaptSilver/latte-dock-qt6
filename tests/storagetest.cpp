@@ -18,6 +18,7 @@
 #include "layout/centrallayout.h"
 #include "data/appletdata.h"
 #include "data/viewdata.h"
+#include "screenpool.h"
 #include "data/viewstable.h"
 #include "data/generictable.h"
 #include "data/genericdata.h"

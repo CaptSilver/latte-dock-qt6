@@ -30,8 +30,8 @@ class ScreenPool : public QObject
     Q_OBJECT
 
 public:
-    static const int FIRSTSCREENID = 10;
-    static const int NOSCREENID = -1;
+    static constexpr int FIRSTSCREENID = Data::Screen::FIRSTSCREENID;
+    static constexpr int NOSCREENID = Data::Screen::NOSCREENID;
 
     ScreenPool(KSharedConfig::Ptr config, QObject *parent = nullptr);
     ~ScreenPool() override;

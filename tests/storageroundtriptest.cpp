@@ -11,6 +11,7 @@
 // as a failed round-trip, and parsing the real fixture guards the on-disk format
 // the port must keep reading.
 
+#include "data/screendata.h"
 #include "sourcereader.h"
 
 #include <KConfig>
@@ -22,12 +23,13 @@
 
 using namespace LatteTest;
 
-// Storage constants (storage.cpp:41-42, viewdata.cpp:11, screenpool.h:33-34).
+// Storage constants (storage.cpp:41-42, viewdata.cpp:11).
 static const int IDNULL = -1;
 static const int IDBASE = 0;
 static const int ISCLONEDNULL = -1;
-static const int FIRSTSCREENID = 10;
-static const int NOSCREENID = -1;
+using Latte::Data::Screen;
+static constexpr int FIRSTSCREENID = Screen::FIRSTSCREENID;
+static constexpr int NOSCREENID = Screen::NOSCREENID;
 
 class StorageRoundTripTest : public QObject
 {

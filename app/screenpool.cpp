@@ -20,8 +20,6 @@
 
 namespace Latte {
 
-const int ScreenPool::FIRSTSCREENID;
-
 ScreenPool::ScreenPool(KSharedConfig::Ptr config, QObject *parent)
     : QObject(parent),
       m_configGroup(KConfigGroup(config, QStringLiteral("ScreenConnectors"))),

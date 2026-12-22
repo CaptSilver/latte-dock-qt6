@@ -15,22 +15,11 @@
 // Plasma
 #include <Plasma/Plasma>
 
+// local
+#include "layouttypes.h"
+
 namespace Plasma {
 class Types;
-}
-
-namespace Latte {
-namespace Layout {
-Q_NAMESPACE
-
-enum BackgroundStyle
-{
-    ColorBackgroundStyle = 0,
-    PatternBackgroundStyle
-};
-Q_ENUM_NS(BackgroundStyle);
-
-}
 }
 
 namespace Latte {

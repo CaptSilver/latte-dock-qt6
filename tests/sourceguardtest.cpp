@@ -386,6 +386,7 @@ private Q_SLOTS:
     void qmldirExportsResolveToTheirFiles();
     void comboBoxDropsItsDeadMobileTextMachinery();
     void layout_deadTypeEnumIsGone();
+    void dataLayerIncludesStayInsideTheDataLayer();
     void plasmaScreenPoolHasOneOwner();
     void enumsNobodyReadsAreGone();
     void view_isSingleIsOriginalViewOnly();
@@ -2862,6 +2863,51 @@ void SourceGuardTest::comboBoxDropsItsDeadMobileTextMachinery()
              "Slider.qml must keep the live Private.RoundShadow");
 }
 
+void SourceGuardTest::dataLayerIncludesStayInsideTheDataLayer()
+{
+    // app/data is the plain-value layer. Reaching up into the ScreenPool service or the
+    // AbstractLayout class for one constant each pulled QObject, QScreen, KConfig and Plasma
+    // headers into every translation unit that touches a table row.
+    const QDir dataDir(repoPath(QStringLiteral("app/data")));
+    const QStringList names = dataDir.entryList(QStringList() << QStringLiteral("*.h") << QStringLiteral("*.cpp"), QDir::Files);
+    QVERIFY2(names.contains(QStringLiteral("viewdata.h")) && names.contains(QStringLiteral("layoutdata.h")),
+             "app/data was not listed");
+
+    const QStringList allowed = {QStringLiteral("../layout/layouttypes.h"), QStringLiteral("../tools/commontools.h")};
+    static const QRegularExpression upward(QStringLiteral("^\\s*#\\s*include\\s+\"(\\.\\./[^\"]+)\""), QRegularExpression::MultilineOption);
+    for (const QString &name : names) {
+        const QString src = withoutComments(readFile(dataDir.filePath(name)));
+        QVERIFY2(!src.isEmpty(), qPrintable(name + QStringLiteral(" is unreadable")));
+        QRegularExpressionMatchIterator it = upward.globalMatch(src);
+        while (it.hasNext()) {
+            const QString inc = it.next().captured(1);
+            QVERIFY2(allowed.contains(inc),
+                     qPrintable(QStringLiteral("app/data/%1 includes %2 from outside the data layer").arg(name, inc)));
+        }
+    }
+
+    // The enum header has to stay a leaf, or the data layer inherits whatever it pulls in.
+    const QString types = withoutComments(readRepoFile(QStringLiteral("app/layout/layouttypes.h")));
+    QVERIFY2(!types.isEmpty(), "app/layout/layouttypes.h is missing");
+    QVERIFY2(!types.contains(QStringLiteral("class ")), "layouttypes.h declares a class");
+    QVERIFY2(!types.contains(QStringLiteral("#include \"")), "layouttypes.h includes a local header");
+
+    // Without the header in the source list moc never generates the namespace meta-object, and
+    // that only fails at link time where something uses it.
+    QVERIFY2(readRepoFile(QStringLiteral("app/layout/CMakeLists.txt")).contains(QStringLiteral("layouttypes.h")),
+             "app/layout/CMakeLists.txt does not list layouttypes.h for moc");
+
+    // The sentinels live in the data layer; the service and the round-trip test must not
+    // carry their own literals.
+    const QString pool = withoutComments(readRepoFile(QStringLiteral("app/screenpool.h")));
+    QVERIFY2(!pool.isEmpty(), "app/screenpool.h is unreadable");
+    static const QRegularExpression literal(QStringLiteral("\\b(FIRSTSCREENID|NOSCREENID)\\s*=\\s*-?\\d"));
+    QVERIFY2(!pool.contains(literal), "screenpool.h defines a screen id sentinel as a literal");
+    const QString rt = withoutComments(readRepoFile(QStringLiteral("tests/storageroundtriptest.cpp")));
+    QVERIFY2(!rt.isEmpty(), "tests/storageroundtriptest.cpp is unreadable");
+    QVERIFY2(!rt.contains(literal), "storageroundtriptest.cpp hand-copies a screen id sentinel");
+}
+
 void SourceGuardTest::plasmaScreenPoolHasOneOwner()
 {
     // The engine built a PlasmaExtended::ScreenPool that nothing read: a second primary-output
@@ -2924,6 +2970,7 @@ void SourceGuardTest::layout_deadTypeEnumIsGone()
     // Q_ENUM_NS, the three type() declarations and the three definitions go together -- a leftover
     // declaration with no definition only link-errors if something calls it.
     const QStringList files = {QStringLiteral("app/layout/abstractlayout.h"),
+                               QStringLiteral("app/layout/layouttypes.h"),
                                QStringLiteral("app/layout/abstractlayout.cpp"),
                                QStringLiteral("app/layout/genericlayout.h"),
                                QStringLiteral("app/layout/genericlayout.cpp"),
@@ -2954,10 +3001,13 @@ void SourceGuardTest::layout_deadTypeEnumIsGone()
 
     // The deletion must stop at the enum. Q_NAMESPACE and the namespace meta-object it declares are
     // what BackgroundStyle's Q_ENUM_NS still needs, and BackgroundStyle is live.
-    QVERIFY2(stripped(h).contains(QStringLiteral("Q_NAMESPACE")),
+    const QString types = readRepoFile(QStringLiteral("app/layout/layouttypes.h"));
+    QVERIFY2(stripped(types).contains(QStringLiteral("Q_NAMESPACE")),
              "Layout's Q_NAMESPACE must survive, BackgroundStyle is registered against it");
-    QVERIFY2(stripped(h).contains(QStringLiteral("Q_ENUM_NS(BackgroundStyle)")),
+    QVERIFY2(stripped(types).contains(QStringLiteral("Q_ENUM_NS(BackgroundStyle)")),
              "BackgroundStyle must stay registered in the Layout namespace meta-object");
+    QVERIFY2(stripped(h).contains(QStringLiteral("#include\"layouttypes.h\"")),
+             "abstractlayout.h must include layouttypes.h, which carries the Layout namespace enum");
 
     // The only caller. Dropping the token but keeping the label leaves a log line whose text no
     // longer matches what it prints.

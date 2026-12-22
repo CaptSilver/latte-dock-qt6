@@ -4,6 +4,7 @@ set(lattedock-app_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/addviewdecision.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/centrallayout.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/genericlayout.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/layouttypes.h
     ${CMAKE_CURRENT_SOURCE_DIR}/realviewfactory.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/validviewsmapbuilder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/viewedges.cpp

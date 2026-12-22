@@ -22,6 +22,9 @@ class Screen : public Generic
 {
 public:
     static constexpr const char* SERIALIZESPLITTER = ":::";
+    //! real screen ids start at FIRSTSCREENID, NOSCREENID means "no screen"
+    static constexpr int FIRSTSCREENID = 10;
+    static constexpr int NOSCREENID = -1;
     static const int ONPRIMARYID = 0;
     static const int ONALLSCREENSID = -100;
     static const int ONALLSECONDARYSCREENSID = -101;

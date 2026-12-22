@@ -31,6 +31,7 @@ ecm_add_test(storageroundtriptest.cpp
     TEST_NAME storageroundtriptest
     LINK_LIBRARIES Qt6::Test Qt6::Core KF6::ConfigCore
 )
+target_include_directories(storageroundtriptest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 # layoutName() delegates to CoronaHelpers::strippedLatteName(), so coronahelpers.cpp comes
 # along; its header reaches only Qt + KConfigCore, already linked here.
 ecm_add_test(abstractlayouttest.cpp ${CMAKE_SOURCE_DIR}/app/layout/abstractlayout.cpp
