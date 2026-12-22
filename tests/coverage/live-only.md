@@ -88,3 +88,7 @@ curation/expansion instead of gaming a headless test.
 ## Added with the drag-without-urls fix
 
 - containment/package/contents/ui/DragDropArea.qml::onDragEnter / onDragMove / onDrop — arrow-function handlers, NOT instrumented by the coverage tool (no Cov.tick injected), so they earn no counted unit; their bodies dereference a real DeclarativeDragDropEvent (mimeData, accept/ignore, drop position) and call latteView.mimeContainsPlasmoid on a live view. Only the pure isDroppingOnlyLaunchers helper they call is tested (tst_dragdroparea.qml).
+
+## Added with the containment root entry
+
+- containment/package/contents/ui/main.qml — the component does not compile outside the running app. An offscreen `Qt.createComponent` on the staged file ends in status Error with `main.qml:19:1: module "org.kde.latte.private.app" is not installed`: the module exists only through the in-process `qmlRegisterType` calls in `app/lattecorona.cpp`, so neither the staged tree nor the test stand-in modules can supply it, and the file instantiates `LatteApp.Interfaces` further down. Past that import the root is a `ContainmentItem` that reads `Plasmoid.*` attached properties throughout, the same dependency as the plasmoid root entry. Needs a live Corona with a real containment.

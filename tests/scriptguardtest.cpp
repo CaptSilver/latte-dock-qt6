@@ -118,6 +118,7 @@ private Q_SLOTS:
     void sceneprobeRunner_announcesAnUninstrumentedFallback();
     void qmlCoverage_honoursACoverageBuildOverride();
     void qmlCoverage_stagesBeforeDestroyingThePreviousStage();
+    void qmlCoverage_reportsFilesMissingFromTheLiveOnlyList();
     void cxxCoverage_configuresAndBuildsOnce();
     void buildScripts_configureWithTheMandatoryQtPathsFlag();
     void nestedKwinLaunchers_pickAnArchMatchedVulkanIcd();
@@ -266,6 +267,23 @@ void ScriptGuardTest::qmlCoverage_stagesBeforeDestroyingThePreviousStage()
     QVERIFY2(build != -1, "qml_coverage.sh should install into a scratch stage first");
     QVERIFY2(destroy == -1 || build < destroy,
              "qml_coverage.sh destroys the stage before the step that rebuilds it");
+}
+
+void ScriptGuardTest::qmlCoverage_reportsFilesMissingFromTheLiveOnlyList()
+{
+    const QString src = codeOnly(readRepoFile(QStringLiteral("tests/coverage/qml_coverage.sh")));
+    QVERIFY2(!src.isEmpty(), "tests/coverage/qml_coverage.sh unreadable");
+
+    // The report only cross-checks zero-hit files against live-only.md when it is handed the
+    // list; the argument has to sit on the report.py invocation, not on some other command.
+    const int report = lineOffset(src, QStringLiteral("tools/qmlcov/report.py"));
+    QVERIFY2(report != -1, "qml_coverage.sh should call tools/qmlcov/report.py");
+    int end = src.indexOf(QStringLiteral("\n\n"), report);
+    if (end == -1) {
+        end = src.size();
+    }
+    const int arg = lineOffset(src.mid(report, end - report), QStringLiteral("--live-only \"$REPO/tests/coverage/live-only.md\""));
+    QVERIFY2(arg != -1, "the report call should pass --live-only so untriaged zero-hit files are listed");
 }
 
 void ScriptGuardTest::cxxCoverage_configuresAndBuildsOnce()

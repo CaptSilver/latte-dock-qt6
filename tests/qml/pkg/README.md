@@ -39,5 +39,7 @@ execution coverage. A test earns a unit's coverage **only** if all of these hold
 
 A unit that can't meet 1–4 headlessly is **live-only** — add it to `tests/coverage/live-only.md`,
 don't game it.
+The QML coverage report lists files with no unit hit that `live-only.md` does not mention, so an
+untriaged file shows up there.
 
 Run the lint before review: `python3 tests/coverage/lint_pkg_tests.py --dir tests/qml/pkg`.

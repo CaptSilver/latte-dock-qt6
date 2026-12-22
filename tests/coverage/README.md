@@ -10,6 +10,7 @@ baselines. Needs clang + llvm-tools, pytest and the Qt6/KF6 build dependencies o
 
 - `cxx_coverage.sh` — clang coverage build → ctest with profraw → `llvm-cov export` → `cxx-cov.json`
 - `qml_coverage.sh` — instrument a repo-relative mirror of the QML → run Qt Quick Test → `qml-cov.json`
+  (the report also lists zero-hit files that `live-only.md` does not mention: `untriaged_files` in the JSON)
 - `verify_harness.py` — fails unless the self-test fixtures (`selftest/covself.cpp`,
   `tests/qml/_covself/CovSelf.qml`) report partial coverage, proving the harness can
   tell executed from unexecuted code

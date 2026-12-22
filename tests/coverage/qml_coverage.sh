@@ -151,4 +151,5 @@ cp "$RUNLOG" "$OUT/qml-stdout.txt"
 
 echo "== report =="
 python3 "$REPO/tools/qmlcov/report.py" \
-    --catalog "$CAT_MERGED" --runlog "$RUNLOG" --threshold 0 --json-out "$OUT/qml-cov.json"
+    --catalog "$CAT_MERGED" --runlog "$RUNLOG" --threshold 0 --json-out "$OUT/qml-cov.json" \
+    --live-only "$REPO/tests/coverage/live-only.md"

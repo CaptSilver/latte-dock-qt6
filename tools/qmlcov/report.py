@@ -6,6 +6,10 @@ Reads the runner's stdout from --runlog, finds every line containing
 `__COV_TICK__:<key>` (emitted by the Cov singleton on first-seen-per-engine),
 unions the keys, and computes per-file + overall coverage as
 `sum(LOC of hit units) / sum(LOC of all units)`.
+
+With --live-only <file>, also lists the files that have no unit hit and whose
+path does not appear in that file (tests/coverage/live-only.md), so an
+untriaged file shows up in the report instead of looking like a recorded one.
 """
 
 from __future__ import annotations
@@ -25,12 +29,30 @@ def extract_hit_keys(runlog_text: str) -> set[str]:
     return set(_TICK.findall(runlog_text))
 
 
+def untriaged_files(units_hit_by_file, units_total_by_file, live_only_text) -> list[str]:
+    """Zero-hit catalog files whose path the live-only list never mentions.
+
+    The list is free-form prose, so this is a path match with a boundary in
+    front: a catalog path that is only the tail of a longer listed path does
+    not count as recorded.
+    """
+    missing = []
+    for f, total in units_total_by_file.items():
+        if total == 0 or units_hit_by_file.get(f, 0) != 0:
+            continue
+        if re.search(r"(?:^|[\s`(])" + re.escape(f), live_only_text, re.M):
+            continue
+        missing.append(f)
+    return sorted(missing)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--catalog", required=True)
     ap.add_argument("--runlog", required=True)
     ap.add_argument("--threshold", type=float, default=0.80)
     ap.add_argument("--json-out", default=None)
+    ap.add_argument("--live-only", default=None)
     args = ap.parse_args()
 
     catalog = json.loads(Path(args.catalog).read_text(encoding="utf-8"))
@@ -72,32 +94,37 @@ def main() -> int:
     print(f"Threshold: {args.threshold * 100:.0f}%")
     print(f"Hits: {len(hit_keys)} unique keys")
 
+    untriaged = None
+    if args.live_only:
+        live_only_text = Path(args.live_only).read_text(encoding="utf-8")
+        untriaged = untriaged_files(by_file_hit_units, by_file_total_units, live_only_text)
+        print(f"Zero-hit files not recorded in {args.live_only}: {len(untriaged)}")
+        for f in untriaged:
+            print(f"  {f}  ({by_file_total_units[f]} units, {by_file_total[f]} LOC)")
+
     if args.json_out:
-        Path(args.json_out).write_text(
-            json.dumps(
-                {
-                    "overall_coverage": overall,
-                    "hit_loc": hit_loc,
-                    "total_loc": total_loc,
-                    "hit_keys": sorted(hit_keys),
-                    "threshold": args.threshold,
-                    "by_file": {
-                        f: {
-                            "loc_hit": by_file_hit[f],
-                            "loc_total": by_file_total[f],
-                            "units_hit": by_file_hit_units[f],
-                            "units_total": by_file_total_units[f],
-                            "coverage": (by_file_hit[f] / by_file_total[f])
-                            if by_file_total[f]
-                            else 1.0,
-                        }
-                        for f in files
-                    },
-                },
-                indent=2,
-            ),
-            encoding="utf-8",
-        )
+        report = {
+            "overall_coverage": overall,
+            "hit_loc": hit_loc,
+            "total_loc": total_loc,
+            "hit_keys": sorted(hit_keys),
+            "threshold": args.threshold,
+            "by_file": {
+                f: {
+                    "loc_hit": by_file_hit[f],
+                    "loc_total": by_file_total[f],
+                    "units_hit": by_file_hit_units[f],
+                    "units_total": by_file_total_units[f],
+                    "coverage": (by_file_hit[f] / by_file_total[f])
+                    if by_file_total[f]
+                    else 1.0,
+                }
+                for f in files
+            },
+        }
+        if untriaged is not None:
+            report["untriaged_files"] = untriaged
+        Path(args.json_out).write_text(json.dumps(report, indent=2), encoding="utf-8")
 
     if overall < args.threshold:
         print(
